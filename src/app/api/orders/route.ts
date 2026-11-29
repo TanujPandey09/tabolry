@@ -1,9 +1,21 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantContext, handleApiError } from "@/lib/tenant";
+import { requireRestaurantContext, handleApiError, ApiError } from "@/lib/tenant";
 import type { Prisma, OrderStatus, PaymentStatus } from "@prisma/client";
 
 export const dynamic = "force-dynamic";
+
+const ORDER_STATUS_SCHEMA = z.enum([
+  "PENDING",
+  "CONFIRMED",
+  "PREPARING",
+  "OUT_FOR_DELIVERY",
+  "SERVED",
+  "COMPLETED",
+  "CANCELLED",
+]);
+const PAYMENT_STATUS_SCHEMA = z.enum(["PENDING", "PAID", "REFUNDED"]);
 
 export async function GET(request: Request) {
   try {
@@ -18,11 +30,19 @@ export async function GET(request: Request) {
     };
 
     if (status && status !== "ALL") {
-      where.status = status as OrderStatus;
+      const parsedStatus = ORDER_STATUS_SCHEMA.safeParse(status);
+      if (!parsedStatus.success) {
+        throw new ApiError(400, "Invalid order status filter.", "INVALID_FILTER");
+      }
+      where.status = parsedStatus.data as OrderStatus;
     }
 
     if (paymentStatus && paymentStatus !== "ALL") {
-      where.paymentStatus = paymentStatus as PaymentStatus;
+      const parsedPay = PAYMENT_STATUS_SCHEMA.safeParse(paymentStatus);
+      if (!parsedPay.success) {
+        throw new ApiError(400, "Invalid payment status filter.", "INVALID_FILTER");
+      }
+      where.paymentStatus = parsedPay.data as PaymentStatus;
     }
 
     if (tableId && tableId !== "ALL") {

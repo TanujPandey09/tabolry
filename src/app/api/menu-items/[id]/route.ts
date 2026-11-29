@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRestaurantContext, handleApiError, ApiError } from "@/lib/tenant";
 import { updateMenuItemSchema } from "@/lib/validators";
+import { revalidateMenuCache } from "@/lib/menu-cache";
 
 export async function GET(
   _request: Request,
@@ -77,6 +78,7 @@ export async function PATCH(
       include: { category: { select: { id: true, name: true } } },
     });
 
+    revalidateMenuCache(ctx.restaurant.slug);
     return NextResponse.json({ item: { ...item, price: Number(item.price) } });
   } catch (error) {
     return handleApiError(error);
@@ -103,6 +105,7 @@ export async function DELETE(
       where: { id: existing.id },
     });
 
+    revalidateMenuCache(ctx.restaurant.slug);
     return NextResponse.json({ success: true });
   } catch (error) {
     return handleApiError(error);

@@ -9,7 +9,7 @@ import {
 } from "@/lib/tenant";
 import { createRestaurantSchema } from "@/lib/validators";
 import { generateSecureToken, slugify } from "@/lib/utils";
-import { findTrialIdentifierConflict } from "@/lib/trial-guard";
+import { findTrialIdentifierConflict, isSubscriptionLive } from "@/lib/trial-guard";
 
 async function ensureFreeTrialPlan() {
   const existing = await prisma.subscriptionPlan.findUnique({
@@ -93,8 +93,10 @@ export async function POST(request: Request) {
       if (existingMemberships.length > 0) {
         const maxAllowed = Math.max(
           1,
-          ...existingMemberships.map(
-            (m) => m.restaurant.subscription?.plan?.maxRestaurants ?? 1
+          ...existingMemberships.map((m) =>
+            isSubscriptionLive(m.restaurant.subscription)
+              ? (m.restaurant.subscription?.plan?.maxRestaurants ?? 1)
+              : 1
           )
         );
         if (existingMemberships.length >= maxAllowed) {

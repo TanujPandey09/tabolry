@@ -18,8 +18,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { LoadingState, ErrorState } from "@/components/ui/states";
+import { PlansGridSkeleton, ErrorState } from "@/components/ui/states";
 import { formatCurrency } from "@/lib/utils";
+import { fetchCachedJson, getCachedData } from "@/lib/client-cache";
 
 interface PlanItem {
   id: string;
@@ -39,8 +40,16 @@ interface PlanItem {
 }
 
 export default function AdminPlansPage() {
-  const [plans, setPlans] = React.useState<PlanItem[]>([]);
-  const [loading, setLoading] = React.useState(true);
+  const initialPlans = getCachedData<{ plans: PlanItem[] }>("/api/admin/plans")?.plans;
+  const [plans, setPlans] = React.useState<PlanItem[]>(
+    initialPlans
+      ? initialPlans.map((p) => ({
+          ...p,
+          features: Array.isArray(p.features) ? p.features : [],
+        }))
+      : []
+  );
+  const [loading, setLoading] = React.useState(!initialPlans);
   const [error, setError] = React.useState<string | null>(null);
 
   const [editing, setEditing] = React.useState<PlanItem | null>(null);
@@ -58,12 +67,13 @@ export default function AdminPlansPage() {
   });
 
   const load = React.useCallback(async () => {
-    setLoading(true);
+    const cached = getCachedData<{ plans: PlanItem[] }>("/api/admin/plans");
+    if (!cached) setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/admin/plans");
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load plans");
+      const json = await fetchCachedJson<{ plans: PlanItem[] }>("/api/admin/plans", {
+        force: true,
+      });
       setPlans(
         (json.plans || []).map((p: PlanItem) => ({
           ...p,
@@ -71,7 +81,9 @@ export default function AdminPlansPage() {
         }))
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load plans");
+      if (!cached) {
+        setError(err instanceof Error ? err.message : "Failed to load plans");
+      }
     } finally {
       setLoading(false);
     }
@@ -133,7 +145,7 @@ export default function AdminPlansPage() {
     }
   }
 
-  if (loading) return <LoadingState message="Loading subscription plans..." />;
+  if (loading) return <PlansGridSkeleton />;
   if (error) return <ErrorState message={error} onRetry={load} />;
 
   return (

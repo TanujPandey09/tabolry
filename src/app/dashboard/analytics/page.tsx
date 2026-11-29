@@ -1,15 +1,7 @@
 "use client";
 
 import * as React from "react";
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from "recharts";
+import dynamic from "next/dynamic";
 import { BarChart3, ScanLine, Calendar, TrendingUp, QrCode } from "@/components/ui/icons";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -21,8 +13,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
+import { EmptyState, ErrorState, AnalyticsSkeleton } from "@/components/ui/states";
+import { DishSalesTracker } from "@/components/dashboard/dish-sales-tracker";
 import { cn } from "@/lib/utils";
+import { fetchCachedJson, getCachedData } from "@/lib/client-cache";
+
+const ScanTrendsChart = dynamic(
+  () => import("@/components/charts/scan-trends-chart").then((m) => m.ScanTrendsChart),
+  {
+    ssr: false,
+    loading: () => <div className="h-72 w-full animate-pulse rounded-xl bg-stone-100" />,
+  }
+);
 
 interface AnalyticsData {
   summary: {
@@ -49,20 +51,28 @@ interface AnalyticsData {
 
 export default function AnalyticsPage() {
   const [days, setDays] = React.useState<7 | 14 | 30>(14);
-  const [data, setData] = React.useState<AnalyticsData | null>(null);
-  const [loading, setLoading] = React.useState(true);
+  const initialData = getCachedData<AnalyticsData>(`/api/analytics?days=${days}`) ?? null;
+  const [data, setData] = React.useState<AnalyticsData | null>(initialData);
+  const [loading, setLoading] = React.useState(!initialData);
   const [error, setError] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
-    setLoading(true);
+    const url = `/api/analytics?days=${days}`;
+    const cached = getCachedData<AnalyticsData>(url);
+    if (cached) {
+      setData(cached);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     try {
-      const res = await fetch(`/api/analytics?days=${days}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load analytics");
+      const json = await fetchCachedJson<AnalyticsData>(url, { force: true });
       setData(json);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load analytics");
+      if (!cached) {
+        setError(err instanceof Error ? err.message : "Failed to load analytics");
+      }
     } finally {
       setLoading(false);
     }
@@ -72,40 +82,43 @@ export default function AnalyticsPage() {
     load();
   }, [load]);
 
-  if (loading) return <LoadingState message="Loading real QR scan analytics..." />;
+  if (loading) return <AnalyticsSkeleton />;
   if (error || !data) return <ErrorState message={error || "Failed"} onRetry={load} />;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">QR Scan Analytics</h1>
-          <p className="text-sm text-slate-500">
+        <div className="hidden lg:block">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900">QR Scan Analytics</h1>
+          <p className="text-sm text-stone-500">
             Real tracked customer menu scans across your general and table QR codes.
           </p>
         </div>
 
-        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1 text-xs font-medium">
-          {([7, 14, 30] as const).map((d) => (
-            <button
-              key={d}
-              type="button"
-              onClick={() => setDays(d)}
-              className={cn(
-                "rounded-md px-3 py-1.5 transition-colors cursor-pointer",
-                days === d ? "bg-[#18181B] text-white" : "text-slate-600 hover:bg-slate-100"
-              )}
-            >
-              Last {d} days
-            </button>
-          ))}
+        {/* Sticky Mobile Period Selector */}
+        <div className="sticky top-[57px] lg:static z-20 -mx-4 px-4 py-2 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-stone-200/80 lg:mx-0 lg:px-0 lg:py-0 lg:bg-transparent lg:border-0">
+          <div className="grid grid-cols-3 lg:inline-flex rounded-xl border border-stone-200 bg-white p-1 text-xs font-bold">
+            {([7, 14, 30] as const).map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => setDays(d)}
+                className={cn(
+                  "rounded-lg px-3 py-2 lg:py-1.5 transition-all active:scale-95 cursor-pointer",
+                  days === d ? "bg-stone-900 text-white" : "text-stone-600 hover:bg-stone-100"
+                )}
+              >
+                Last {d}d
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Summary KPIs */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Single Unified Scan KPI Bar (Zero 4-Card Clutter) */}
+      <section className="-mx-4 bg-white border-y border-stone-200/80 grid grid-cols-2 lg:grid-cols-4 divide-x divide-y lg:divide-y-0 divide-stone-100 sm:mx-0 sm:rounded-2xl sm:border sm:shadow-2xs overflow-hidden">
         {[
-          { label: "Total All-Time Scans", value: data.summary.totalScans, icon: ScanLine },
+          { label: "Total Scans", value: data.summary.totalScans, icon: ScanLine },
           { label: "Scans Today", value: data.summary.todayScans, icon: Calendar },
           { label: "Last 7 Days", value: data.summary.last7DaysScans, icon: TrendingUp },
           {
@@ -114,17 +127,19 @@ export default function AnalyticsPage() {
             icon: BarChart3,
           },
         ].map((kpi) => (
-          <Card key={kpi.label}>
-            <CardContent className="p-5">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-medium text-slate-500">{kpi.label}</p>
-                <kpi.icon className="h-4 w-4 text-slate-400" />
-              </div>
-              <p className="mt-2.5 text-3xl font-bold text-slate-900">{kpi.value}</p>
-            </CardContent>
-          </Card>
+          <div key={kpi.label} className="p-4 lg:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500 truncate">
+                {kpi.label}
+              </p>
+              <kpi.icon className="h-4 w-4 text-stone-400 shrink-0" />
+            </div>
+            <p className="mt-1.5 text-2xl lg:text-3xl font-black text-stone-900 tabular-nums">
+              {kpi.value}
+            </p>
+          </div>
         ))}
-      </div>
+      </section>
 
       {/* Daily Scan Trends Chart */}
       <Card>
@@ -136,50 +151,13 @@ export default function AnalyticsPage() {
         </CardHeader>
         <CardContent>
           <div className="h-72 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart
-                data={data.dailyTrends}
-                margin={{ top: 10, right: 16, left: -12, bottom: 0 }}
-              >
-                <defs>
-                  <linearGradient id="scanGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#E15A2B" stopOpacity={0.22} />
-                    <stop offset="95%" stopColor="#E15A2B" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fontSize: 12, fill: "#64748B" }}
-                  tickLine={false}
-                  axisLine={{ stroke: "#E2E8F0" }}
-                />
-                <YAxis
-                  allowDecimals={false}
-                  tick={{ fontSize: 12, fill: "#64748B" }}
-                  tickLine={false}
-                  axisLine={{ stroke: "#E2E8F0" }}
-                />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: "0.5rem",
-                    borderColor: "#E2E8F0",
-                    fontSize: "12px",
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="scans"
-                  name="Scans"
-                  stroke="#E15A2B"
-                  strokeWidth={2}
-                  fill="url(#scanGradient)"
-                />
-              </AreaChart>
-            </ResponsiveContainer>
+            <ScanTrendsChart data={data.dailyTrends} />
           </div>
         </CardContent>
       </Card>
+
+      {/* Individual Dish Sales Breakdown */}
+      <DishSalesTracker defaultPeriod="today" />
 
       {/* Most Scanned QRs + Table-wise Stats */}
       <div className="grid gap-6 lg:grid-cols-2">

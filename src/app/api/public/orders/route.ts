@@ -5,6 +5,8 @@ import { checkRateLimitDistributed } from "@/lib/rate-limit";
 import { isSubscriptionLive } from "@/lib/trial-guard";
 import { headers } from "next/headers";
 import { Decimal } from "@prisma/client/runtime/library";
+import { validateAndNormalizeIndianPhone } from "@/lib/phone";
+import { createOrderTrackingToken } from "@/lib/order-token";
 
 export const dynamic = "force-dynamic";
 
@@ -109,16 +111,16 @@ export async function POST(req: Request) {
       tableNumber = qrCode.table.tableNumber;
     }
 
-    // Fetch menu items from DB to verify prices and availability
-    const itemIds = items.map((i) => i.menuItemId);
+    // Fetch menu items from DB to verify prices and availability (deduplicate repeated dishes with separate notes)
+    const uniqueItemIds = [...new Set(items.map((i) => i.menuItemId))];
     const dbItems = await prisma.menuItem.findMany({
       where: {
-        id: { in: itemIds },
+        id: { in: uniqueItemIds },
         restaurantId: restaurant.id,
       },
     });
 
-    if (dbItems.length !== itemIds.length) {
+    if (dbItems.length !== uniqueItemIds.length) {
       return NextResponse.json(
         { error: "One or more items do not belong to this restaurant" },
         { status: 400 }
@@ -157,11 +159,30 @@ export async function POST(req: Request) {
       };
     });
 
+    // Phone validation & normalization
+    let validatedPhone: string | null = null;
+    if (customerPhone && customerPhone.trim() !== "") {
+      const phoneRes = validateAndNormalizeIndianPhone(customerPhone);
+      if (!phoneRes.isValid) {
+        return NextResponse.json(
+          { error: phoneRes.error || "Please enter a valid Indian mobile number." },
+          { status: 400 }
+        );
+      }
+      validatedPhone = phoneRes.normalized;
+    }
+
     // Hostel / Room Delivery validation
     if (orderType === "ROOM_DELIVERY") {
-      if (!customerPhone || customerPhone.trim().length < 10) {
+      if (!restaurant.isDeliveryEnabled) {
         return NextResponse.json(
-          { error: "A valid 10-digit phone number is required for hostel & room delivery." },
+          { error: "Room/hostel delivery is currently disabled for this restaurant." },
+          { status: 400 }
+        );
+      }
+      if (!validatedPhone) {
+        return NextResponse.json(
+          { error: "A valid 10-digit mobile number is required so delivery staff can call your room." },
           { status: 400 }
         );
       }
@@ -214,7 +235,7 @@ export async function POST(req: Request) {
         orderNumber,
         orderType,
         customerName: customerName || null,
-        customerPhone: customerPhone || null,
+        customerPhone: validatedPhone || null,
         deliveryAddress: deliveryAddress || null,
         deliveryNotes: deliveryNotes || null,
         deliveryFee: deliveryFeeDecimal,
@@ -238,11 +259,15 @@ export async function POST(req: Request) {
       },
     });
 
+    const trackingToken = createOrderTrackingToken(order.id);
+
     return NextResponse.json(
       {
         success: true,
+        trackingToken,
         order: {
           id: order.id,
+          trackingToken,
           orderNumber: order.orderNumber,
           orderType: order.orderType,
           customerName: order.customerName,

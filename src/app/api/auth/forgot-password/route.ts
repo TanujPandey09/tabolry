@@ -47,7 +47,7 @@ export async function POST(request: Request) {
       const token = createPasswordResetToken(user.id, user.passwordHash);
       const baseUrl = (
         process.env.NEXT_PUBLIC_APP_URL ||
-        new URL(request.url).origin
+        (process.env.NODE_ENV !== "production" ? new URL(request.url).origin : "https://www.tablory.online")
       ).replace(/\/$/, "");
       const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(token)}`;
 

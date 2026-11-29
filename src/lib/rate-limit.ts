@@ -93,6 +93,7 @@ export async function checkRateLimitDistributed(
         ["TTL", redisKey],
       ]),
       cache: "no-store",
+      signal: AbortSignal.timeout(2500),
     });
 
     if (!res.ok) {

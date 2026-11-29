@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { registerSchema } from "@/lib/validators";
@@ -90,16 +90,22 @@ export async function POST(request: Request) {
       },
     });
 
-    // Await email send inside try/catch so Vercel serverless does not terminate it early
-    try {
-      await sendWelcomeEmail({
-        to: user.email,
-        ownerName: user.name,
-        appUrl: new URL(request.url).origin,
-      });
-    } catch (emailErr) {
-      console.error("Welcome email failed after registration:", emailErr);
-    }
+    // Dispatch welcome email off the critical path via Next.js after() using canonical app URL
+    const appUrl = (
+      process.env.NEXT_PUBLIC_APP_URL ||
+      (process.env.NODE_ENV !== "production" ? new URL(request.url).origin : "https://www.tablory.online")
+    ).replace(/\/$/, "");
+    after(async () => {
+      try {
+        await sendWelcomeEmail({
+          to: user.email,
+          ownerName: user.name,
+          appUrl,
+        });
+      } catch (emailErr) {
+        console.error("Welcome email failed after registration:", emailErr);
+      }
+    });
 
     return NextResponse.json({ user }, { status: 201 });
   } catch (error) {

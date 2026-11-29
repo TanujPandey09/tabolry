@@ -3,13 +3,13 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, handleApiError, ApiError } from "@/lib/tenant";
 import { changePasswordSchema } from "@/lib/validators";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimitDistributed } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
     const user = await requireAuth();
 
-    const rl = checkRateLimit(`pw-change:${user.id}`, 10, 15 * 60 * 1000);
+    const rl = await checkRateLimitDistributed(`pw-change:${user.id}`, 10, 15 * 60 * 1000);
     if (!rl.allowed) {
       throw new ApiError(429, "Too many password change attempts. Try again later.", "RATE_LIMITED");
     }

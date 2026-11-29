@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TabloryLogo } from "@/components/ui/tablory-logo";
+import { AuthTransitionOverlay } from "@/components/ui/auth-loader";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = React.useState("");
@@ -48,6 +49,11 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center bg-[#FAF8F5] px-4 py-12">
+      <AuthTransitionOverlay
+        open={loading}
+        title="Sending reset link"
+        description="Dispatching your 15-minute secure recovery link..."
+      />
       <div className="absolute top-1/4 h-72 w-72 rounded-full bg-gradient-to-tr from-brand/10 to-amber-500/10 blur-3xl pointer-events-none" />
 
       <Link href="/" className="mb-6 flex items-center z-10">

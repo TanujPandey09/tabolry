@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { cache } from "react";
+import { NextResponse, after } from "next/server";
 import { cookies } from "next/headers";
 import { ZodError } from "zod";
 import { Prisma } from "@prisma/client";
@@ -19,7 +20,15 @@ export class ApiError extends Error {
   }
 }
 
-export async function getAuthenticatedUser() {
+function scheduleBackground(fn: () => Promise<void>) {
+  try {
+    after(fn);
+  } catch {
+    void fn().catch(() => {});
+  }
+}
+
+export const getAuthenticatedUser = cache(async () => {
   const session = await auth();
   if (!session?.user?.id) {
     return null;
@@ -42,7 +51,69 @@ export async function getAuthenticatedUser() {
   }
 
   return user;
-}
+});
+
+/**
+ * Single-query helper for DashboardLayout (replaces 2 sequential DB round-trips).
+ */
+export const getDashboardLayoutContext = cache(async () => {
+  const session = await auth();
+  if (!session?.user?.id) {
+    return null;
+  }
+
+  const [userWithMemberships, cookieStore] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        isActive: true,
+        memberships: {
+          orderBy: { createdAt: "asc" },
+          select: {
+            restaurantId: true,
+            role: true,
+            restaurant: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                currency: true,
+                isPublished: true,
+              },
+            },
+          },
+        },
+      },
+    }),
+    cookies().catch(() => null),
+  ]);
+
+  if (!userWithMemberships || !userWithMemberships.isActive) {
+    return null;
+  }
+
+  const preferredId = cookieStore?.get(ACTIVE_RESTAURANT_COOKIE)?.value;
+  const memberships = userWithMemberships.memberships;
+  const activeMembership =
+    (preferredId
+      ? memberships.find((m) => m.restaurantId === preferredId)
+      : undefined) ?? memberships[0] ?? null;
+
+  return {
+    user: {
+      id: userWithMemberships.id,
+      name: userWithMemberships.name,
+      email: userWithMemberships.email,
+      role: userWithMemberships.role,
+    },
+    memberships,
+    activeMembership,
+  };
+});
 
 export async function requireAuth() {
   const user = await getAuthenticatedUser();
@@ -62,33 +133,48 @@ export async function requireSuperAdmin() {
 
 /**
  * Resolves the authorized restaurant context strictly from the authenticated user's
- * verified RestaurantMembership rows in PostgreSQL. Never trusts client-provided
- * restaurant IDs without membership verification.
+ * verified RestaurantMembership rows in PostgreSQL in ONE database round-trip.
+ * Never trusts client-provided restaurant IDs without membership verification.
  */
-export async function requireRestaurantContext() {
-  const user = await requireAuth();
-
-  let preferredRestaurantId: string | undefined;
-  try {
-    const cookieStore = await cookies();
-    preferredRestaurantId = cookieStore.get(ACTIVE_RESTAURANT_COOKIE)?.value;
-  } catch {
-    // cookies() unavailable in some contexts
+export const requireRestaurantContext = cache(async () => {
+  const session = await auth();
+  if (!session?.user?.id) {
+    throw new ApiError(401, "Authentication required", "UNAUTHORIZED");
   }
 
-  const memberships = await prisma.restaurantMembership.findMany({
-    where: { userId: user.id },
-    include: {
-      restaurant: {
-        include: {
-          subscription: {
-            include: { plan: true },
+  const [userRecord, cookieStore] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        isActive: true,
+        createdAt: true,
+        memberships: {
+          orderBy: { createdAt: "asc" },
+          include: {
+            restaurant: {
+              include: {
+                subscription: {
+                  include: { plan: true },
+                },
+              },
+            },
           },
         },
       },
-    },
-    orderBy: { createdAt: "asc" },
-  });
+    }),
+    cookies().catch(() => null),
+  ]);
+
+  if (!userRecord || !userRecord.isActive) {
+    throw new ApiError(401, "Authentication required", "UNAUTHORIZED");
+  }
+
+  const preferredRestaurantId = cookieStore?.get(ACTIVE_RESTAURANT_COOKIE)?.value;
+  const memberships = userRecord.memberships;
 
   if (memberships.length === 0) {
     throw new ApiError(
@@ -105,20 +191,36 @@ export async function requireRestaurantContext() {
 
   const restaurant = activeMembership.restaurant;
 
-  // Automate trial expiry calculation when reading tenant context
+  // Automate trial expiry without blocking the read path
   if (
     restaurant.subscription &&
     restaurant.subscription.status === "TRIALING" &&
     restaurant.subscription.trialEndsAt &&
     restaurant.subscription.trialEndsAt < new Date()
   ) {
-    const updatedSub = await prisma.subscription.update({
-      where: { id: restaurant.subscription.id },
-      data: { status: "EXPIRED" },
-      include: { plan: true },
+    const expiredSubId = restaurant.subscription.id;
+    restaurant.subscription = {
+      ...restaurant.subscription,
+      status: "EXPIRED",
+    };
+    scheduleBackground(async () => {
+      await prisma.subscription
+        .update({
+          where: { id: expiredSubId },
+          data: { status: "EXPIRED" },
+        })
+        .catch(() => {});
     });
-    restaurant.subscription = updatedSub;
   }
+
+  const user = {
+    id: userRecord.id,
+    name: userRecord.name,
+    email: userRecord.email,
+    role: userRecord.role,
+    isActive: userRecord.isActive,
+    createdAt: userRecord.createdAt,
+  };
 
   return {
     user,
@@ -131,7 +233,7 @@ export async function requireRestaurantContext() {
       role: m.role,
     })),
   };
-}
+});
 
 /**
  * Ensures the restaurant's trial or paid subscription is currently active before
@@ -146,6 +248,24 @@ export function assertActiveSubscription(
       403,
       "Your 14-day free trial or subscription has expired. Upgrade your plan in Settings to continue.",
       "SUBSCRIPTION_EXPIRED"
+    );
+  }
+}
+
+/**
+ * Enforces tenant membership role (OWNER / MANAGER / STAFF) on sensitive routes.
+ * SUPER_ADMIN always bypasses tenant membership checks.
+ */
+export function requireRestaurantRole(
+  ctx: Awaited<ReturnType<typeof requireRestaurantContext>>,
+  allowedRoles: Array<"OWNER" | "MANAGER" | "STAFF">
+): void {
+  if (ctx.user.role === "SUPER_ADMIN") return;
+  if (!allowedRoles.includes(ctx.membership.role)) {
+    throw new ApiError(
+      403,
+      "You do not have permission to perform this action for this restaurant.",
+      "INSUFFICIENT_ROLE"
     );
   }
 }

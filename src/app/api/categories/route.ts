@@ -6,6 +6,7 @@ import {
   handleApiError,
 } from "@/lib/tenant";
 import { createCategorySchema } from "@/lib/validators";
+import { revalidateMenuCache } from "@/lib/menu-cache";
 
 const DEFAULT_CATEGORIES = [
   { name: "Starters", description: "Appetizers and light bites", displayOrder: 1 },
@@ -67,6 +68,7 @@ export async function POST(request: Request) {
         include: { _count: { select: { menuItems: true } } },
       });
 
+      revalidateMenuCache(ctx.restaurant.slug);
       return NextResponse.json({ categories }, { status: 201 });
     }
 
@@ -88,6 +90,7 @@ export async function POST(request: Request) {
       include: { _count: { select: { menuItems: true } } },
     });
 
+    revalidateMenuCache(ctx.restaurant.slug);
     return NextResponse.json({ category }, { status: 201 });
   } catch (error) {
     return handleApiError(error);

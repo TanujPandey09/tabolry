@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRestaurantContext, handleApiError, ApiError } from "@/lib/tenant";
+import { isSubscriptionLive } from "@/lib/trial-guard";
 import { getAppBaseUrl } from "@/lib/utils";
 import { buildMenuUrl, generatePrintableQrPdf, type PrintableQrItem } from "@/lib/qr";
 
@@ -10,7 +11,9 @@ export async function GET(request: Request) {
     const planCode = ctx.restaurant.subscription?.plan?.code?.toUpperCase();
     const isPaidGrowth =
       ctx.user.role === "SUPER_ADMIN" ||
-      (planCode === "GROWTH" && ctx.restaurant.subscription?.status === "ACTIVE");
+      (planCode === "GROWTH" &&
+        ctx.restaurant.subscription?.status === "ACTIVE" &&
+        isSubscriptionLive(ctx.restaurant.subscription));
 
     if (!isPaidGrowth) {
       throw new ApiError(

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin, handleApiError } from "@/lib/tenant";
 import { adminPlanSchema } from "@/lib/validators";
+import { revalidatePlansCache } from "@/lib/menu-cache";
 import { z } from "zod";
 
 export async function GET() {
@@ -62,6 +63,8 @@ export async function POST(request: Request) {
         sortOrder: (maxSort._max.sortOrder ?? 0) + 1,
       },
     });
+
+    revalidatePlansCache();
 
     return NextResponse.json(
       {

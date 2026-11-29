@@ -3,9 +3,10 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 
 export const metadata: Metadata = {
-  title: "Terms & Conditions | Tablory",
+  title: "Terms & Conditions",
   description:
     "Terms of Service governing the use of Tablory QR menu, table ordering, and kitchen display SaaS subscriptions.",
+  alternates: { canonical: "/terms" },
 };
 
 export default function TermsPage() {

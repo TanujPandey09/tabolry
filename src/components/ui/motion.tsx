@@ -17,33 +17,41 @@ export function Reveal({
   children,
   className,
   delay = 0,
-  y = 16,
-  duration = 550,
+  y = 14,
+  duration = 500,
   style,
   ...props
 }: RevealProps) {
   const ref = React.useRef<HTMLDivElement | null>(null);
-  const [visible, setVisible] = React.useState(false);
+  // Default visible=true so SSR HTML, crawlers, and slow devices never see invisible opacity:0 sections
+  const [hidden, setHidden] = React.useState(false);
 
   React.useEffect(() => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || typeof window === "undefined") return;
 
-    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setVisible(true);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       return;
     }
+
+    const rect = el.getBoundingClientRect();
+    // Only animate elements that start below the initial viewport
+    if (rect.top <= window.innerHeight * 0.92) {
+      return;
+    }
+
+    setHidden(true);
 
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
-            setVisible(true);
+            setHidden(false);
             observer.unobserve(entry.target);
           }
         }
       },
-      { threshold: 0.1, rootMargin: "0px 0px -24px 0px" }
+      { threshold: 0.08, rootMargin: "0px 0px -20px 0px" }
     );
 
     observer.observe(el);
@@ -53,10 +61,10 @@ export function Reveal({
   return (
     <div
       ref={ref}
-      className={cn("will-change-[transform,opacity]", className)}
+      className={cn(hidden && "will-change-[transform,opacity]", className)}
       style={{
-        opacity: visible ? 1 : 0,
-        transform: visible ? "translate3d(0, 0, 0)" : `translate3d(0, ${y}px, 0)`,
+        opacity: hidden ? 0 : 1,
+        transform: hidden ? `translate3d(0, ${y}px, 0)` : "translate3d(0, 0, 0)",
         transition: `opacity ${duration}ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms, transform ${duration}ms cubic-bezier(0.22, 1, 0.36, 1) ${delay}ms`,
         ...style,
       }}

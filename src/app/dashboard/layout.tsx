@@ -1,7 +1,5 @@
 import { redirect } from "next/navigation";
-import { cookies } from "next/headers";
-import { ACTIVE_RESTAURANT_COOKIE, getAuthenticatedUser } from "@/lib/tenant";
-import { prisma } from "@/lib/prisma";
+import { getDashboardLayoutContext } from "@/lib/tenant";
 import { DashboardShell, type NavItem } from "@/components/layout/dashboard-shell";
 
 const OWNER_NAV: NavItem[] = [
@@ -21,41 +19,38 @@ export default async function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const user = await getAuthenticatedUser();
-  if (!user) {
+  const layoutCtx = await getDashboardLayoutContext();
+  if (!layoutCtx) {
     redirect("/login");
   }
 
-  const memberships = await prisma.restaurantMembership.findMany({
-    where: { userId: user.id },
-    include: {
-      restaurant: { select: { id: true, name: true, slug: true, isPublished: true } },
-    },
-    orderBy: { createdAt: "asc" },
-  });
+  const { user, activeMembership } = layoutCtx;
 
-  if (memberships.length === 0) {
+  if (!activeMembership) {
     if (user.role === "SUPER_ADMIN") {
       redirect("/admin");
     }
     redirect("/onboarding");
   }
 
-  const cookieStore = await cookies();
-  const preferredId = cookieStore.get(ACTIVE_RESTAURANT_COOKIE)?.value;
-  const membership =
-    (preferredId
-      ? memberships.find((m) => m.restaurantId === preferredId)
-      : undefined) ?? memberships[0];
+  const rest = activeMembership.restaurant;
 
   return (
     <DashboardShell
-      brandTitle={membership.restaurant.name}
+      brandTitle={rest.name}
       brandBadge="Restaurant"
       navItems={OWNER_NAV}
       userName={user.name}
       userEmail={user.email}
-      publicMenuUrl={`/menu/${membership.restaurant.slug}`}
+      publicMenuUrl={`/menu/${rest.slug}`}
+      enableNotifications={true}
+      restaurantMeta={{
+        id: rest.id,
+        name: rest.name,
+        slug: rest.slug,
+        currency: rest.currency,
+        isPublished: rest.isPublished,
+      }}
     >
       {children}
     </DashboardShell>

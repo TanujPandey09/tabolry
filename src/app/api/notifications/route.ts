@@ -24,47 +24,47 @@ export async function GET() {
     const ctx = await requireRestaurantContext();
     const restaurantId = ctx.restaurant.id;
 
-    // 1. Fetch recent orders with lightweight selection
-    const recentOrders = await prisma.order.findMany({
-      where: { restaurantId },
-      orderBy: { createdAt: "desc" },
-      take: 15,
-      select: {
-        id: true,
-        orderNumber: true,
-        totalAmount: true,
-        status: true,
-        paymentStatus: true,
-        paymentMethod: true,
-        createdAt: true,
-        updatedAt: true,
-        table: {
-          select: { tableNumber: true },
+    // Fetch recent orders and recent table QR scans in parallel
+    const [recentOrders, recentScans] = await Promise.all([
+      prisma.order.findMany({
+        where: { restaurantId },
+        orderBy: { createdAt: "desc" },
+        take: 15,
+        select: {
+          id: true,
+          orderNumber: true,
+          totalAmount: true,
+          status: true,
+          paymentStatus: true,
+          paymentMethod: true,
+          createdAt: true,
+          updatedAt: true,
+          table: {
+            select: { tableNumber: true },
+          },
+          items: {
+            select: { name: true, quantity: true },
+            take: 4,
+          },
         },
-        items: {
-          select: { name: true, quantity: true },
-          take: 4,
+      }),
+      prisma.qRScanEvent.findMany({
+        where: {
+          restaurantId,
+          tableId: { not: null },
         },
-      },
-    });
-
-    // 2. Fetch recent table QR scans
-    const recentScans = await prisma.qRScanEvent.findMany({
-      where: {
-        restaurantId,
-        tableId: { not: null },
-      },
-      orderBy: { scannedAt: "desc" },
-      take: 6,
-      select: {
-        id: true,
-        scannedAt: true,
-        deviceType: true,
-        table: {
-          select: { tableNumber: true },
+        orderBy: { scannedAt: "desc" },
+        take: 6,
+        select: {
+          id: true,
+          scannedAt: true,
+          deviceType: true,
+          table: {
+            select: { tableNumber: true },
+          },
         },
-      },
-    });
+      }),
+    ]);
 
     const notifications: DashboardNotificationItem[] = [];
 

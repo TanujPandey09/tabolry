@@ -9,8 +9,11 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { LoadingState, ErrorState } from "@/components/ui/states";
+import { SettingsSkeleton, ErrorState } from "@/components/ui/states";
 import { formatCurrency, getTrialDaysRemaining, cn } from "@/lib/utils";
+import { fetchCachedJson, getCachedData } from "@/lib/client-cache";
+
+const SETTINGS_BILLING_URL = "/api/restaurants/current?include=billing";
 
 declare global {
   interface Window {
@@ -76,15 +79,23 @@ export default function SettingsPage() {
   const [checkoutPlanId, setCheckoutPlanId] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const [accRes, restRes] = await Promise.all([
-        fetch("/api/account"),
-        fetch("/api/restaurants/current"),
-      ]);
-      const [accJson, restJson] = await Promise.all([accRes.json(), restRes.json()]);
-      if (!accRes.ok) throw new Error(accJson.error || "Failed to load account");
+    const apply = (
+      accJson: { user: { name?: string; email?: string } },
+      restJson: {
+        restaurant?: {
+          subscription?: {
+            status: string;
+            billingCycle: string;
+            trialEndsAt: string | null;
+            currentPeriodEnd: string | null;
+            paymentProvider?: string | null;
+            plan: { id: string; code: string; name: string };
+          } | null;
+        };
+        billingGateways?: { razorpayEnabled: boolean; lemonSqueezyEnabled: boolean };
+        plans?: Plan[];
+      }
+    ) => {
       setUserName(accJson.user.name || "");
       setUserEmail(accJson.user.email || "");
       setSubscription(restJson.restaurant?.subscription || null);
@@ -99,8 +110,57 @@ export default function SettingsPage() {
           features: Array.isArray(p.features) ? p.features : [],
         }))
       );
+    };
+
+    const cachedAcc = getCachedData<{ user: { name?: string; email?: string } }>("/api/account");
+    const cachedRest = getCachedData<{
+      restaurant?: {
+        subscription?: {
+          status: string;
+          billingCycle: string;
+          trialEndsAt: string | null;
+          currentPeriodEnd: string | null;
+          paymentProvider?: string | null;
+          plan: { id: string; code: string; name: string };
+        } | null;
+      };
+      billingGateways?: { razorpayEnabled: boolean; lemonSqueezyEnabled: boolean };
+      plans?: Plan[];
+    }>(SETTINGS_BILLING_URL);
+
+    const hasCache = Boolean(cachedAcc?.user && cachedRest);
+    if (hasCache && cachedAcc && cachedRest) {
+      apply(cachedAcc, cachedRest);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    setError(null);
+    try {
+      const [accJson, restJson] = await Promise.all([
+        fetchCachedJson<{ user: { name?: string; email?: string } }>("/api/account", {
+          force: true,
+        }),
+        fetchCachedJson<{
+          restaurant?: {
+            subscription?: {
+              status: string;
+              billingCycle: string;
+              trialEndsAt: string | null;
+              currentPeriodEnd: string | null;
+              paymentProvider?: string | null;
+              plan: { id: string; code: string; name: string };
+            } | null;
+          };
+          billingGateways?: { razorpayEnabled: boolean; lemonSqueezyEnabled: boolean };
+          plans?: Plan[];
+        }>(SETTINGS_BILLING_URL, { force: true }),
+      ]);
+      apply(accJson, restJson);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load settings");
+      if (!hasCache) {
+        setError(err instanceof Error ? err.message : "Failed to load settings");
+      }
     } finally {
       setLoading(false);
     }
@@ -243,16 +303,16 @@ export default function SettingsPage() {
     }
   }
 
-  if (loading) return <LoadingState message="Loading settings..." />;
+  if (loading) return <SettingsSkeleton />;
   if (error) return <ErrorState message={error} onRetry={load} />;
 
   const trialDaysLeft = getTrialDaysRemaining(subscription?.trialEndsAt);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Settings</h1>
-        <p className="text-sm text-slate-500">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="hidden lg:block">
+        <h1 className="text-2xl font-bold tracking-tight text-stone-900">Settings</h1>
+        <p className="text-sm text-stone-500">
           Manage your owner account, password, and restaurant subscription plan.
         </p>
       </div>

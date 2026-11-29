@@ -29,6 +29,7 @@ export default async function AdminLayout({
       userName={user.name}
       userEmail={user.email}
       publicMenuUrl={null}
+      enableNotifications={false}
     >
       {children}
     </DashboardShell>

@@ -4,6 +4,15 @@ import { requireRestaurantContext, handleApiError } from "@/lib/tenant";
 
 export const dynamic = "force-dynamic";
 
+interface DishAggRow {
+  dish_name: string;
+  category_name: string;
+  quantity: bigint;
+  revenue: string | number;
+  orders_count: bigint;
+  last_ordered_at: Date;
+}
+
 export async function GET(request: Request) {
   try {
     const ctx = await requireRestaurantContext();
@@ -20,121 +29,70 @@ export async function GET(request: Request) {
     } else if (period === "all") {
       startDate = new Date(2020, 0, 1);
     } else {
-      // today: start of current day in local/server time
       startDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     }
 
-    // Fetch all non-cancelled orders for this restaurant in the period
-    const orders = await prisma.order.findMany({
-      where: {
-        restaurantId: ctx.restaurant.id,
-        createdAt: { gte: startDate },
-        status: { not: "CANCELLED" },
-      },
-      select: {
-        id: true,
-        orderType: true,
-        createdAt: true,
-        status: true,
-        items: {
-          select: {
-            id: true,
-            menuItemId: true,
-            name: true,
-            price: true,
-            quantity: true,
-            subtotal: true,
-            menuItem: {
-              select: {
-                category: {
-                  select: { name: true },
-                },
-              },
-            },
-          },
-        },
-      },
-    });
-
-    // Aggregate sales per dish and per category
-    const dishMap = new Map<
-      string,
-      {
-        name: string;
-        categoryName: string;
-        quantity: number;
-        revenue: number;
-        ordersCount: number;
-        lastOrderedAt: Date;
-      }
-    >();
+    // Aggregate directly in PostgreSQL instead of streaming all order & item rows into Node
+    const rows = await prisma.$queryRaw<DishAggRow[]>`
+      SELECT
+        MIN(oi."name") AS dish_name,
+        COALESCE(MIN(c."name"), 'Main Menu') AS category_name,
+        SUM(oi."quantity")::bigint AS quantity,
+        SUM(oi."subtotal")::double precision AS revenue,
+        COUNT(oi."id")::bigint AS orders_count,
+        MAX(o."createdAt") AS last_ordered_at
+      FROM "OrderItem" oi
+      INNER JOIN "Order" o ON o."id" = oi."orderId"
+      LEFT JOIN "MenuItem" mi ON mi."id" = oi."menuItemId"
+      LEFT JOIN "Category" c ON c."id" = mi."categoryId"
+      WHERE o."restaurantId" = ${ctx.restaurant.id}
+        AND o."createdAt" >= ${startDate}
+        AND o."status" <> 'CANCELLED'::"OrderStatus"
+      GROUP BY LOWER(TRIM(oi."name"))
+      ORDER BY quantity DESC, revenue DESC
+    `;
 
     const categoryMap = new Map<
       string,
-      {
-        categoryName: string;
-        quantity: number;
-        revenue: number;
-      }
+      { categoryName: string; quantity: number; revenue: number }
     >();
 
     let totalDishesSold = 0;
     let totalDishRevenue = 0;
 
-    for (const order of orders) {
-      for (const item of order.items) {
-        const key = item.name.trim().toLowerCase();
-        const existing = dishMap.get(key);
-        const itemQty = item.quantity;
-        const itemRevenue = Number(item.subtotal);
-        const catName = item.menuItem?.category?.name || "Main Menu";
+    const dishList = rows.map((row) => {
+      const quantity = Number(row.quantity);
+      const revenue = Number(row.revenue || 0);
+      const ordersCount = Number(row.orders_count);
+      const categoryName = row.category_name || "Main Menu";
 
-        totalDishesSold += itemQty;
-        totalDishRevenue += itemRevenue;
+      totalDishesSold += quantity;
+      totalDishRevenue += revenue;
 
-        // Category breakdown (Desserts, Starters, Drinks, etc.)
-        const catKey = catName.trim().toLowerCase();
-        const existingCat = categoryMap.get(catKey);
-        if (existingCat) {
-          existingCat.quantity += itemQty;
-          existingCat.revenue += itemRevenue;
-        } else {
-          categoryMap.set(catKey, {
-            categoryName: catName,
-            quantity: itemQty,
-            revenue: itemRevenue,
-          });
-        }
-
-        if (existing) {
-          existing.quantity += itemQty;
-          existing.revenue += itemRevenue;
-          existing.ordersCount += 1;
-          if (order.createdAt > existing.lastOrderedAt) {
-            existing.lastOrderedAt = order.createdAt;
-          }
-        } else {
-          dishMap.set(key, {
-            name: item.name,
-            categoryName: catName,
-            quantity: itemQty,
-            revenue: itemRevenue,
-            ordersCount: 1,
-            lastOrderedAt: order.createdAt,
-          });
-        }
+      const catKey = categoryName.trim().toLowerCase();
+      const existingCat = categoryMap.get(catKey);
+      if (existingCat) {
+        existingCat.quantity += quantity;
+        existingCat.revenue += revenue;
+      } else {
+        categoryMap.set(catKey, {
+          categoryName,
+          quantity,
+          revenue,
+        });
       }
-    }
 
-    // Sort dishes by quantity sold descending
-    const dishList = Array.from(dishMap.values())
-      .sort((a, b) => b.quantity - a.quantity)
-      .map((dish) => ({
-        ...dish,
-        revenueFormatted: `₹${dish.revenue.toFixed(2)}`,
-      }));
+      return {
+        name: row.dish_name,
+        categoryName,
+        quantity,
+        revenue,
+        ordersCount,
+        lastOrderedAt: row.last_ordered_at,
+        revenueFormatted: `₹${revenue.toFixed(2)}`,
+      };
+    });
 
-    // Sort categories by quantity sold descending
     const categoryList = Array.from(categoryMap.values())
       .sort((a, b) => b.quantity - a.quantity)
       .map((cat) => ({

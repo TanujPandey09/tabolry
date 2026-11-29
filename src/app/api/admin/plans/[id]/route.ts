@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin, handleApiError, ApiError } from "@/lib/tenant";
 import { adminPlanSchema } from "@/lib/validators";
+import { revalidatePlansCache } from "@/lib/menu-cache";
 
 export async function PATCH(
   request: Request,
@@ -35,6 +36,7 @@ export async function PATCH(
       },
     });
 
+    revalidatePlansCache();
     return NextResponse.json({
       plan: {
         ...updated,

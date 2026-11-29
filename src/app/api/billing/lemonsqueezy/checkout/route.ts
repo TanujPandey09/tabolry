@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { ApiError, handleApiError, requireRestaurantContext } from "@/lib/tenant";
+import {
+  ApiError,
+  handleApiError,
+  requireRestaurantContext,
+  requireRestaurantRole,
+} from "@/lib/tenant";
 import { getAppBaseUrl } from "@/lib/utils";
 import { getLemonSqueezyVariantId, isLemonSqueezyConfigured } from "@/lib/billing";
 
@@ -13,6 +18,7 @@ const checkoutSchema = z.object({
 export async function POST(request: Request) {
   try {
     const ctx = await requireRestaurantContext();
+    requireRestaurantRole(ctx, ["OWNER"]);
     const { planId, billingCycle } = checkoutSchema.parse(await request.json());
 
     if (!isLemonSqueezyConfigured()) {
@@ -49,6 +55,7 @@ export async function POST(request: Request) {
         Accept: "application/vnd.api+json",
         "Content-Type": "application/vnd.api+json",
       },
+      signal: AbortSignal.timeout(8000),
       body: JSON.stringify({
         data: {
           type: "checkouts",

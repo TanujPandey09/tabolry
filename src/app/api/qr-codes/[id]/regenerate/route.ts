@@ -8,6 +8,7 @@ import {
 } from "@/lib/tenant";
 import { generateSecureToken, getAppBaseUrl } from "@/lib/utils";
 import { buildMenuUrl, generateQrDataUrl } from "@/lib/qr";
+import { revalidateMenuCache } from "@/lib/menu-cache";
 
 export async function POST(
   request: Request,
@@ -54,6 +55,10 @@ export async function POST(
         },
       });
     });
+
+    if (newQr.type === "GENERAL") {
+      revalidateMenuCache(ctx.restaurant.slug);
+    }
 
     const url =
       newQr.type === "TABLE"

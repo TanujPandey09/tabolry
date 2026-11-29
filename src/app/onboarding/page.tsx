@@ -22,7 +22,8 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ImageUpload } from "@/components/ui/image-upload";
-import { DietaryIndicator, LoadingState } from "@/components/ui/states";
+import { DietaryIndicator } from "@/components/ui/states";
+import { AuthBrandLoader } from "@/components/ui/auth-loader";
 import { TabloryLogo } from "@/components/ui/tablory-logo";
 import { CityAutocomplete } from "@/components/ui/city-autocomplete";
 import {
@@ -406,9 +407,10 @@ export default function OnboardingPage() {
 
   if (initializing) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
-        <LoadingState message="Loading your onboarding workspace..." />
-      </div>
+      <AuthBrandLoader
+        title="Preparing your setup"
+        description="Loading your restaurant onboarding workspace..."
+      />
     );
   }
 

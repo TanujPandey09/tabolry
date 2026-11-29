@@ -2,98 +2,93 @@ import type { ComponentType } from "react";
 import type { IconProps } from "@solar-icons/react/lib/types";
 
 // ============================================================================
-// Solar Icons V2 — Three-Style System
+// Solar Icons V2 — Three-Style System (Direct Per-Icon Subpath Imports)
+// Using direct subpath imports avoids parsing ~4,500+ barrel re-exports per route.
 // 1. BoldDuotone : Brand focal points, hero/KPI highlights, active status
 // 2. Broken      : Secondary cards, section headers, supporting metadata
 // 3. Linear      : Crisp small inline controls (arrows, inputs, toggles)
 // ============================================================================
 
 // Style 1: Bold Duotone (Primary focal / hero / KPI / brand accents)
-import {
-  Bag4Icon as BoldDuotoneBag4,
-  BoltIcon as BoldDuotoneBolt,
-  CardIcon as BoldDuotoneCard,
-  Chart2Icon as BoldDuotoneChart2,
-  CheckCircleIcon as BoldDuotoneCheckCircle,
-  ForkKnifeIcon as BoldDuotoneForkKnife,
-  GraphNewUpIcon as BoldDuotoneGraphNewUp,
-  PaletteIcon as BoldDuotonePalette,
-  QrCodeIcon as BoldDuotoneQrCode,
-  ShieldCheckIcon as BoldDuotoneShieldCheck,
-  ShopIcon as BoldDuotoneShop,
-  StarsIcon as BoldDuotoneStars,
-  Widget5Icon as BoldDuotoneWidget5,
-} from "@solar-icons/react/bold-duotone";
+import { Bag4Icon as BoldDuotoneBag4 } from "@solar-icons/react/bold-duotone/bag-4";
+import { BoltIcon as BoldDuotoneBolt } from "@solar-icons/react/bold-duotone/bolt";
+import { CardIcon as BoldDuotoneCard } from "@solar-icons/react/bold-duotone/card";
+import { Chart2Icon as BoldDuotoneChart2 } from "@solar-icons/react/bold-duotone/chart-2";
+import { CheckCircleIcon as BoldDuotoneCheckCircle } from "@solar-icons/react/bold-duotone/check-circle";
+import { ForkKnifeIcon as BoldDuotoneForkKnife } from "@solar-icons/react/bold-duotone/fork-knife";
+import { GraphNewUpIcon as BoldDuotoneGraphNewUp } from "@solar-icons/react/bold-duotone/graph-new-up";
+import { PaletteIcon as BoldDuotonePalette } from "@solar-icons/react/bold-duotone/palette";
+import { QrCodeIcon as BoldDuotoneQrCode } from "@solar-icons/react/bold-duotone/qr-code";
+import { ShieldCheckIcon as BoldDuotoneShieldCheck } from "@solar-icons/react/bold-duotone/shield-check";
+import { ShopIcon as BoldDuotoneShop } from "@solar-icons/react/bold-duotone/shop";
+import { StarsIcon as BoldDuotoneStars } from "@solar-icons/react/bold-duotone/stars";
+import { Widget5Icon as BoldDuotoneWidget5 } from "@solar-icons/react/bold-duotone/widget-5";
 
 // Style 2: Broken (Secondary cards, section headers, empty states, status)
-import {
-  BellIcon as BrokenBell,
-  BillListIcon as BrokenBillList,
-  Book2Icon as BrokenBook2,
-  BookmarkCheckIcon as BrokenBookmarkCheck,
-  BookmarkIcon as BrokenBookmark,
-  Buildings2Icon as BrokenBuildings2,
-  CalendarIcon as BrokenCalendar,
-  Chair2Icon as BrokenChair2,
-  ChefHatIcon as BrokenChefHat,
-  ClockCircleIcon as BrokenClockCircle,
-  CloseCircleIcon as BrokenCloseCircle,
-  CloudUploadIcon as BrokenCloudUpload,
-  DangerCircleIcon as BrokenDangerCircle,
-  DangerTriangleIcon as BrokenDangerTriangle,
-  Folder2Icon as BrokenFolder2,
-  ForbiddenCircleIcon as BrokenForbiddenCircle,
-  GalleryIcon as BrokenGallery,
-  GlobalIcon as BrokenGlobal,
-  InfoCircleIcon as BrokenInfoCircle,
-  KeyIcon as BrokenKey,
-  LetterIcon as BrokenLetter,
-  MapPointIcon as BrokenMapPoint,
-  PhoneRoundedIcon as BrokenPhoneRounded,
-  Printer2Icon as BrokenPrinter2,
-  ScannerIcon as BrokenScanner,
-  SettingsIcon as BrokenSettings,
-  ShareIcon as BrokenShare,
-  ShieldIcon as BrokenShield,
-  SmartphoneIcon as BrokenSmartphone,
-  UserIcon as BrokenUser,
-  UsersGroupRoundedIcon as BrokenUsersGroupRounded,
-} from "@solar-icons/react/broken";
+import { BellIcon as BrokenBell } from "@solar-icons/react/broken/bell";
+import { BillListIcon as BrokenBillList } from "@solar-icons/react/broken/bill-list";
+import { Book2Icon as BrokenBook2 } from "@solar-icons/react/broken/book-2";
+import { BookmarkCheckIcon as BrokenBookmarkCheck } from "@solar-icons/react/broken/bookmark-check";
+import { BookmarkIcon as BrokenBookmark } from "@solar-icons/react/broken/bookmark";
+import { Buildings2Icon as BrokenBuildings2 } from "@solar-icons/react/broken/buildings-2";
+import { CalendarIcon as BrokenCalendar } from "@solar-icons/react/broken/calendar";
+import { Chair2Icon as BrokenChair2 } from "@solar-icons/react/broken/chair-2";
+import { ChefHatIcon as BrokenChefHat } from "@solar-icons/react/broken/chef-hat";
+import { ClockCircleIcon as BrokenClockCircle } from "@solar-icons/react/broken/clock-circle";
+import { CloseCircleIcon as BrokenCloseCircle } from "@solar-icons/react/broken/close-circle";
+import { CloudUploadIcon as BrokenCloudUpload } from "@solar-icons/react/broken/cloud-upload";
+import { DangerCircleIcon as BrokenDangerCircle } from "@solar-icons/react/broken/danger-circle";
+import { DangerTriangleIcon as BrokenDangerTriangle } from "@solar-icons/react/broken/danger-triangle";
+import { Folder2Icon as BrokenFolder2 } from "@solar-icons/react/broken/folder-2";
+import { ForbiddenCircleIcon as BrokenForbiddenCircle } from "@solar-icons/react/broken/forbidden-circle";
+import { GalleryIcon as BrokenGallery } from "@solar-icons/react/broken/gallery";
+import { GlobalIcon as BrokenGlobal } from "@solar-icons/react/broken/global";
+import { InfoCircleIcon as BrokenInfoCircle } from "@solar-icons/react/broken/info-circle";
+import { KeyIcon as BrokenKey } from "@solar-icons/react/broken/key";
+import { LetterIcon as BrokenLetter } from "@solar-icons/react/broken/letter";
+import { MapPointIcon as BrokenMapPoint } from "@solar-icons/react/broken/map-point";
+import { PhoneRoundedIcon as BrokenPhoneRounded } from "@solar-icons/react/broken/phone-rounded";
+import { Printer2Icon as BrokenPrinter2 } from "@solar-icons/react/broken/printer-2";
+import { ScannerIcon as BrokenScanner } from "@solar-icons/react/broken/scanner";
+import { SettingsIcon as BrokenSettings } from "@solar-icons/react/broken/settings";
+import { ShareIcon as BrokenShare } from "@solar-icons/react/broken/share";
+import { ShieldIcon as BrokenShield } from "@solar-icons/react/broken/shield";
+import { SmartphoneIcon as BrokenSmartphone } from "@solar-icons/react/broken/smartphone";
+import { UserIcon as BrokenUser } from "@solar-icons/react/broken/user";
+import { UsersGroupRoundedIcon as BrokenUsersGroupRounded } from "@solar-icons/react/broken/users-group-rounded";
 
 // Style 3: Linear (Crisp small inline UI controls, arrows, form actions)
-import {
-  AddIcon as LinearAdd,
-  AltArrowDownIcon as LinearAltArrowDown,
-  AltArrowRightIcon as LinearAltArrowRight,
-  ArrowDownIcon as LinearArrowDown,
-  ArrowLeftIcon as LinearArrowLeft,
-  ArrowRightIcon as LinearArrowRight,
-  ArrowUpIcon as LinearArrowUp,
-  CheckIcon as LinearCheck,
-  CheckReadIcon as LinearCheckRead,
-  CloseIcon as LinearClose,
-  CopyIcon as LinearCopy,
-  DisketteIcon as LinearDiskette,
-  DownloadMinimalisticIcon as LinearDownloadMinimalistic,
-  EyeClosedIcon as LinearEyeClosed,
-  EyeIcon as LinearEye,
-  FileDownloadIcon as LinearFileDownload,
-  FilterIcon as LinearFilter,
-  HamburgerMenuIcon as LinearHamburgerMenu,
-  Logout2Icon as LinearLogout2,
-  MagnifierIcon as LinearMagnifier,
-  MinusIcon as LinearMinus,
-  Pen2Icon as LinearPen2,
-  RefreshIcon as LinearRefresh,
-  RestartIcon as LinearRestart,
-  RupeeIcon as LinearRupee,
-  SquareTopDownIcon as LinearSquareTopDown,
-  StreetsNavigationIcon as LinearStreetsNavigation,
-  TrashBinTrashIcon as LinearTrashBinTrash,
-  Tuning2Icon as LinearTuning2,
-  VolumeCrossIcon as LinearVolumeCross,
-  VolumeLoudIcon as LinearVolumeLoud,
-} from "@solar-icons/react/linear";
+import { AddIcon as LinearAdd } from "@solar-icons/react/linear/add";
+import { AltArrowDownIcon as LinearAltArrowDown } from "@solar-icons/react/linear/alt-arrow-down";
+import { AltArrowRightIcon as LinearAltArrowRight } from "@solar-icons/react/linear/alt-arrow-right";
+import { ArrowDownIcon as LinearArrowDown } from "@solar-icons/react/linear/arrow-down";
+import { ArrowLeftIcon as LinearArrowLeft } from "@solar-icons/react/linear/arrow-left";
+import { ArrowRightIcon as LinearArrowRight } from "@solar-icons/react/linear/arrow-right";
+import { ArrowUpIcon as LinearArrowUp } from "@solar-icons/react/linear/arrow-up";
+import { CheckIcon as LinearCheck } from "@solar-icons/react/linear/check";
+import { CheckReadIcon as LinearCheckRead } from "@solar-icons/react/linear/check-read";
+import { CloseIcon as LinearClose } from "@solar-icons/react/linear/close";
+import { CopyIcon as LinearCopy } from "@solar-icons/react/linear/copy";
+import { DisketteIcon as LinearDiskette } from "@solar-icons/react/linear/diskette";
+import { DownloadMinimalisticIcon as LinearDownloadMinimalistic } from "@solar-icons/react/linear/download-minimalistic";
+import { EyeClosedIcon as LinearEyeClosed } from "@solar-icons/react/linear/eye-closed";
+import { EyeIcon as LinearEye } from "@solar-icons/react/linear/eye";
+import { FileDownloadIcon as LinearFileDownload } from "@solar-icons/react/linear/file-download";
+import { FilterIcon as LinearFilter } from "@solar-icons/react/linear/filter";
+import { HamburgerMenuIcon as LinearHamburgerMenu } from "@solar-icons/react/linear/hamburger-menu";
+import { Logout2Icon as LinearLogout2 } from "@solar-icons/react/linear/logout-2";
+import { MagnifierIcon as LinearMagnifier } from "@solar-icons/react/linear/magnifier";
+import { MinusIcon as LinearMinus } from "@solar-icons/react/linear/minus";
+import { Pen2Icon as LinearPen2 } from "@solar-icons/react/linear/pen-2";
+import { RefreshIcon as LinearRefresh } from "@solar-icons/react/linear/refresh";
+import { RestartIcon as LinearRestart } from "@solar-icons/react/linear/restart";
+import { RupeeIcon as LinearRupee } from "@solar-icons/react/linear/rupee";
+import { SquareTopDownIcon as LinearSquareTopDown } from "@solar-icons/react/linear/square-top-down";
+import { StreetsNavigationIcon as LinearStreetsNavigation } from "@solar-icons/react/linear/streets-navigation";
+import { TrashBinTrashIcon as LinearTrashBinTrash } from "@solar-icons/react/linear/trash-bin-trash";
+import { Tuning2Icon as LinearTuning2 } from "@solar-icons/react/linear/tuning-2";
+import { VolumeCrossIcon as LinearVolumeCross } from "@solar-icons/react/linear/volume-cross";
+import { VolumeLoudIcon as LinearVolumeLoud } from "@solar-icons/react/linear/volume-loud";
 
 export type AppIcon = ComponentType<IconProps>;
 export type { IconProps };

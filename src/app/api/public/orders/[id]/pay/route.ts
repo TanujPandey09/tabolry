@@ -1,12 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { z } from "zod";
+import { checkRateLimitDistributed, getClientIp } from "@/lib/rate-limit";
+import { extractOrderTrackingToken, verifyOrderTrackingToken } from "@/lib/order-token";
 
 export const dynamic = "force-dynamic";
 
 const paySchema = z.object({
   paymentMethod: z.enum(["UPI_ONLINE", "CARD", "CASH_AT_COUNTER"]).default("UPI_ONLINE"),
   transactionRef: z.string().trim().max(80).optional(),
+  trackingToken: z.string().trim().max(128).optional(),
 });
 
 export async function POST(
@@ -14,11 +17,28 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const ip = getClientIp(req);
+    const rl = await checkRateLimitDistributed(`public-order-pay:${ip}`, 15, 5 * 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many payment confirmation attempts. Please wait a few minutes." },
+        { status: 429 }
+      );
+    }
+
     const { id } = await params;
     const body = await req.json().catch(() => ({}));
     const parsed = paySchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: "Invalid payment payload" }, { status: 400 });
+    }
+
+    const token = extractOrderTrackingToken(req, parsed.data.trackingToken);
+    if (!verifyOrderTrackingToken(id, token)) {
+      return NextResponse.json(
+        { error: "Invalid or missing order tracking token" },
+        { status: 403 }
+      );
     }
 
     const order = await prisma.order.findUnique({

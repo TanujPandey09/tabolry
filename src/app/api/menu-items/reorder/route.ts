@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRestaurantContext, handleApiError, ApiError } from "@/lib/tenant";
 import { reorderSchema } from "@/lib/validators";
+import { revalidateMenuCache } from "@/lib/menu-cache";
 
 export async function POST(request: Request) {
   try {
@@ -30,6 +31,7 @@ export async function POST(request: Request) {
       )
     );
 
+    revalidateMenuCache(ctx.restaurant.slug);
     return NextResponse.json({ success: true });
   } catch (error) {
     return handleApiError(error);

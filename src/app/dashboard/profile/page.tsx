@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ImageUpload } from "@/components/ui/image-upload";
 import { CityAutocomplete } from "@/components/ui/city-autocomplete";
-import { LoadingState, ErrorState } from "@/components/ui/states";
+import { FormPageSkeleton, ErrorState } from "@/components/ui/states";
 import {
   Dialog,
   DialogContent,
@@ -27,6 +27,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { slugify } from "@/lib/utils";
+import { fetchCachedJson, getCachedData } from "@/lib/client-cache";
+
+const PROFILE_URL = "/api/restaurants/current?include=profile";
 
 export default function RestaurantProfilePage() {
   const [loading, setLoading] = React.useState(true);
@@ -60,13 +63,7 @@ export default function RestaurantProfilePage() {
   });
 
   const load = React.useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/restaurants/current");
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load profile");
-      const r = json.restaurant;
+    const applyProfile = (r: Record<string, string | null | undefined>) => {
       setForm({
         name: r.name || "",
         slug: r.slug || "",
@@ -81,10 +78,33 @@ export default function RestaurantProfilePage() {
         state: r.state || "",
         country: r.country || "India",
         currency: r.currency || "INR",
-        primaryColor: (!r.primaryColor || r.primaryColor.toUpperCase() === "#2563EB") ? "#E15A2B" : r.primaryColor,
+        primaryColor:
+          !r.primaryColor || r.primaryColor.toUpperCase() === "#2563EB"
+            ? "#E15A2B"
+            : r.primaryColor,
       });
+    };
+
+    const cached = getCachedData<{ restaurant: Record<string, string | null | undefined> }>(
+      PROFILE_URL
+    );
+    if (cached?.restaurant) {
+      applyProfile(cached.restaurant);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
+    setError(null);
+    try {
+      const json = await fetchCachedJson<{ restaurant: Record<string, string | null | undefined> }>(
+        PROFILE_URL,
+        { force: true }
+      );
+      applyProfile(json.restaurant);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load profile");
+      if (!cached) {
+        setError(err instanceof Error ? err.message : "Failed to load profile");
+      }
     } finally {
       setLoading(false);
     }
@@ -187,14 +207,14 @@ export default function RestaurantProfilePage() {
     }
   }
 
-  if (loading) return <LoadingState message="Loading restaurant profile..." />;
+  if (loading) return <FormPageSkeleton />;
   if (error) return <ErrorState message={error} onRetry={load} />;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Restaurant Profile</h1>
-        <p className="text-sm text-slate-500">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="hidden lg:block">
+        <h1 className="text-2xl font-bold tracking-tight text-stone-900">Restaurant Profile</h1>
+        <p className="text-sm text-stone-500">
           Update your restaurant&apos;s public information, branding assets, and location details.
         </p>
       </div>

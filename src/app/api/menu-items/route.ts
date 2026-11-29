@@ -7,6 +7,7 @@ import {
   ApiError,
 } from "@/lib/tenant";
 import { createMenuItemSchema } from "@/lib/validators";
+import { revalidateMenuCache } from "@/lib/menu-cache";
 import type { Prisma } from "@prisma/client";
 
 export async function GET(request: Request) {
@@ -117,6 +118,7 @@ export async function POST(request: Request) {
       },
     });
 
+    revalidateMenuCache(ctx.restaurant.slug);
     return NextResponse.json(
       { item: { ...item, price: Number(item.price) } },
       { status: 201 }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin, handleApiError, ApiError } from "@/lib/tenant";
 import { adminUpdateRestaurantSchema } from "@/lib/validators";
+import { revalidateMenuCache } from "@/lib/menu-cache";
 
 export async function GET(
   _request: Request,
@@ -132,6 +133,7 @@ export async function PATCH(
       });
     });
 
+    revalidateMenuCache(updated.slug);
     return NextResponse.json({ restaurant: updated });
   } catch (error) {
     return handleApiError(error);

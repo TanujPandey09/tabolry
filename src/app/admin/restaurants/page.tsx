@@ -25,8 +25,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { LoadingState, ErrorState } from "@/components/ui/states";
+import { TableSkeleton, ErrorState } from "@/components/ui/states";
 import { getTrialDaysRemaining } from "@/lib/utils";
+import { fetchCachedJson, getCachedData } from "@/lib/client-cache";
 
 interface AdminRestaurant {
   id: string;
@@ -69,13 +70,25 @@ interface AdminPlan {
 }
 
 export default function AdminRestaurantsPage() {
-  const [restaurants, setRestaurants] = React.useState<AdminRestaurant[]>([]);
-  const [plans, setPlans] = React.useState<AdminPlan[]>([]);
-  const [loading, setLoading] = React.useState(true);
+  const initialData = getCachedData<{
+    restaurants: AdminRestaurant[];
+    plans: AdminPlan[];
+  }>("/api/admin/restaurants?");
+  const [restaurants, setRestaurants] = React.useState<AdminRestaurant[]>(
+    initialData?.restaurants || []
+  );
+  const [plans, setPlans] = React.useState<AdminPlan[]>(initialData?.plans || []);
+  const [loading, setLoading] = React.useState(!initialData);
   const [error, setError] = React.useState<string | null>(null);
 
   const [search, setSearch] = React.useState("");
+  const [debouncedSearch, setDebouncedSearch] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState("ALL");
+
+  React.useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   const [selected, setSelected] = React.useState<AdminRestaurant | null>(null);
   const [saving, setSaving] = React.useState(false);
@@ -95,24 +108,38 @@ export default function AdminRestaurantsPage() {
   });
 
   const load = React.useCallback(async () => {
-    setLoading(true);
+    const qs = new URLSearchParams();
+    if (debouncedSearch) qs.set("search", debouncedSearch);
+    if (statusFilter !== "ALL") qs.set("status", statusFilter);
+    const url = `/api/admin/restaurants?${qs.toString()}`;
+
+    const cached = getCachedData<{
+      restaurants: AdminRestaurant[];
+      plans: AdminPlan[];
+    }>(url);
+    if (cached) {
+      setRestaurants(cached.restaurants || []);
+      setPlans(cached.plans || []);
+      setLoading(false);
+    } else {
+      setLoading(true);
+    }
     setError(null);
     try {
-      const qs = new URLSearchParams();
-      if (search.trim()) qs.set("search", search.trim());
-      if (statusFilter !== "ALL") qs.set("status", statusFilter);
-
-      const res = await fetch(`/api/admin/restaurants?${qs.toString()}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load restaurants");
+      const json = await fetchCachedJson<{
+        restaurants: AdminRestaurant[];
+        plans: AdminPlan[];
+      }>(url, { force: true });
       setRestaurants(json.restaurants || []);
       setPlans(json.plans || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load");
+      if (!cached) {
+        setError(err instanceof Error ? err.message : "Failed to load");
+      }
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter]);
+  }, [debouncedSearch, statusFilter]);
 
   React.useEffect(() => {
     load();
@@ -178,45 +205,136 @@ export default function AdminRestaurantsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">Restaurants</h1>
-        <p className="text-sm text-slate-500">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="hidden lg:block">
+        <h1 className="text-2xl font-bold tracking-tight text-stone-900">Restaurants</h1>
+        <p className="text-sm text-stone-500">
           Inspect onboarding progress, activate or suspend restaurants, and manage pilot
           subscriptions.
         </p>
       </div>
 
-      <div className="flex flex-col gap-3 sm:flex-row">
+      {/* Flipkart-Style Sticky Search & Status Filter Strip */}
+      <div className="sticky top-[57px] lg:static z-20 -mx-4 px-4 py-2.5 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-stone-200/80 lg:mx-0 lg:px-0 lg:py-0 lg:bg-transparent lg:border-0 space-y-2.5">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
           <Input
             placeholder="Search by restaurant name, slug, or city..."
-            className="pl-9"
+            className="pl-9 rounded-xl bg-white"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
         </div>
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm"
-        >
-          <option value="ALL">All Statuses</option>
-          <option value="ACTIVE">Active</option>
-          <option value="SUSPENDED">Suspended</option>
-          <option value="INACTIVE">Inactive</option>
-        </select>
+
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-0.5">
+          {[
+            { id: "ALL", label: "All Statuses" },
+            { id: "ACTIVE", label: "Active" },
+            { id: "SUSPENDED", label: "Suspended" },
+            { id: "INACTIVE", label: "Inactive" },
+          ].map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setStatusFilter(s.id)}
+              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all active:scale-95 cursor-pointer ${
+                statusFilter === s.id
+                  ? "border-stone-900 bg-stone-900 text-white"
+                  : "border-stone-200 bg-white text-stone-700"
+              }`}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {loading ? (
-        <LoadingState message="Loading restaurants..." />
+        <TableSkeleton rows={6} />
       ) : error ? (
         <ErrorState message={error} onRetry={load} />
       ) : (
-        <Card>
-          <CardContent className="p-0">
-            <Table>
+        <>
+          {/* Mobile Native Restaurant Cards */}
+          <div className="space-y-3 lg:hidden">
+            {restaurants.map((r) => {
+              const owner = r.memberships[0]?.user;
+              const daysLeft = getTrialDaysRemaining(r.subscription?.trialEndsAt);
+              return (
+                <div
+                  key={r.id}
+                  className="rounded-2xl border border-stone-200/85 bg-white p-4 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-bold text-stone-900 truncate">{r.name}</p>
+                      <p className="text-xs text-stone-500 truncate">
+                        {owner ? `${owner.name} (${owner.email})` : "No owner"}
+                      </p>
+                      <p className="text-[11px] text-stone-400">
+                        {[r.city, r.state].filter(Boolean).join(", ") || "—"}
+                      </p>
+                    </div>
+                    <Badge
+                      variant={
+                        r.status === "ACTIVE"
+                          ? "success"
+                          : r.status === "SUSPENDED"
+                            ? "destructive"
+                            : "secondary"
+                      }
+                    >
+                      {r.status}
+                    </Badge>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <Badge variant={r.onboardingCompleted ? "success" : "warning"}>
+                      {r.onboardingCompleted ? "Onboarded" : `Step ${r.onboardingStep}/5`}
+                    </Badge>
+                    <Badge variant="secondary">
+                      {r.subscription?.plan?.name || "No Plan"} · {r.subscription?.status || "N/A"}
+                      {r.subscription?.status === "TRIALING" ? ` (${daysLeft}d)` : ""}
+                    </Badge>
+                    <span className="text-stone-500 tabular-nums">
+                      {r._count.menuItems} items · {r._count.tables} tables · {r._count.scanEvents} scans
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1 border-t border-stone-100">
+                    {r.status === "ACTIVE" ? (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 h-9"
+                        onClick={() => quickStatus(r, "SUSPENDED")}
+                      >
+                        Suspend
+                      </Button>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 h-9"
+                        onClick={() => quickStatus(r, "ACTIVE")}
+                      >
+                        Activate
+                      </Button>
+                    )}
+                    <Button size="sm" className="flex-1 h-9" onClick={() => openManage(r)}>
+                      <SlidersHorizontal className="h-3.5 w-3.5" />
+                      Manage
+                    </Button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop Table */}
+          <Card className="hidden lg:block">
+            <CardContent className="p-0">
+              <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Restaurant &amp; Owner</TableHead>
@@ -312,8 +430,9 @@ export default function AdminRestaurantsPage() {
                 })}
               </TableBody>
             </Table>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </>
       )}
 
       {/* Manage Restaurant & Pilot Subscription Dialog */}

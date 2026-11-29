@@ -2,6 +2,18 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRestaurantContext, handleApiError } from "@/lib/tenant";
 
+interface ScanSummaryRow {
+  total_scans: bigint;
+  today_scans: bigint;
+  last7_scans: bigint;
+  general_scans: bigint;
+}
+
+interface DailyScanRow {
+  day: string;
+  scans: bigint;
+}
+
 export async function GET(request: Request) {
   try {
     const ctx = await requireRestaurantContext();
@@ -17,52 +29,54 @@ export async function GET(request: Request) {
     const sevenDaysAgo = new Date(startOfToday);
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
 
-    const [
-      totalScans,
-      todayScans,
-      last7DaysScans,
-      periodEvents,
-      tables,
-      generalScansCount,
-      tableGroupedCounts,
-      deviceGrouped,
-    ] = await Promise.all([
-      prisma.qRScanEvent.count({ where: { restaurantId: ctx.restaurant.id } }),
-      prisma.qRScanEvent.count({
-        where: { restaurantId: ctx.restaurant.id, scannedAt: { gte: startOfToday } },
-      }),
-      prisma.qRScanEvent.count({
-        where: { restaurantId: ctx.restaurant.id, scannedAt: { gte: sevenDaysAgo } },
-      }),
-      prisma.qRScanEvent.findMany({
-        where: {
-          restaurantId: ctx.restaurant.id,
-          scannedAt: { gte: startDate },
-        },
-        select: { scannedAt: true },
-        orderBy: { scannedAt: "asc" },
-      }),
-      prisma.restaurantTable.findMany({
-        where: { restaurantId: ctx.restaurant.id },
-        select: { id: true, tableNumber: true, label: true },
-        orderBy: { createdAt: "asc" },
-      }),
-      prisma.qRScanEvent.count({
-        where: { restaurantId: ctx.restaurant.id, tableId: null },
-      }),
-      prisma.qRScanEvent.groupBy({
-        by: ["tableId"],
-        where: { restaurantId: ctx.restaurant.id, tableId: { not: null } },
-        _count: { _all: true },
-      }),
-      prisma.qRScanEvent.groupBy({
-        by: ["deviceType"],
-        where: { restaurantId: ctx.restaurant.id },
-        _count: { _all: true },
-      }),
-    ]);
+    const restaurantId = ctx.restaurant.id;
 
-    // Build real daily scan trend series (zero-filled for days with 0 scans)
+    // Consolidated 5 parallel SQL-aggregated queries instead of 8 queries + full row dump
+    const [summaryRows, dailyRows, tables, tableGroupedCounts, deviceGrouped] =
+      await Promise.all([
+        prisma.$queryRaw<ScanSummaryRow[]>`
+          SELECT
+            COUNT(*)::bigint AS total_scans,
+            COUNT(*) FILTER (WHERE "scannedAt" >= ${startOfToday})::bigint AS today_scans,
+            COUNT(*) FILTER (WHERE "scannedAt" >= ${sevenDaysAgo})::bigint AS last7_scans,
+            COUNT(*) FILTER (WHERE "tableId" IS NULL)::bigint AS general_scans
+          FROM "QRScanEvent"
+          WHERE "restaurantId" = ${restaurantId}
+        `,
+        prisma.$queryRaw<DailyScanRow[]>`
+          SELECT
+            TO_CHAR(DATE_TRUNC('day', "scannedAt" AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
+            COUNT(*)::bigint AS scans
+          FROM "QRScanEvent"
+          WHERE "restaurantId" = ${restaurantId}
+            AND "scannedAt" >= ${startDate}
+          GROUP BY 1
+          ORDER BY 1 ASC
+        `,
+        prisma.restaurantTable.findMany({
+          where: { restaurantId },
+          select: { id: true, tableNumber: true, label: true },
+          orderBy: { createdAt: "asc" },
+        }),
+        prisma.qRScanEvent.groupBy({
+          by: ["tableId"],
+          where: { restaurantId, tableId: { not: null } },
+          _count: { _all: true },
+        }),
+        prisma.qRScanEvent.groupBy({
+          by: ["deviceType"],
+          where: { restaurantId },
+          _count: { _all: true },
+        }),
+      ]);
+
+    const summaryRow = summaryRows[0];
+    const totalScans = Number(summaryRow?.total_scans ?? 0);
+    const todayScans = Number(summaryRow?.today_scans ?? 0);
+    const last7DaysScans = Number(summaryRow?.last7_scans ?? 0);
+    const generalScansCount = Number(summaryRow?.general_scans ?? 0);
+
+    // Build zero-filled daily scan trend series
     const dailyMap = new Map<string, number>();
     for (let i = 0; i < days; i++) {
       const d = new Date(startDate);
@@ -71,10 +85,12 @@ export async function GET(request: Request) {
       dailyMap.set(key, 0);
     }
 
-    for (const ev of periodEvents) {
-      const key = ev.scannedAt.toISOString().slice(0, 10);
-      if (dailyMap.has(key)) {
-        dailyMap.set(key, (dailyMap.get(key) || 0) + 1);
+    let periodScans = 0;
+    for (const row of dailyRows) {
+      const count = Number(row.scans);
+      periodScans += count;
+      if (dailyMap.has(row.day)) {
+        dailyMap.set(row.day, count);
       }
     }
 
@@ -128,7 +144,7 @@ export async function GET(request: Request) {
         totalScans,
         todayScans,
         last7DaysScans,
-        periodScans: periodEvents.length,
+        periodScans,
         days,
       },
       dailyTrends,

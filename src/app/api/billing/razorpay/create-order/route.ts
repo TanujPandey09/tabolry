@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { ApiError, handleApiError, requireRestaurantContext } from "@/lib/tenant";
+import {
+  ApiError,
+  handleApiError,
+  requireRestaurantContext,
+  requireRestaurantRole,
+} from "@/lib/tenant";
 import { isRazorpayConfigured } from "@/lib/billing";
 
 const createOrderSchema = z.object({
@@ -12,6 +17,7 @@ const createOrderSchema = z.object({
 export async function POST(request: Request) {
   try {
     const ctx = await requireRestaurantContext();
+    requireRestaurantRole(ctx, ["OWNER"]);
     const { planId, billingCycle } = createOrderSchema.parse(await request.json());
 
     if (!isRazorpayConfigured()) {
@@ -47,6 +53,7 @@ export async function POST(request: Request) {
         Authorization: authHeader,
         "Content-Type": "application/json",
       },
+      signal: AbortSignal.timeout(8000),
       body: JSON.stringify({
         amount: Math.round(amountInr * 100),
         currency: "INR",

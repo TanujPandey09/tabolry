@@ -10,6 +10,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TabloryLogo } from "@/components/ui/tablory-logo";
+import { AuthBrandLoader, AuthTransitionOverlay } from "@/components/ui/auth-loader";
 
 function ResetPasswordForm() {
   const router = useRouter();
@@ -88,7 +89,13 @@ function ResetPasswordForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <>
+      <AuthTransitionOverlay
+        open={loading}
+        title="Updating your password"
+        description="Encrypting and saving your new credentials..."
+      />
+      <form onSubmit={handleSubmit} className="space-y-4">
       {error && (
         <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
           {error}
@@ -134,7 +141,8 @@ function ResetPasswordForm() {
           </>
         )}
       </Button>
-    </form>
+      </form>
+    </>
   );
 }
 
@@ -155,9 +163,11 @@ export default function ResetPasswordPage() {
         <CardContent>
           <React.Suspense
             fallback={
-              <div className="flex justify-center py-8">
-                <Loader2 className="h-6 w-6 animate-spin text-brand" />
-              </div>
+              <AuthBrandLoader
+                compact
+                title="Verifying reset link"
+                description="Preparing secure password reset..."
+              />
             }
           >
             <ResetPasswordForm />

@@ -1,48 +1,41 @@
 "use client";
 
 import * as React from "react";
-import Lenis from "lenis";
+import { usePathname } from "next/navigation";
 
+const PUBLIC_SMOOTH_SCROLL_PATHS = new Set([
+  "/",
+  "/contact",
+  "/privacy",
+  "/terms",
+  "/refund-policy",
+]);
+
+/**
+ * Enables Lenis smooth scrolling strictly on public marketing pages.
+ * Dynamically imports Lenis so dashboard, admin, auth, and mobile customer menu
+ * routes never pay the bundle or 60fps requestAnimationFrame overhead.
+ */
 export function SmoothScroll() {
+  const pathname = usePathname();
+  const isEnabled = pathname ? PUBLIC_SMOOTH_SCROLL_PATHS.has(pathname) : false;
+
   React.useEffect(() => {
-    if (typeof window === "undefined") return;
+    if (!isEnabled || typeof window === "undefined") return;
 
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (prefersReduced) return;
 
-    const lenis = new Lenis({
-      lerp: 0.1,
-      smoothWheel: true,
-      wheelMultiplier: 0.95,
-      touchMultiplier: 1.4,
-      prevent: (node) => {
-        if (!(node instanceof Element)) return false;
-        if (node.closest('[role="dialog"], [data-lenis-prevent]')) return true;
-
-        let current: Element | null = node;
-        while (current && current !== document.body && current !== document.documentElement) {
-          const style = window.getComputedStyle(current);
-          const overflowY = style.overflowY;
-          if (
-            (overflowY === "auto" || overflowY === "scroll") &&
-            current.scrollHeight > current.clientHeight + 1
-          ) {
-            return true;
-          }
-          current = current.parentElement;
-        }
-        return false;
-      },
-    });
-
+    let cancelled = false;
     let rafId = 0;
-    function raf(time: number) {
-      lenis.raf(time);
-      rafId = window.requestAnimationFrame(raf);
-    }
-    rafId = window.requestAnimationFrame(raf);
+    let lenisInstance: {
+      raf: (time: number) => void;
+      scrollTo: (target: HTMLElement, opts?: { offset?: number; duration?: number }) => void;
+      destroy: () => void;
+    } | null = null;
 
     function handleAnchorClick(e: MouseEvent) {
+      if (!lenisInstance) return;
       const target = e.target;
       if (!(target instanceof Element)) return;
       const anchor = target.closest('a[href^="#"]') as HTMLAnchorElement | null;
@@ -52,18 +45,44 @@ export function SmoothScroll() {
       const dest = document.querySelector(hash);
       if (dest instanceof HTMLElement) {
         e.preventDefault();
-        lenis.scrollTo(dest, { offset: -72, duration: 1.1 });
+        lenisInstance.scrollTo(dest, { offset: -72, duration: 1.1 });
       }
     }
 
-    document.addEventListener("click", handleAnchorClick);
+    import("lenis").then(({ default: Lenis }) => {
+      if (cancelled) return;
+      const lenis = new Lenis({
+        lerp: 0.1,
+        smoothWheel: true,
+        wheelMultiplier: 0.95,
+        touchMultiplier: 1.4,
+        prevent: (node) => {
+          if (!(node instanceof Element)) return false;
+          if (node.closest('[role="dialog"], [data-lenis-prevent]')) return true;
+          return false;
+        },
+      });
+      lenisInstance = lenis;
+
+      function raf(time: number) {
+        lenis.raf(time);
+        rafId = window.requestAnimationFrame(raf);
+      }
+      rafId = window.requestAnimationFrame(raf);
+      document.addEventListener("click", handleAnchorClick);
+    });
 
     return () => {
+      cancelled = true;
       document.removeEventListener("click", handleAnchorClick);
-      window.cancelAnimationFrame(rafId);
-      lenis.destroy();
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (lenisInstance) {
+        lenisInstance.destroy();
+        lenisInstance = null;
+      }
+      document.documentElement.classList.remove("lenis", "lenis-smooth", "lenis-stopped");
     };
-  }, []);
+  }, [isEnabled]);
 
   return null;
 }

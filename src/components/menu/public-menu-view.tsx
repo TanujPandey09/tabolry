@@ -38,6 +38,7 @@ import {
 import { toast } from "sonner";
 import { chimeEngine } from "@/lib/audio-chime";
 import { formatCurrency, formatWhatsAppPhone, cn } from "@/lib/utils";
+import { validateAndNormalizeIndianPhone } from "@/lib/phone";
 import { DietaryIndicator } from "@/components/ui/states";
 import {
   Dialog,
@@ -109,6 +110,7 @@ interface CartEntry {
 
 interface ActiveOrder {
   id: string;
+  trackingToken?: string;
   orderNumber: string;
   orderType?: "DINE_IN" | "TAKEAWAY" | "ROOM_DELIVERY";
   customerName: string | null;
@@ -145,6 +147,7 @@ export function PublicMenuView({
   const [dietFilter, setDietFilter] = React.useState<"ALL" | "VEG" | "NON_VEG" | "EGG">("ALL");
   const [hideSoldOut, setHideSoldOut] = React.useState(false);
   const [sortBy, setSortBy] = React.useState<SortMode>("RECOMMENDED");
+  const [sortSheetOpen, setSortSheetOpen] = React.useState(false);
   const [activeCategoryId, setActiveCategoryId] = React.useState<string>("ALL");
 
   // Interactive UI states
@@ -355,21 +358,19 @@ export function PublicMenuView({
     )}`;
   }, [activeOrder, restaurant.name, restaurant.upiId]);
 
-  // Generate UPI QR code for active order only when needed
+  // Generate UPI QR code ONLY when restaurant has a real merchant UPI ID configured
   React.useEffect(() => {
     let cancelled = false;
-    if (activeOrder && activeOrder.paymentMethod === "UPI_ONLINE" && activeOrder.paymentStatus !== "PAID") {
-      const uri =
-        activeUpiUri ||
-        `upi://pay?pa=${encodeURIComponent("restaurant@upi")}&pn=${encodeURIComponent(
-          restaurant.name
-        )}&am=${activeOrder.totalAmount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(
-          `Order ${activeOrder.orderNumber}`
-        )}`;
+    if (
+      activeOrder &&
+      activeOrder.paymentMethod === "UPI_ONLINE" &&
+      activeOrder.paymentStatus !== "PAID" &&
+      activeUpiUri
+    ) {
       import("qrcode")
         .then(({ default: QRCode }) => {
           if (!cancelled) {
-            QRCode.toDataURL(uri, { width: 220, margin: 1 })
+            QRCode.toDataURL(activeUpiUri, { width: 220, margin: 1 })
               .then((url) => {
                 if (!cancelled) setUpiQrDataUrl(url);
               })
@@ -377,11 +378,13 @@ export function PublicMenuView({
           }
         })
         .catch(console.error);
+    } else {
+      setUpiQrDataUrl(null);
     }
     return () => {
       cancelled = true;
     };
-  }, [activeOrder, activeUpiUri, restaurant.name]);
+  }, [activeOrder, activeUpiUri]);
 
   // Real-time polling for active order status with audio-visual notifications
   React.useEffect(() => {
@@ -389,12 +392,16 @@ export function PublicMenuView({
       return;
     }
     const polledId = activeOrder.id;
+    const polledToken = activeOrder.trackingToken;
+    if (!polledToken) return;
     let interval: NodeJS.Timeout | null = null;
 
     const pollStatus = async () => {
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
       try {
-        const res = await fetch(`/api/public/orders/${polledId}`);
+        const res = await fetch(`/api/public/orders/${polledId}`, {
+          headers: { "x-order-token": polledToken },
+        });
         if (res.ok) {
           const data = await res.json();
           if (data.order) {
@@ -468,11 +475,17 @@ export function PublicMenuView({
   async function handlePlaceOrder() {
     if (cartEntries.length === 0) return;
 
-    if (orderType === "ROOM_DELIVERY") {
-      if (!customerPhone.trim() || customerPhone.trim().length < 10) {
-        toast.error("Please enter a valid 10-digit phone number so delivery staff can reach you.");
+    let cleanPhone = customerPhone.trim();
+    if (orderType === "ROOM_DELIVERY" || cleanPhone.length > 0) {
+      const phoneValidation = validateAndNormalizeIndianPhone(cleanPhone);
+      if (!phoneValidation.isValid) {
+        toast.error(phoneValidation.error || "Please enter a valid 10-digit Indian mobile number.");
         return;
       }
+      cleanPhone = phoneValidation.normalized;
+    }
+
+    if (orderType === "ROOM_DELIVERY") {
       if (!deliveryAddress.trim() || deliveryAddress.trim().length < 3) {
         toast.error("Please provide your Hostel/Building name and Room/Door number.");
         return;
@@ -480,7 +493,7 @@ export function PublicMenuView({
       // Save for 1-click repeat orders
       try {
         window.localStorage.setItem("tablory_delivery_address", deliveryAddress.trim());
-        window.localStorage.setItem("tablory_delivery_phone", customerPhone.trim());
+        window.localStorage.setItem("tablory_delivery_phone", cleanPhone);
         if (customerName.trim()) window.localStorage.setItem("tablory_delivery_name", customerName.trim());
       } catch { }
     }
@@ -492,7 +505,7 @@ export function PublicMenuView({
         tableToken: orderType === "ROOM_DELIVERY" ? null : (table?.token || null),
         orderType,
         customerName: customerName.trim() || null,
-        customerPhone: customerPhone.trim() || null,
+        customerPhone: cleanPhone || null,
         deliveryAddress: orderType === "ROOM_DELIVERY" ? deliveryAddress.trim() : null,
         deliveryNotes: orderType === "ROOM_DELIVERY" ? deliveryNotes.trim() || null : null,
         paymentMethod,
@@ -522,7 +535,11 @@ export function PublicMenuView({
         duration: 7000,
       });
 
-      setPlacedOrders((prev) => [data.order, ...prev]);
+      const savedOrder: ActiveOrder = {
+        ...data.order,
+        trackingToken: data.trackingToken || data.order?.trackingToken,
+      };
+      setPlacedOrders((prev) => [savedOrder, ...prev]);
       setSelectedOrderId(data.order.id);
       setCart({});
       setOrderNotes("");
@@ -555,10 +572,14 @@ export function PublicMenuView({
     try {
       const res = await fetch(`/api/public/orders/${activeOrder.id}/pay`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          ...(activeOrder.trackingToken ? { "x-order-token": activeOrder.trackingToken } : {}),
+        },
         body: JSON.stringify({
           paymentMethod: "UPI_ONLINE",
           transactionRef: upiRefInput.trim() || undefined,
+          trackingToken: activeOrder.trackingToken,
         }),
       });
       const data = await res.json();
@@ -674,7 +695,7 @@ export function PublicMenuView({
   return (
     <div
       className={cn(
-        "min-h-screen overflow-x-hidden pb-28",
+        "min-h-screen overflow-x-clip pb-28",
         isClassic
           ? "bg-[#FAF7F2] text-stone-900"
           : isMinimal
@@ -732,18 +753,18 @@ export function PublicMenuView({
               <button
                 type="button"
                 onClick={handleShare}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/50 text-white backdrop-blur-md transition hover:bg-slate-950/70 cursor-pointer shadow-md border border-white/10"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-950/55 text-white backdrop-blur-md transition-all hover:bg-slate-950/75 active:scale-95 cursor-pointer shadow-md border border-white/15"
                 aria-label="Share Menu"
               >
-                <Share2 className="h-3.5 w-3.5" />
+                <Share2 className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 onClick={() => setInfoOpen(true)}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/50 text-white backdrop-blur-md transition hover:bg-slate-950/70 cursor-pointer shadow-md border border-white/10"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-950/55 text-white backdrop-blur-md transition-all hover:bg-slate-950/75 active:scale-95 cursor-pointer shadow-md border border-white/15"
                 aria-label="Restaurant Details"
               >
-                <Info className="h-3.5 w-3.5" />
+                <Info className="h-4 w-4" />
               </button>
             </div>
           </div>
@@ -858,6 +879,7 @@ export function PublicMenuView({
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 type="search"
+                aria-label="Search dishes"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search dishes..."
@@ -866,26 +888,82 @@ export function PublicMenuView({
               {search && (
                 <button
                   type="button"
+                  aria-label="Clear search"
                   onClick={() => setSearch("")}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
               )}
             </div>
 
-            {/* Quick Sort Dropdown */}
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortMode)}
+            {/* Flipkart-Style Native Sort Pill Trigger (No Raw <select>) */}
+            <button
+              type="button"
+              onClick={() => setSortSheetOpen(true)}
               aria-label="Sort dishes"
-              className="h-9 sm:h-10 max-w-[106px] sm:max-w-none shrink-0 rounded-xl border border-slate-200 bg-white px-2 sm:px-3 text-[11px] sm:text-xs font-semibold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-[#E15A2B]/20 cursor-pointer"
+              className={cn(
+                "inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl border px-3 text-xs font-bold transition-all active:scale-95 cursor-pointer",
+                sortBy !== "RECOMMENDED"
+                  ? "border-[#E15A2B] bg-[#E15A2B]/10 text-[#C94A1E]"
+                  : "border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+              )}
             >
-              <option value="RECOMMENDED">Featured</option>
-              <option value="PRICE_ASC">Price: Low–High</option>
-              <option value="PRICE_DESC">Price: High–Low</option>
-            </select>
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>
+                {sortBy === "PRICE_ASC"
+                  ? "Low–High"
+                  : sortBy === "PRICE_DESC"
+                    ? "High–Low"
+                    : "Sort"}
+              </span>
+            </button>
           </div>
+
+          {/* Native Sort Bottom Sheet */}
+          <Dialog open={sortSheetOpen} onOpenChange={setSortSheetOpen}>
+            <DialogContent className="sm:max-w-sm">
+              <DialogHeader>
+                <DialogTitle>Sort Menu</DialogTitle>
+                <DialogDescription>Choose how dishes are ordered</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-2 pt-1">
+                {(
+                  [
+                    { id: "RECOMMENDED", label: "Featured & Recommended", sub: "Chef's curated menu order" },
+                    { id: "PRICE_ASC", label: "Price: Low to High", sub: "Most budget-friendly dishes first" },
+                    { id: "PRICE_DESC", label: "Price: High to Low", sub: "Signature & premium dishes first" },
+                  ] as const
+                ).map((opt) => {
+                  const active = sortBy === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        setSortBy(opt.id);
+                        setSortSheetOpen(false);
+                      }}
+                      className={cn(
+                        "flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left transition-all active:scale-[0.98] cursor-pointer",
+                        active
+                          ? "border-[#E15A2B] bg-[#E15A2B]/8"
+                          : "border-stone-200/85 bg-white hover:bg-stone-50"
+                      )}
+                    >
+                      <div>
+                        <p className={cn("text-sm font-bold", active ? "text-[#C94A1E]" : "text-stone-900")}>
+                          {opt.label}
+                        </p>
+                        <p className="text-[11px] text-stone-500">{opt.sub}</p>
+                      </div>
+                      {active && <Check className="h-4 w-4 text-[#E15A2B] shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </DialogContent>
+          </Dialog>
 
           {/* Dietary Filters */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
@@ -1262,7 +1340,7 @@ export function PublicMenuView({
             <button
               type="button"
               onClick={() => setOrderStatusOpen(true)}
-              className="pointer-events-auto flex items-center justify-between rounded-2xl bg-slate-900 px-4 py-3 text-white shadow-2xl transition hover:bg-slate-800 cursor-pointer border border-slate-700"
+              className="pointer-events-auto flex items-center justify-between rounded-2xl bg-stone-900 px-4 py-3 text-white shadow-xl transition-all hover:bg-stone-800 active:scale-[0.98] cursor-pointer border border-stone-700/80"
             >
               <div className="flex items-center gap-2.5">
                 <span className="flex h-3 w-3 relative">
@@ -1312,7 +1390,7 @@ export function PublicMenuView({
               <button
                 type="button"
                 onClick={() => setOrderModalOpen(true)}
-                className="flex shrink-0 items-center gap-1 rounded-xl bg-white px-3 sm:px-4 py-2 sm:py-2.5 text-xs font-bold text-slate-900 shadow-md transition hover:bg-slate-100 cursor-pointer"
+                className="flex shrink-0 items-center gap-1 rounded-xl bg-white px-3.5 sm:px-4 py-2.5 text-xs font-bold text-stone-900 shadow-sm transition-all hover:bg-stone-100 active:scale-95 cursor-pointer"
               >
                 <span>View Order</span>
                 <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
@@ -1326,7 +1404,7 @@ export function PublicMenuView({
               <button
                 type="button"
                 onClick={() => setMenuDrawerOpen(true)}
-                className="pointer-events-auto inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-xl transition hover:opacity-95 cursor-pointer"
+                className="pointer-events-auto inline-flex items-center gap-2 rounded-full px-4 py-3 text-xs font-bold uppercase tracking-wider text-white shadow-xl transition-all hover:opacity-95 active:scale-95 cursor-pointer"
                 style={{ backgroundColor: accent }}
               >
                 <BookOpen className="h-4 w-4" />
@@ -1500,13 +1578,8 @@ export function PublicMenuView({
           data-lenis-prevent
           className="fixed inset-x-0 bottom-0 top-auto left-auto translate-x-0 translate-y-0 w-full max-w-none rounded-t-3xl rounded-b-none border-x-0 border-b-0 sm:left-1/2 sm:top-1/2 sm:bottom-auto sm:right-auto sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-[calc(100%-2rem)] sm:max-w-lg sm:rounded-3xl sm:border p-0 gap-0 overflow-hidden flex flex-col max-h-[92dvh] bg-white"
         >
-          {/* Mobile Grab Handle */}
-          <div className="pt-2.5 pb-1 flex justify-center sm:hidden bg-white shrink-0">
-            <span className="h-1 w-10 rounded-full bg-stone-300" />
-          </div>
-
           {/* Sticky Header */}
-          <div className="px-5 pt-3 pb-3.5 sm:pt-5 border-b border-stone-200/80 bg-white shrink-0 pr-12">
+          <div className="px-5 pt-2 pb-3.5 sm:pt-5 border-b border-stone-200/80 bg-white shrink-0 pr-12">
             <DialogHeader>
               <div className="flex items-center gap-2.5 flex-wrap">
                 <DialogTitle className="flex items-center gap-2 text-lg sm:text-xl font-extrabold tracking-tight text-stone-900">
@@ -1673,86 +1746,91 @@ export function PublicMenuView({
                       </div>
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod("UPI_ONLINE")}
-                      className={cn(
-                        "text-left rounded-2xl border p-3.5 cursor-pointer transition flex items-start gap-3",
-                        paymentMethod === "UPI_ONLINE"
-                          ? "border-[#E15A2B] bg-white ring-2 ring-[#E15A2B]/20"
-                          : "border-stone-200 bg-white hover:border-stone-300"
-                      )}
-                    >
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-                        <Smartphone className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-bold text-stone-900">UPI Direct</span>
-                          <span
-                            className={cn(
-                              "h-4 w-4 rounded-full border-2 flex items-center justify-center shrink-0",
-                              paymentMethod === "UPI_ONLINE"
-                                ? "border-[#E15A2B]"
-                                : "border-stone-300"
-                            )}
-                          >
-                            {paymentMethod === "UPI_ONLINE" && (
-                              <span className="h-2 w-2 rounded-full bg-[#E15A2B]" />
-                            )}
-                          </span>
+                    {restaurant.upiId?.trim() && (
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod("UPI_ONLINE")}
+                        className={cn(
+                          "text-left rounded-2xl border p-3.5 cursor-pointer transition flex items-start gap-3",
+                          paymentMethod === "UPI_ONLINE"
+                            ? "border-[#E15A2B] bg-white ring-2 ring-[#E15A2B]/20"
+                            : "border-stone-200 bg-white hover:border-stone-300"
+                        )}
+                      >
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+                          <Smartphone className="h-4 w-4" />
                         </div>
-                        <p className="mt-0.5 text-xs text-stone-500 leading-snug">
-                          Pay directly via GPay, PhonePe, or Paytm (0% fee).
-                        </p>
-                      </div>
-                    </button>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-bold text-stone-900">UPI Direct</span>
+                            <span
+                              className={cn(
+                                "h-4 w-4 rounded-full border-2 flex items-center justify-center shrink-0",
+                                paymentMethod === "UPI_ONLINE"
+                                  ? "border-[#E15A2B]"
+                                  : "border-stone-300"
+                              )}
+                            >
+                              {paymentMethod === "UPI_ONLINE" && (
+                                <span className="h-2 w-2 rounded-full bg-[#E15A2B]" />
+                              )}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-stone-500 leading-snug">
+                            Pay directly via GPay, PhonePe, or Paytm (0% fee).
+                          </p>
+                        </div>
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                {/* Order Mode Switcher (Dine-in / Table vs Hostel / Room Delivery) */}
-                <div className="rounded-2xl border border-stone-200/80 bg-white p-3 space-y-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-stone-500 block">
-                    Order Type
-                  </span>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setOrderType("DINE_IN")}
-                      className={cn(
-                        "rounded-xl py-2 px-3 text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5",
-                        orderType === "DINE_IN"
-                          ? "bg-stone-900 text-white border-stone-900 shadow-xs"
-                          : "bg-stone-50 text-stone-600 border-stone-200 hover:bg-stone-100"
-                      )}
-                    >
-                      <Utensils className="h-3.5 w-3.5" />
-                      {table ? `Table ${table.tableNumber}` : "Dine-in / Pickup"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setOrderType("ROOM_DELIVERY")}
-                      className={cn(
-                        "rounded-xl py-2 px-3 text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5",
-                        orderType === "ROOM_DELIVERY"
-                          ? "bg-purple-600 text-white border-purple-600 shadow-xs"
-                          : "bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100"
-                      )}
-                    >
-                      <span>🏠</span>
-                      Hostel / Delivery
-                    </button>
+                {/* Order Mode Switcher (Only shown when restaurant enables Room / Hostel Delivery) */}
+                {restaurant.isDeliveryEnabled && (
+                  <div className="rounded-2xl border border-stone-200/80 bg-white p-3 space-y-2">
+                    <span className="text-xs font-bold uppercase tracking-wider text-stone-500 block">
+                      Order Type
+                    </span>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setOrderType("DINE_IN")}
+                        className={cn(
+                          "rounded-xl py-2 px-3 text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5",
+                          orderType === "DINE_IN"
+                            ? "bg-stone-900 text-white border-stone-900 shadow-xs"
+                            : "bg-stone-50 text-stone-600 border-stone-200 hover:bg-stone-100"
+                        )}
+                      >
+                        <Utensils className="h-3.5 w-3.5" />
+                        {table ? `Table ${table.tableNumber}` : "Dine-in / Pickup"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOrderType("ROOM_DELIVERY")}
+                        className={cn(
+                          "rounded-xl py-2 px-3 text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5",
+                          orderType === "ROOM_DELIVERY"
+                            ? "bg-stone-900 text-white border-stone-900 shadow-xs"
+                            : "bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100"
+                        )}
+                      >
+                        <MapPin className="h-3.5 w-3.5" />
+                        Room Delivery
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Delivery Address Fields for Hostel / Campus / Room Orders */}
-                {orderType === "ROOM_DELIVERY" && (
-                  <div className="rounded-2xl border border-purple-200 bg-purple-50/50 p-3.5 space-y-3">
+                {restaurant.isDeliveryEnabled && orderType === "ROOM_DELIVERY" && (
+                  <div className="rounded-2xl border border-stone-200 bg-stone-50/70 p-3.5 space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-purple-900 flex items-center gap-1">
-                        📍 Hostel / Room Delivery Address
+                      <span className="text-xs font-bold text-stone-900 flex items-center gap-1.5">
+                        <MapPin className="h-3.5 w-3.5 text-[#E15A2B]" />
+                        Hostel / Room Delivery Address
                       </span>
-                      <span className="text-[10px] bg-purple-100 text-purple-800 font-semibold px-2 py-0.5 rounded-full">
+                      <span className="text-[10px] bg-stone-200/80 text-stone-700 font-semibold px-2 py-0.5 rounded-full">
                         Required
                       </span>
                     </div>
@@ -1814,39 +1892,90 @@ export function PublicMenuView({
                       />
                     </div>
                     <div>
-                      <label className="text-xs font-semibold text-stone-700 mb-1 block">
-                        Phone {orderType === "ROOM_DELIVERY" ? <span className="text-red-600">*</span> : "(Optional)"}
-                      </label>
-                      <input
-                        type="tel"
-                        value={customerPhone}
-                        onChange={(e) => setCustomerPhone(e.target.value)}
-                        placeholder="+91 98765 43210"
-                        className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:bg-white focus:border-[#E15A2B] focus:outline-none focus:ring-2 focus:ring-[#E15A2B]/20"
-                      />
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="text-xs font-semibold text-stone-700">
+                          Mobile Number {orderType === "ROOM_DELIVERY" ? <span className="text-red-600 font-bold">*</span> : "(Optional)"}
+                        </label>
+                        {customerPhone && (
+                          <span
+                            className={cn(
+                              "text-[10px] font-bold",
+                              validateAndNormalizeIndianPhone(customerPhone).isValid
+                                ? "text-emerald-600"
+                                : "text-amber-600"
+                            )}
+                          >
+                            {validateAndNormalizeIndianPhone(customerPhone).isValid ? "✓ Valid 10-Digit" : "10 digits (6-9)"}
+                          </span>
+                        )}
+                      </div>
+                      <div className="relative">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-stone-400 select-none">
+                          +91
+                        </span>
+                        <input
+                          type="tel"
+                          maxLength={15}
+                          value={customerPhone}
+                          onChange={(e) => {
+                            // Automatically strip any letters or symbols, keep only digits
+                            const digits = e.target.value.replace(/\D/g, "");
+                            setCustomerPhone(digits);
+                          }}
+                          placeholder="98765 43210"
+                          className={cn(
+                            "w-full rounded-xl border bg-stone-50 pl-11 pr-3 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-2 tabular-nums font-medium",
+                            customerPhone.length > 0 && !validateAndNormalizeIndianPhone(customerPhone).isValid
+                              ? "border-amber-400 focus:border-amber-500 focus:ring-amber-200"
+                              : "border-stone-200 focus:border-[#E15A2B] focus:ring-[#E15A2B]/20"
+                          )}
+                        />
+                      </div>
+                      {customerPhone.length > 0 && !validateAndNormalizeIndianPhone(customerPhone).isValid && (
+                        <p className="mt-1 text-[11px] text-amber-700 leading-tight">
+                          {validateAndNormalizeIndianPhone(customerPhone).error}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>
 
-                {/* Clean Bill Summary */}
-                <div className="rounded-2xl bg-white border border-stone-200/80 p-4 space-y-2 text-xs">
-                  <div className="flex justify-between text-stone-600">
-                    <span>Items Subtotal ({cartItemCount})</span>
-                    <span className="font-semibold text-stone-900 tabular-nums">
-                      {formatCurrency(cartSubtotal, restaurant.currency)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-stone-500">
-                    <span>Platform Fee</span>
-                    <span className="font-semibold text-emerald-700">Free (0%)</span>
-                  </div>
-                  <div className="flex justify-between items-baseline border-t border-stone-200/80 pt-2.5 text-sm font-extrabold text-stone-900">
-                    <span>Total Payable</span>
-                    <span className="text-lg tabular-nums" style={{ color: accent }}>
-                      {formatCurrency(cartSubtotal, restaurant.currency)}
-                    </span>
-                  </div>
-                </div>
+                {/* Clean Bill Summary (Includes Delivery Fee when Room Delivery is active) */}
+                {(() => {
+                  const activeDeliveryFee =
+                    restaurant.isDeliveryEnabled && orderType === "ROOM_DELIVERY"
+                      ? Number(restaurant.deliveryFee || 0)
+                      : 0;
+                  const payableTotal = cartSubtotal + activeDeliveryFee;
+                  return (
+                    <div className="rounded-2xl bg-white border border-stone-200/80 p-4 space-y-2 text-xs">
+                      <div className="flex justify-between text-stone-600">
+                        <span>Items Subtotal ({cartItemCount})</span>
+                        <span className="font-semibold text-stone-900 tabular-nums">
+                          {formatCurrency(cartSubtotal, restaurant.currency)}
+                        </span>
+                      </div>
+                      {activeDeliveryFee > 0 && (
+                        <div className="flex justify-between text-stone-600">
+                          <span>Room Delivery Fee</span>
+                          <span className="font-semibold text-stone-900 tabular-nums">
+                            {formatCurrency(activeDeliveryFee, restaurant.currency)}
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex justify-between text-stone-500">
+                        <span>Platform Fee</span>
+                        <span className="font-semibold text-emerald-700">Free (0%)</span>
+                      </div>
+                      <div className="flex justify-between items-baseline border-t border-stone-200/80 pt-2.5 text-sm font-extrabold text-stone-900">
+                        <span>Total Payable</span>
+                        <span className="text-lg tabular-nums" style={{ color: accent }}>
+                          {formatCurrency(payableTotal, restaurant.currency)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Sticky Bottom CTA Footer */}
@@ -1866,7 +1995,14 @@ export function PublicMenuView({
                   ) : (
                     <>
                       <span className="tabular-nums">
-                        Place Order · {formatCurrency(cartSubtotal, restaurant.currency)}
+                        Place Order ·{" "}
+                        {formatCurrency(
+                          cartSubtotal +
+                            (restaurant.isDeliveryEnabled && orderType === "ROOM_DELIVERY"
+                              ? Number(restaurant.deliveryFee || 0)
+                              : 0),
+                          restaurant.currency
+                        )}
                       </span>
                       <ArrowRight className="h-4 w-4" />
                     </>
@@ -1878,16 +2014,12 @@ export function PublicMenuView({
         </DialogContent>
       </Dialog>
 
-      {/* Live Order Status & Pixel-Perfect Mobile Payment Bottom Sheet */}
+      {/* Live Order Status & Mobile Payment Bottom Sheet */}
       <Dialog open={orderStatusOpen} onOpenChange={setOrderStatusOpen}>
         <DialogContent
           data-lenis-prevent
           className="fixed inset-x-0 bottom-0 top-auto left-auto translate-x-0 translate-y-0 w-full max-w-none rounded-t-3xl rounded-b-none border-x-0 border-b-0 sm:left-1/2 sm:top-1/2 sm:bottom-auto sm:right-auto sm:-translate-x-1/2 sm:-translate-y-1/2 sm:w-[calc(100%-2rem)] sm:max-w-md sm:rounded-3xl sm:border p-0 gap-0 overflow-hidden flex flex-col max-h-[92dvh] bg-white"
         >
-          {/* Mobile Grab Handle */}
-          <div className="pt-2.5 pb-1 flex justify-center sm:hidden bg-white shrink-0">
-            <span className="h-1 w-10 rounded-full bg-stone-300" />
-          </div>
 
           {activeOrder ? (
             <>
@@ -1996,22 +2128,22 @@ export function PublicMenuView({
                               : activeOrder.status === "COMPLETED" || activeOrder.status === "SERVED"
                                 ? "bg-emerald-50 text-emerald-700"
                                 : activeOrder.status === "OUT_FOR_DELIVERY"
-                                  ? "bg-purple-100 text-purple-800 animate-pulse"
+                                  ? "bg-orange-100 text-orange-900"
                                   : "bg-amber-50 text-amber-800"
                           )}
                         >
                           {activeOrder.status === "PENDING" && "Waiting for Kitchen"}
                           {activeOrder.status === "CONFIRMED" && "Order Accepted"}
                           {activeOrder.status === "PREPARING" && "Preparing Fresh"}
-                          {activeOrder.status === "OUT_FOR_DELIVERY" && "🛵 Out for Delivery"}
+                          {activeOrder.status === "OUT_FOR_DELIVERY" && "Out for Delivery"}
                           {activeOrder.status === "SERVED" && "Served at Table"}
-                          {activeOrder.status === "COMPLETED" && (isDelivery ? "✓ Delivered" : "Completed")}
+                          {activeOrder.status === "COMPLETED" && (isDelivery ? "Delivered" : "Completed")}
                           {activeOrder.status === "CANCELLED" && "Cancelled"}
                         </span>
                       </div>
 
                       {activeOrder.status !== "CANCELLED" && (
-                        <div className="grid grid-cols-4 gap-1.5 pt-0.5">
+                        <div className={cn("grid gap-1.5 pt-0.5", isDelivery ? "grid-cols-5" : "grid-cols-4")}>
                           {steps.map((step, i) => {
                             const done = i <= currentIdx;
                             return (

@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { ApiError, handleApiError, requireRestaurantContext } from "@/lib/tenant";
+import {
+  ApiError,
+  handleApiError,
+  requireRestaurantContext,
+  requireRestaurantRole,
+} from "@/lib/tenant";
 import { activateSubscriptionFromPayment, verifyHmacSha256 } from "@/lib/billing";
+import { revalidateMenuCache } from "@/lib/menu-cache";
 
 const verifySchema = z.object({
   razorpay_order_id: z.string().min(1),
@@ -15,6 +21,7 @@ const verifySchema = z.object({
 export async function POST(request: Request) {
   try {
     const ctx = await requireRestaurantContext();
+    requireRestaurantRole(ctx, ["OWNER"]);
     const body = verifySchema.parse(await request.json());
 
     const isValid = verifyHmacSha256(
@@ -41,6 +48,7 @@ export async function POST(request: Request) {
         method: "GET",
         headers: { Authorization: authHeader },
         cache: "no-store",
+        signal: AbortSignal.timeout(8000),
       }
     );
 
@@ -111,13 +119,15 @@ export async function POST(request: Request) {
     const expectedPaise = Math.round(expectedInr * 100);
 
     if (
+      rzpOrder.status !== "paid" ||
       typeof rzpOrder.amount !== "number" ||
+      typeof rzpOrder.amount_paid !== "number" ||
       rzpOrder.amount < expectedPaise ||
-      (typeof rzpOrder.amount_paid === "number" && rzpOrder.amount_paid < expectedPaise)
+      rzpOrder.amount_paid < expectedPaise
     ) {
       throw new ApiError(
         400,
-        "Paid amount does not match the required subscription plan price.",
+        "Order is not paid or paid amount does not match the required subscription plan price.",
         "AMOUNT_MISMATCH"
       );
     }
@@ -132,6 +142,8 @@ export async function POST(request: Request) {
       externalOrderId: body.razorpay_order_id,
       externalPaymentId: body.razorpay_payment_id,
     });
+
+    revalidateMenuCache(ctx.restaurant.slug);
 
     return NextResponse.json({
       success: true,

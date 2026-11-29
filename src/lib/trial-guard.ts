@@ -118,8 +118,13 @@ export function normalizeCityForMatch(city: string | null | undefined): string |
 
 export interface SubscriptionAccessInfo {
   status: SubscriptionStatus;
-  trialEndsAt: Date | null;
-  currentPeriodEnd: Date | null;
+  trialEndsAt: Date | string | null;
+  currentPeriodEnd: Date | string | null;
+}
+
+function toDate(value: Date | string | null | undefined): Date | null {
+  if (!value) return null;
+  return value instanceof Date ? value : new Date(value);
 }
 
 /**
@@ -133,14 +138,16 @@ export function isSubscriptionLive(
   const now = new Date();
 
   if (subscription.status === "ACTIVE") {
-    if (subscription.currentPeriodEnd && subscription.currentPeriodEnd < now) {
+    const periodEnd = toDate(subscription.currentPeriodEnd);
+    if (periodEnd && periodEnd < now) {
       return false;
     }
     return true;
   }
 
   if (subscription.status === "TRIALING") {
-    if (subscription.trialEndsAt && subscription.trialEndsAt < now) {
+    const trialEnd = toDate(subscription.trialEndsAt);
+    if (trialEnd && trialEnd < now) {
       return false;
     }
     return true;

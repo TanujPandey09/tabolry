@@ -6,6 +6,7 @@ import {
   verifyHmacSha256,
   type PaidBillingCycle,
 } from "@/lib/billing";
+import { revalidateMenuCache } from "@/lib/menu-cache";
 
 export async function POST(request: Request) {
   const rawBody = await request.text();
@@ -43,11 +44,12 @@ export async function POST(request: Request) {
     return NextResponse.json({ received: true, skipped: "Missing subscription metadata" });
   }
 
-  const plan = await prisma.subscriptionPlan.findUnique({
-    where: { id: planId },
-  });
-  if (!plan) {
-    return NextResponse.json({ received: true, skipped: "Unknown planId" });
+  const [plan, restaurant] = await Promise.all([
+    prisma.subscriptionPlan.findUnique({ where: { id: planId } }),
+    prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { id: true, slug: true } }),
+  ]);
+  if (!plan || !restaurant) {
+    return NextResponse.json({ received: true, skipped: "Unknown planId or restaurantId" });
   }
 
   const expectedAmountInr =
@@ -61,22 +63,28 @@ export async function POST(request: Request) {
     );
   }
 
-  await activateSubscriptionFromPayment({
-    restaurantId,
-    planId: plan.id,
-    billingCycle: billingCycle as PaidBillingCycle,
-    provider: "RAZORPAY",
-    amount: paidAmountInr,
-    currency: typeof paymentEntity.currency === "string" ? paymentEntity.currency : "INR",
-    externalOrderId:
-      typeof paymentEntity.order_id === "string"
-        ? paymentEntity.order_id
-        : typeof orderEntity.id === "string"
-          ? orderEntity.id
-          : null,
-    externalPaymentId,
-    rawPayload: payload as Prisma.InputJsonValue,
-  });
+  try {
+    await activateSubscriptionFromPayment({
+      restaurantId: restaurant.id,
+      planId: plan.id,
+      billingCycle: billingCycle as PaidBillingCycle,
+      provider: "RAZORPAY",
+      amount: paidAmountInr,
+      currency: typeof paymentEntity.currency === "string" ? paymentEntity.currency : "INR",
+      externalOrderId:
+        typeof paymentEntity.order_id === "string"
+          ? paymentEntity.order_id
+          : typeof orderEntity.id === "string"
+            ? orderEntity.id
+            : null,
+      externalPaymentId,
+      rawPayload: payload as Prisma.InputJsonValue,
+    });
+    revalidateMenuCache(restaurant.slug);
+  } catch (error) {
+    console.error("Razorpay webhook processing failed:", error);
+    return NextResponse.json({ error: "Failed to activate subscription" }, { status: 500 });
+  }
 
   return NextResponse.json({ received: true });
 }

@@ -8,7 +8,6 @@ import {
   ArrowUp,
   ArrowDown,
   FolderTree,
-  Sparkles,
   Loader2,
 } from "@/components/ui/icons";
 import { toast } from "sonner";
@@ -25,7 +24,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { EmptyState, ErrorState, LoadingState } from "@/components/ui/states";
+import { EmptyState, ErrorState, CategoriesSkeleton } from "@/components/ui/states";
+import { fetchCachedJson, getCachedData } from "@/lib/client-cache";
 
 interface Category {
   id: string;
@@ -37,8 +37,9 @@ interface Category {
 }
 
 export default function CategoriesPage() {
-  const [categories, setCategories] = React.useState<Category[]>([]);
-  const [loading, setLoading] = React.useState(true);
+  const initialCats = getCachedData<{ categories: Category[] }>("/api/categories");
+  const [categories, setCategories] = React.useState<Category[]>(initialCats?.categories || []);
+  const [loading, setLoading] = React.useState(!initialCats);
   const [error, setError] = React.useState<string | null>(null);
 
   const [dialogOpen, setDialogOpen] = React.useState(false);
@@ -48,15 +49,18 @@ export default function CategoriesPage() {
   const [saving, setSaving] = React.useState(false);
 
   const load = React.useCallback(async () => {
-    setLoading(true);
+    const cached = getCachedData<{ categories: Category[] }>("/api/categories");
+    if (!cached) setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/categories");
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load categories");
+      const json = await fetchCachedJson<{ categories: Category[] }>("/api/categories", {
+        force: true,
+      });
       setCategories(json.categories || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load categories");
+      if (!cached) {
+        setError(err instanceof Error ? err.message : "Failed to load categories");
+      }
     } finally {
       setLoading(false);
     }
@@ -159,24 +163,24 @@ export default function CategoriesPage() {
     }
   }
 
-  if (loading) return <LoadingState message="Loading categories..." />;
+  if (loading) return <CategoriesSkeleton />;
   if (error) return <ErrorState message={error} onRetry={load} />;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Menu Categories</h1>
-          <p className="text-sm text-slate-500">
+        <div className="hidden lg:block">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900">Menu Categories</h1>
+          <p className="text-sm text-stone-500">
             Organize your dishes and control the order sections appear on your digital menu.
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" onClick={handleSeedDefaults} disabled={saving}>
-            <Sparkles className="h-4 w-4 text-[#E15A2B]" />
+        <div className="grid grid-cols-2 gap-2.5 sm:flex sm:items-center sm:gap-2">
+          <Button variant="outline" size="sm" onClick={handleSeedDefaults} disabled={saving} className="rounded-xl bg-white">
+            <FolderTree className="h-4 w-4 text-[#E15A2B]" />
             Add Defaults
           </Button>
-          <Button size="sm" onClick={openCreate}>
+          <Button size="sm" onClick={openCreate} className="rounded-xl">
             <Plus className="h-4 w-4" />
             New Category
           </Button>
@@ -198,68 +202,69 @@ export default function CategoriesPage() {
           }
         />
       ) : (
-        <Card>
-          <CardContent className="p-0">
-            <ul className="divide-y divide-slate-100">
-              {categories.map((cat, idx) => (
-                <li
-                  key={cat.id}
-                  className="flex items-center justify-between gap-4 px-5 py-4 hover:bg-slate-50/70"
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2.5">
-                      <span className="font-semibold text-slate-900">{cat.name}</span>
-                      <Badge variant="secondary">
-                        {cat._count.menuItems}{" "}
-                        {cat._count.menuItems === 1 ? "item" : "items"}
-                      </Badge>
-                    </div>
-                    {cat.description && (
-                      <p className="mt-0.5 text-xs text-slate-500">{cat.description}</p>
-                    )}
+        <section className="-mx-4 bg-white border-y border-stone-200/80 sm:mx-0 sm:rounded-2xl sm:border sm:shadow-2xs overflow-hidden">
+          <ul className="divide-y divide-stone-100">
+            {categories.map((cat, idx) => (
+              <li
+                key={cat.id}
+                className="flex items-center justify-between gap-3 px-4 py-3.5 lg:px-5 hover:bg-stone-50/70"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="font-bold text-sm text-stone-900 truncate">{cat.name}</span>
+                    <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-[11px] font-bold text-stone-600 tabular-nums shrink-0">
+                      {cat._count.menuItems}
+                    </span>
                   </div>
+                  {cat.description && (
+                    <p className="mt-0.5 text-xs text-stone-500 truncate">{cat.description}</p>
+                  )}
+                </div>
 
-                  <div className="flex items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      disabled={idx === 0}
-                      onClick={() => move(idx, -1)}
-                      title="Move up"
-                    >
-                      <ArrowUp className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      disabled={idx === categories.length - 1}
-                      onClick={() => move(idx, 1)}
-                      title="Move down"
-                    >
-                      <ArrowDown className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => openEdit(cat)}
-                      title="Edit"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleDelete(cat)}
-                      title="Delete"
-                    >
-                      <Trash2 className="h-4 w-4 text-red-500" />
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 active:scale-95"
+                    disabled={idx === 0}
+                    onClick={() => move(idx, -1)}
+                    title="Move up"
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 active:scale-95"
+                    disabled={idx === categories.length - 1}
+                    onClick={() => move(idx, 1)}
+                    title="Move down"
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 active:scale-95"
+                    onClick={() => openEdit(cat)}
+                    title="Edit"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 active:scale-95"
+                    onClick={() => handleDelete(cat)}
+                    title="Delete"
+                  >
+                    <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>

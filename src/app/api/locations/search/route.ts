@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { checkRateLimitDistributed, getClientIp } from "@/lib/rate-limit";
 
 export interface LocationSuggestion {
   id: string;
@@ -44,6 +45,15 @@ interface PhotonFeature {
 }
 
 export async function GET(request: Request) {
+  const ip = getClientIp(request);
+  const rl = await checkRateLimitDistributed(`locations-search:${ip}`, 30, 60 * 1000);
+  if (!rl.allowed) {
+    return NextResponse.json(
+      { suggestions: [], error: "Rate limit exceeded" },
+      { status: 429 }
+    );
+  }
+
   const { searchParams } = new URL(request.url);
   const query = searchParams.get("q")?.trim() || "";
 

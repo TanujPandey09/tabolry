@@ -144,7 +144,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         if (typeof document !== "undefined" && document.visibilityState === "visible") {
           fetchNotifications();
         }
-      }, 10000); // 10s is responsive while cutting 60% background server load
+      }, 15000); // 15s visible-tab polling balances responsiveness and low server load
     };
 
     const handleVisibilityChange = () => {
@@ -317,6 +317,7 @@ export function NotificationCenter() {
                 <button
                   type="button"
                   onClick={toggleSound}
+                  aria-label={soundOn ? "Mute audio chimes" : "Enable audio chimes"}
                   className={cn(
                     "flex h-7 w-7 items-center justify-center rounded-lg border transition cursor-pointer",
                     soundOn
@@ -343,6 +344,7 @@ export function NotificationCenter() {
                   <button
                     type="button"
                     onClick={markAllRead}
+                    aria-label="Mark all notifications as read"
                     className="flex h-7 w-7 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-600 hover:bg-stone-100 cursor-pointer"
                     title="Mark all as read"
                   >
@@ -414,7 +416,8 @@ export function NotificationCenter() {
                 const isUnread = !readIds.has(item.id);
 
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={item.id}
                     onClick={() => {
                       markSingleRead(item.id);
@@ -424,7 +427,7 @@ export function NotificationCenter() {
                       }
                     }}
                     className={cn(
-                      "group flex items-start gap-3 p-3.5 transition cursor-pointer hover:bg-stone-50",
+                      "group flex w-full items-start gap-3 p-3.5 text-left transition cursor-pointer hover:bg-stone-50",
                       isUnread && "bg-orange-50/40"
                     )}
                   >
@@ -471,7 +474,7 @@ export function NotificationCenter() {
                         </div>
                       )}
                     </div>
-                  </div>
+                  </button>
                 );
               })
             )}

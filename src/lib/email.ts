@@ -40,7 +40,7 @@ export async function sendWelcomeEmail({
   }
 
   const from = process.env.RESEND_FROM_EMAIL?.trim() || "Tablory <onboarding@resend.dev>";
-  const baseUrl = (appUrl || process.env.NEXT_PUBLIC_APP_URL || "https://tabolry.vercel.app").replace(/\/$/, "");
+  const baseUrl = (appUrl || process.env.NEXT_PUBLIC_APP_URL || "https://www.tablory.online").replace(/\/$/, "");
   const onboardingUrl = `${baseUrl}/onboarding`;
   const safeName = escapeHtml(ownerName || "Partner");
 

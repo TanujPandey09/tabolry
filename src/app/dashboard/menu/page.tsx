@@ -10,6 +10,9 @@ import {
   Loader2,
   ArrowUp,
   ArrowDown,
+  Filter,
+  Check,
+  X,
 } from "@/components/ui/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -38,6 +41,8 @@ import {
 import { MultiImageUpload } from "@/components/ui/multi-image-upload";
 import { DietaryIndicator, EmptyState, ErrorState, TableSkeleton } from "@/components/ui/states";
 import { formatCurrency } from "@/lib/utils";
+import { fetchCachedJson, getCachedData } from "@/lib/client-cache";
+import { useActiveRestaurant } from "@/components/layout/restaurant-context";
 
 interface Category {
   id: string;
@@ -59,16 +64,24 @@ interface MenuItem {
 }
 
 export default function MenuManagementPage() {
-  const [items, setItems] = React.useState<MenuItem[]>([]);
-  const [categories, setCategories] = React.useState<Category[]>([]);
-  const [currency, setCurrency] = React.useState("INR");
-  const [loading, setLoading] = React.useState(true);
+  const activeRestaurant = useActiveRestaurant();
+  const cachedItems = getCachedData<{ items: MenuItem[] }>("/api/menu-items");
+  const cachedCats = getCachedData<{ categories: Category[] }>("/api/categories");
+  const [items, setItems] = React.useState<MenuItem[]>(cachedItems?.items || []);
+  const [categories, setCategories] = React.useState<Category[]>(cachedCats?.categories || []);
+  const [currency, setCurrency] = React.useState(activeRestaurant?.currency || "INR");
+  const [loading, setLoading] = React.useState(!cachedItems);
   const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (activeRestaurant?.currency) setCurrency(activeRestaurant.currency);
+  }, [activeRestaurant?.currency]);
 
   // Filters
   const [search, setSearch] = React.useState("");
   const [filterCategory, setFilterCategory] = React.useState("ALL");
   const [filterDiet, setFilterDiet] = React.useState("ALL");
+  const [categorySheetOpen, setCategorySheetOpen] = React.useState(false);
 
   // Modal state
   const [dialogOpen, setDialogOpen] = React.useState(false);
@@ -86,25 +99,20 @@ export default function MenuManagementPage() {
   });
 
   const loadAll = React.useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
+    const hasCache = Boolean(getCachedData("/api/menu-items"));
+    if (!silent && !hasCache) setLoading(true);
     setError(null);
     try {
-      const [itemsRes, catRes, restRes] = await Promise.all([
-        fetch("/api/menu-items"),
-        fetch("/api/categories"),
-        fetch("/api/restaurants/current"),
+      const [itemsJson, catJson] = await Promise.all([
+        fetchCachedJson<{ items: MenuItem[] }>("/api/menu-items", { force: true }),
+        fetchCachedJson<{ categories: Category[] }>("/api/categories", { force: true }),
       ]);
-      const [itemsJson, catJson, restJson] = await Promise.all([
-        itemsRes.json(),
-        catRes.json(),
-        restRes.json(),
-      ]);
-      if (!itemsRes.ok) throw new Error(itemsJson.error || "Failed to load menu");
       setItems(itemsJson.items || []);
       setCategories(catJson.categories || []);
-      if (restJson?.restaurant?.currency) setCurrency(restJson.restaurant.currency);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load menu");
+      if (!hasCache) {
+        setError(err instanceof Error ? err.message : "Failed to load menu");
+      }
     } finally {
       if (!silent) setLoading(false);
     }
@@ -267,12 +275,20 @@ export default function MenuManagementPage() {
 
   const isFiltered = search.trim() !== "" || filterCategory !== "ALL" || filterDiet !== "ALL";
 
+  const activeCategoryLabel =
+    filterCategory === "ALL"
+      ? "Category"
+      : filterCategory === "uncategorized"
+        ? "Uncategorized"
+        : categories.find((c) => c.id === filterCategory)?.name || "Category";
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-4 sm:space-y-6">
+      {/* Desktop Header */}
+      <div className="hidden lg:flex lg:items-center lg:justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Menu Management</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900">Menu Management</h1>
+          <p className="text-sm text-stone-500">
             Add dishes, update prices, and toggle availability — changes reflect immediately on all
             QR codes.
           </p>
@@ -283,41 +299,134 @@ export default function MenuManagementPage() {
         </Button>
       </div>
 
-      {/* Filters */}
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <Input
-            placeholder="Search dishes by name or description..."
-            className="pl-9"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+      {/* Flipkart-Style Fixed Sticky Search & Filter Bar (Mobile/Tablet) + Single-Row Toolbar (Desktop) */}
+      <div className="sticky top-[57px] lg:static z-20 -mx-4 px-4 py-2.5 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-stone-200/80 sm:mx-0 sm:px-0 lg:py-0 lg:bg-transparent lg:border-0 space-y-2.5 lg:space-y-0 lg:flex lg:items-center lg:justify-between lg:gap-3">
+        <div className="flex items-center gap-2 lg:flex-1 lg:max-w-md">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+            <Input
+              placeholder="Search dishes..."
+              className="pl-9 pr-8 rounded-xl bg-white"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch("")}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 cursor-pointer"
+                aria-label="Clear search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+
+          <Button size="sm" onClick={openCreate} className="hidden sm:inline-flex lg:hidden shrink-0 h-10 rounded-xl">
+            <Plus className="h-4 w-4" />
+            Add Dish
+          </Button>
         </div>
-        <select
-          value={filterCategory}
-          onChange={(e) => setFilterCategory(e.target.value)}
-          className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700"
-        >
-          <option value="ALL">All Categories</option>
-          {categories.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
+
+        {/* Horizontal Filter Pill Strip (No Raw Mobile <select>) */}
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-0.5">
+          {/* Category Bottom-Sheet Trigger (Flipkart-style) */}
+          <button
+            type="button"
+            onClick={() => setCategorySheetOpen(true)}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all active:scale-95 cursor-pointer ${
+              filterCategory !== "ALL"
+                ? "border-[#E15A2B] bg-[#E15A2B]/10 text-[#C94A1E]"
+                : "border-stone-200 bg-white text-stone-700"
+            }`}
+          >
+            <Filter className="h-3.5 w-3.5" />
+            <span>{activeCategoryLabel}</span>
+          </button>
+
+          {[
+            { id: "ALL", label: "All Diet" },
+            { id: "VEG", label: "Veg", dot: "bg-emerald-600" },
+            { id: "NON_VEG", label: "Non-Veg", dot: "bg-red-600" },
+            { id: "EGG", label: "Egg", dot: "bg-amber-500" },
+          ].map((d) => (
+            <button
+              key={d.id}
+              type="button"
+              onClick={() => setFilterDiet(d.id)}
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all active:scale-95 cursor-pointer ${
+                filterDiet === d.id
+                  ? "border-stone-900 bg-stone-900 text-white"
+                  : "border-stone-200 bg-white text-stone-700"
+              }`}
+            >
+              {d.dot && <span className={`h-2 w-2 rounded-full ${d.dot}`} />}
+              <span>{d.label}</span>
+            </button>
           ))}
-          <option value="uncategorized">Uncategorized</option>
-        </select>
-        <select
-          value={filterDiet}
-          onChange={(e) => setFilterDiet(e.target.value)}
-          className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-700"
-        >
-          <option value="ALL">All Dietary</option>
-          <option value="VEG">Veg Only</option>
-          <option value="NON_VEG">Non-Veg</option>
-          <option value="EGG">Egg</option>
-        </select>
+
+          {isFiltered && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setFilterCategory("ALL");
+                setFilterDiet("ALL");
+              }}
+              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-bold text-[#E15A2B] active:scale-95 cursor-pointer"
+            >
+              Reset
+            </button>
+          )}
+        </div>
       </div>
+
+      {/* Mobile Floating + Add Dish FAB (Thumb-Reachable) */}
+      <button
+        type="button"
+        onClick={openCreate}
+        className="fixed right-4 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 inline-flex items-center gap-1.5 rounded-full bg-[#E15A2B] px-4 py-3 text-xs font-extrabold text-white shadow-lg shadow-orange-950/20 active:scale-95 transition-transform sm:hidden cursor-pointer"
+      >
+        <Plus className="h-4 w-4" />
+        <span>Add Dish</span>
+      </button>
+
+      {/* Native Category Filter Bottom Sheet */}
+      <Dialog open={categorySheetOpen} onOpenChange={setCategorySheetOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Filter by Category</DialogTitle>
+            <DialogDescription>Select a menu category to filter dishes</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5 pt-1 max-h-[55dvh] overflow-y-auto">
+            {[
+              { id: "ALL", name: "All Categories" },
+              ...categories,
+              { id: "uncategorized", name: "Uncategorized" },
+            ].map((cat) => {
+              const selected = filterCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    setFilterCategory(cat.id);
+                    setCategorySheetOpen(false);
+                  }}
+                  className={`flex w-full items-center justify-between rounded-xl border px-3.5 py-3 text-sm font-semibold transition-all active:scale-[0.98] cursor-pointer ${
+                    selected
+                      ? "border-[#E15A2B] bg-[#E15A2B]/8 text-[#C94A1E]"
+                      : "border-stone-200/80 bg-white text-stone-800 hover:bg-stone-50"
+                  }`}
+                >
+                  <span>{cat.name}</span>
+                  {selected && <Check className="h-4 w-4 text-[#E15A2B]" />}
+                </button>
+              );
+            })}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {filteredItems.length === 0 ? (
         <EmptyState
@@ -335,9 +444,110 @@ export default function MenuManagementPage() {
           }
         />
       ) : (
-        <Card>
-          <CardContent className="p-0">
-            <div className="overflow-x-auto mobile-scroll sm:overflow-visible">
+        <>
+          {/* Mobile Flat Divided Dish List (Less Cards, Higher Density & Faster Actions) */}
+          <div className="-mx-4 bg-white border-y border-stone-200/80 divide-y divide-stone-100 md:hidden">
+            {filteredItems.map((item, idx) => (
+              <div key={item.id} className="px-4 py-3.5 space-y-2.5">
+                <div className="flex items-start gap-3">
+                  {item.imageUrl ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={item.imageUrl}
+                      alt={item.name}
+                      className="h-14 w-14 shrink-0 rounded-xl border border-stone-200/80 object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-400">
+                      <UtensilsCrossed className="h-5 w-5" />
+                    </div>
+                  )}
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <DietaryIndicator type={item.dietaryType} />
+                        <p className="font-bold text-stone-900 text-sm truncate">{item.name}</p>
+                      </div>
+                      <span className="shrink-0 text-sm font-black text-stone-900 tabular-nums">
+                        {formatCurrency(item.price, currency)}
+                      </span>
+                    </div>
+
+                    <p className="mt-0.5 text-[11px] font-medium text-stone-400 truncate">
+                      {item.category?.name || "Uncategorized"}
+                      {item.description ? ` · ${item.description}` : ""}
+                    </p>
+
+                    <div className="mt-2 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Switch
+                          checked={item.isAvailable}
+                          onCheckedChange={() => toggleAvailability(item)}
+                        />
+                        <span
+                          className={`text-[11px] font-bold ${
+                            item.isAvailable ? "text-emerald-700" : "text-stone-400"
+                          }`}
+                        >
+                          {item.isAvailable ? "In Stock" : "Sold Out"}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-0.5">
+                        {!isFiltered && (
+                          <>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 active:scale-95"
+                              disabled={idx === 0}
+                              onClick={() => reorderItem(idx, -1)}
+                              title="Move up"
+                            >
+                              <ArrowUp className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-8 w-8 active:scale-95"
+                              disabled={idx === filteredItems.length - 1}
+                              onClick={() => reorderItem(idx, 1)}
+                              title="Move down"
+                            >
+                              <ArrowDown className="h-3.5 w-3.5" />
+                            </Button>
+                          </>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 active:scale-95"
+                          onClick={() => openEdit(item)}
+                          title="Edit dish"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 active:scale-95"
+                          onClick={() => handleDelete(item)}
+                          title="Delete dish"
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop Table View */}
+          <Card className="hidden md:block">
+            <CardContent className="p-0">
               <Table>
               <TableHeader>
                 <TableRow>
@@ -443,9 +653,9 @@ export default function MenuManagementPage() {
                 ))}
               </TableBody>
             </Table>
-          </div>
           </CardContent>
         </Card>
+        </>
       )}
 
       {/* Add / Edit Dialog */}

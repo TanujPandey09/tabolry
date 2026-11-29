@@ -1,6 +1,15 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin, handleApiError } from "@/lib/tenant";
+
+interface DailyRegRow {
+  day: string;
+  registrations: bigint;
+}
+
+// Throttle background expired-trial sync to at most once every 5 minutes
+let lastTrialSyncAt = 0;
+const TRIAL_SYNC_INTERVAL_MS = 5 * 60 * 1000;
 
 export async function GET() {
   try {
@@ -11,38 +20,56 @@ export async function GET() {
     const thirtyDaysAgo = new Date(startOfToday);
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 29);
 
-    // Sync any expired trials before computing counts
-    await prisma.subscription.updateMany({
-      where: {
-        status: "TRIALING",
-        trialEndsAt: { lt: now },
-      },
-      data: { status: "EXPIRED" },
-    });
+    // Non-blocking throttled expired-trial sweep (never blocks GET latency)
+    if (Date.now() - lastTrialSyncAt > TRIAL_SYNC_INTERVAL_MS) {
+      lastTrialSyncAt = Date.now();
+      const sweepNow = new Date();
+      try {
+        after(async () => {
+          await prisma.subscription
+            .updateMany({
+              where: {
+                status: "TRIALING",
+                trialEndsAt: { lt: sweepNow },
+              },
+              data: { status: "EXPIRED" },
+            })
+            .catch(() => {});
+        });
+      } catch {
+        // Ignore outside request context
+      }
+    }
 
     const [
-      totalRestaurants,
-      activeRestaurants,
-      suspendedRestaurants,
-      inactiveRestaurants,
+      statusCounts,
       trialRestaurants,
       totalUsers,
       totalScans,
-      recentRestaurants,
+      dailyRegRows,
       latestRestaurants,
     ] = await Promise.all([
-      prisma.restaurant.count(),
-      prisma.restaurant.count({ where: { status: "ACTIVE" } }),
-      prisma.restaurant.count({ where: { status: "SUSPENDED" } }),
-      prisma.restaurant.count({ where: { status: "INACTIVE" } }),
-      prisma.subscription.count({ where: { status: "TRIALING" } }),
+      prisma.restaurant.groupBy({
+        by: ["status"],
+        _count: { _all: true },
+      }),
+      prisma.subscription.count({
+        where: {
+          status: "TRIALING",
+          OR: [{ trialEndsAt: null }, { trialEndsAt: { gte: now } }],
+        },
+      }),
       prisma.user.count(),
       prisma.qRScanEvent.count(),
-      prisma.restaurant.findMany({
-        where: { createdAt: { gte: thirtyDaysAgo } },
-        select: { createdAt: true },
-        orderBy: { createdAt: "asc" },
-      }),
+      prisma.$queryRaw<DailyRegRow[]>`
+        SELECT
+          TO_CHAR(DATE_TRUNC('day', "createdAt" AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS day,
+          COUNT(*)::bigint AS registrations
+        FROM "Restaurant"
+        WHERE "createdAt" >= ${thirtyDaysAgo}
+        GROUP BY 1
+        ORDER BY 1 ASC
+      `,
       prisma.restaurant.findMany({
         take: 6,
         orderBy: { createdAt: "desc" },
@@ -53,6 +80,16 @@ export async function GET() {
       }),
     ]);
 
+    let activeRestaurants = 0;
+    let suspendedRestaurants = 0;
+    let inactiveRestaurants = 0;
+    for (const row of statusCounts) {
+      if (row.status === "ACTIVE") activeRestaurants = row._count._all;
+      else if (row.status === "SUSPENDED") suspendedRestaurants = row._count._all;
+      else if (row.status === "INACTIVE") inactiveRestaurants = row._count._all;
+    }
+    const totalRestaurants = activeRestaurants + suspendedRestaurants + inactiveRestaurants;
+
     const dailyMap = new Map<string, number>();
     for (let i = 0; i < 30; i++) {
       const d = new Date(thirtyDaysAgo);
@@ -60,10 +97,9 @@ export async function GET() {
       dailyMap.set(d.toISOString().slice(0, 10), 0);
     }
 
-    for (const r of recentRestaurants) {
-      const key = r.createdAt.toISOString().slice(0, 10);
-      if (dailyMap.has(key)) {
-        dailyMap.set(key, (dailyMap.get(key) || 0) + 1);
+    for (const r of dailyRegRows) {
+      if (dailyMap.has(r.day)) {
+        dailyMap.set(r.day, Number(r.registrations));
       }
     }
 

@@ -14,7 +14,7 @@ const resetSchema = z.object({
   password: z
     .string()
     .min(8, "Password must be at least 8 characters")
-    .max(100, "Password is too long"),
+    .max(72, "Password must be 72 characters or fewer"),
 });
 
 export async function POST(request: Request) {

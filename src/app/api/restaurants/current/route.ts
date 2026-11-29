@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import {
   requireAuth,
   requireRestaurantContext,
+  requireRestaurantRole,
   handleApiError,
   ApiError,
   ACTIVE_RESTAURANT_COOKIE,
@@ -12,45 +13,63 @@ import { updateRestaurantSchema } from "@/lib/validators";
 import { slugify } from "@/lib/utils";
 import { isLemonSqueezyConfigured, isRazorpayConfigured } from "@/lib/billing";
 import { findTrialIdentifierConflict, isSubscriptionLive } from "@/lib/trial-guard";
+import { getCachedActivePlans, revalidateMenuCache } from "@/lib/menu-cache";
 import { z } from "zod";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const ctx = await requireRestaurantContext();
+    const { searchParams } = new URL(request.url);
+    const include = searchParams.get("include") || "all";
 
-    const [categoriesCount, menuItemsCount, tablesCount, totalScans, activeOrdersCount, plans] =
-      await Promise.all([
-        prisma.category.count({ where: { restaurantId: ctx.restaurant.id } }),
-        prisma.menuItem.count({ where: { restaurantId: ctx.restaurant.id } }),
-        prisma.restaurantTable.count({ where: { restaurantId: ctx.restaurant.id } }),
-        prisma.qRScanEvent.count({ where: { restaurantId: ctx.restaurant.id } }),
-        prisma.order.count({
-          where: {
-            restaurantId: ctx.restaurant.id,
-            status: { in: ["PENDING", "CONFIRMED", "PREPARING", "SERVED"] },
-          },
-        }),
-        prisma.subscriptionPlan.findMany({
-          where: { isActive: true },
-          orderBy: { sortOrder: "asc" },
-        }),
-      ]);
+    const wantStats = include === "all" || include === "stats";
+    const wantPlans = include === "all" || include === "billing";
+
+    const [stats, plans] = await Promise.all([
+      wantStats
+        ? Promise.all([
+            prisma.category.count({ where: { restaurantId: ctx.restaurant.id } }),
+            prisma.menuItem.count({ where: { restaurantId: ctx.restaurant.id } }),
+            prisma.restaurantTable.count({ where: { restaurantId: ctx.restaurant.id } }),
+            prisma.qRScanEvent.count({ where: { restaurantId: ctx.restaurant.id } }),
+            prisma.order.count({
+              where: {
+                restaurantId: ctx.restaurant.id,
+                status: { in: ["PENDING", "CONFIRMED", "PREPARING", "OUT_FOR_DELIVERY", "SERVED"] },
+              },
+            }),
+          ]).then(
+            ([
+              categoriesCount,
+              menuItemsCount,
+              tablesCount,
+              totalScans,
+              activeOrdersCount,
+            ]) => ({
+              categoriesCount,
+              menuItemsCount,
+              tablesCount,
+              totalScans,
+              activeOrdersCount,
+            })
+          )
+        : Promise.resolve(undefined),
+      wantPlans ? getCachedActivePlans() : Promise.resolve(undefined),
+    ]);
 
     return NextResponse.json({
       restaurant: ctx.restaurant,
       allRestaurants: ctx.allRestaurants,
-      stats: {
-        categoriesCount,
-        menuItemsCount,
-        tablesCount,
-        totalScans,
-        activeOrdersCount,
-      },
-      plans,
-      billingGateways: {
-        razorpayEnabled: isRazorpayConfigured(),
-        lemonSqueezyEnabled: isLemonSqueezyConfigured(),
-      },
+      ...(stats ? { stats } : {}),
+      ...(plans ? { plans } : {}),
+      ...(wantPlans
+        ? {
+            billingGateways: {
+              razorpayEnabled: isRazorpayConfigured(),
+              lemonSqueezyEnabled: isLemonSqueezyConfigured(),
+            },
+          }
+        : {}),
     });
   } catch (error) {
     return handleApiError(error);
@@ -60,6 +79,7 @@ export async function GET() {
 export async function PATCH(request: Request) {
   try {
     const ctx = await requireRestaurantContext();
+    requireRestaurantRole(ctx, ["OWNER", "MANAGER"]);
     const body = await request.json();
 
     const normalized = { ...body };
@@ -68,6 +88,10 @@ export async function PATCH(request: Request) {
     }
 
     const data = updateRestaurantSchema.parse(normalized);
+
+    if (data.upiId !== undefined) {
+      requireRestaurantRole(ctx, ["OWNER"]);
+    }
 
     if (data.slug && data.slug !== ctx.restaurant.slug) {
       const existing = await prisma.restaurant.findUnique({
@@ -185,6 +209,11 @@ export async function PATCH(request: Request) {
         subscription: { include: { plan: true } },
       },
     });
+
+    revalidateMenuCache(ctx.restaurant.slug);
+    if (updated.slug !== ctx.restaurant.slug) {
+      revalidateMenuCache(updated.slug);
+    }
 
     return NextResponse.json({ restaurant: updated });
   } catch (error) {

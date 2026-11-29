@@ -93,7 +93,7 @@ export async function uploadRestaurantImage(
 
     const res = await fetch(
       `https://api.cloudinary.com/v1_1/${process.env.CLOUDINARY_CLOUD_NAME}/image/upload`,
-      { method: "POST", body: formData }
+      { method: "POST", body: formData, signal: AbortSignal.timeout(10000) }
     );
 
     if (!res.ok) {
@@ -138,6 +138,7 @@ export async function uploadRestaurantImage(
         "x-upsert": "true",
       },
       body: buffer,
+      signal: AbortSignal.timeout(10000),
     });
 
     if (!res.ok) {

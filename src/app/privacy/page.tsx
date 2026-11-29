@@ -4,9 +4,10 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy | Tablory",
+  title: "Privacy Policy",
   description:
     "How Tablory collects, stores, and protects restaurant and guest data across our QR dining and kitchen display platform.",
+  alternates: { canonical: "/privacy" },
 };
 
 export default function PrivacyPolicyPage() {

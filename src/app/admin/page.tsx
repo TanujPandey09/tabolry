@@ -2,15 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from "recharts";
+import dynamic from "next/dynamic";
 import {
   Building2,
   CheckCircle2,
@@ -31,7 +23,19 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { LoadingState, ErrorState } from "@/components/ui/states";
+import { AdminOverviewSkeleton, ErrorState } from "@/components/ui/states";
+import { fetchCachedJson, getCachedData } from "@/lib/client-cache";
+
+const AdminRegistrationsChart = dynamic(
+  () =>
+    import("@/components/charts/admin-registrations-chart").then(
+      (m) => m.AdminRegistrationsChart
+    ),
+  {
+    ssr: false,
+    loading: () => <div className="h-64 w-full animate-pulse rounded-xl bg-stone-100" />,
+  }
+);
 
 interface AdminOverview {
   metrics: {
@@ -58,20 +62,23 @@ interface AdminOverview {
 }
 
 export default function AdminOverviewPage() {
-  const [data, setData] = React.useState<AdminOverview | null>(null);
-  const [loading, setLoading] = React.useState(true);
+  const [data, setData] = React.useState<AdminOverview | null>(
+    () => getCachedData<AdminOverview>("/api/admin/overview") ?? null
+  );
+  const [loading, setLoading] = React.useState(() => !getCachedData("/api/admin/overview"));
   const [error, setError] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
-    setLoading(true);
+    const cached = getCachedData<AdminOverview>("/api/admin/overview");
+    if (!cached) setLoading(true);
     setError(null);
     try {
-      const res = await fetch("/api/admin/overview");
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load admin overview");
+      const json = await fetchCachedJson<AdminOverview>("/api/admin/overview", { force: true });
       setData(json);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load");
+      if (!cached) {
+        setError(err instanceof Error ? err.message : "Failed to load");
+      }
     } finally {
       setLoading(false);
     }
@@ -81,23 +88,23 @@ export default function AdminOverviewPage() {
     load();
   }, [load]);
 
-  if (loading) return <LoadingState message="Loading platform metrics..." />;
+  if (loading) return <AdminOverviewSkeleton />;
   if (error || !data) return <ErrorState message={error || "Failed"} onRetry={load} />;
 
   const { metrics } = data;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex items-center justify-between gap-3">
+        <div className="hidden lg:block">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900">
             Super Admin Dashboard
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-stone-500">
             Platform-wide restaurant onboarding, trials, and real QR scan volume.
           </p>
         </div>
-        <Button size="sm" asChild>
+        <Button size="sm" asChild className="w-full lg:w-auto rounded-xl">
           <Link href="/admin/restaurants">
             Manage Restaurants
             <ArrowRight className="h-4 w-4" />
@@ -105,23 +112,27 @@ export default function AdminOverviewPage() {
         </Button>
       </div>
 
-      {/* Platform KPI Grid */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* Platform KPI Grid — 2-Col Mobile App Grid */}
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-4 lg:grid-cols-3">
         {[
-          { label: "Total Restaurants", value: metrics.totalRestaurants, icon: Building2 },
-          { label: "Active Restaurants", value: metrics.activeRestaurants, icon: CheckCircle2 },
-          { label: "Trial Restaurants", value: metrics.trialRestaurants, icon: Clock },
-          { label: "Suspended Restaurants", value: metrics.suspendedRestaurants, icon: Ban },
-          { label: "Total Registered Users", value: metrics.totalUsers, icon: Users },
-          { label: "Total Platform QR Scans", value: metrics.totalScans, icon: ScanLine },
+          { label: "Restaurants", value: metrics.totalRestaurants, icon: Building2 },
+          { label: "Active", value: metrics.activeRestaurants, icon: CheckCircle2 },
+          { label: "In Trial", value: metrics.trialRestaurants, icon: Clock },
+          { label: "Suspended", value: metrics.suspendedRestaurants, icon: Ban },
+          { label: "Users", value: metrics.totalUsers, icon: Users },
+          { label: "QR Scans", value: metrics.totalScans, icon: ScanLine },
         ].map((m) => (
-          <Card key={m.label}>
-            <CardContent className="p-5">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-medium text-slate-500">{m.label}</p>
-                <m.icon className="h-4 w-4 text-slate-400" />
+          <Card key={m.label} className="border-stone-200/85 bg-white">
+            <CardContent className="p-3.5 sm:p-5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500 truncate">
+                  {m.label}
+                </p>
+                <m.icon className="h-4 w-4 text-stone-400 shrink-0" />
               </div>
-              <p className="mt-2.5 text-3xl font-bold text-slate-900">{m.value}</p>
+              <p className="mt-1.5 sm:mt-2.5 text-2xl sm:text-3xl font-black text-stone-900 tabular-nums">
+                {m.value}
+              </p>
             </CardContent>
           </Card>
         ))}
@@ -135,31 +146,7 @@ export default function AdminOverviewPage() {
         </CardHeader>
         <CardContent>
           <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={data.registrationTrends}
-                margin={{ top: 10, right: 16, left: -12, bottom: 0 }}
-              >
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis
-                  dataKey="label"
-                  tick={{ fontSize: 11, fill: "#64748B" }}
-                  tickLine={false}
-                />
-                <YAxis
-                  allowDecimals={false}
-                  tick={{ fontSize: 11, fill: "#64748B" }}
-                  tickLine={false}
-                />
-                <Tooltip />
-                <Bar
-                  dataKey="registrations"
-                  name="New Restaurants"
-                  fill="#E15A2B"
-                  radius={[4, 4, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+            <AdminRegistrationsChart data={data.registrationTrends} />
           </div>
         </CardContent>
       </Card>

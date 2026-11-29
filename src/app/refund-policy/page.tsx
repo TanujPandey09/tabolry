@@ -3,9 +3,10 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 
 export const metadata: Metadata = {
-  title: "Refund & Cancellation Policy | Tablory",
+  title: "Refund & Cancellation Policy",
   description:
     "Clear refund, free trial, and subscription cancellation terms for Tablory restaurant SaaS plans.",
+  alternates: { canonical: "/refund-policy" },
 };
 
 export default function RefundPolicyPage() {

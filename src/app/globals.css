@@ -1,9 +1,8 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=Playfair+Display:ital,wght@0,500..900;1,500..900&display=swap');
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-  --font-serif: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  --font-serif: var(--font-playfair), Georgia, "Times New Roman", serif;
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
   --color-brand-accent: var(--brand-accent);
@@ -93,8 +92,26 @@ html.lenis body {
   will-change: transform;
 }
 
+@keyframes auth-progress-slide {
+  0% {
+    transform: translateX(-100%);
+  }
+  50% {
+    transform: translateX(100%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+.auth-progress-bar {
+  animation: auth-progress-slide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-float-gentle {
+  .animate-float-gentle,
+  .auth-progress-bar {
     animation: none;
   }
 }
@@ -104,10 +121,46 @@ html.lenis body {
    Mobile-safe base utilities used across public page & dashboard.
    ============================================================================ */
 
-/* Prevent horizontal overflow / lock viewport width */
+/* Prevent horizontal overflow WITHOUT creating a scroll container (preserves desktop wheel scroll & sticky headers) */
 html, body {
-  overflow-x: hidden;
+  overflow-x: clip;
   min-width: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Native pull-to-refresh lock only on touch/mobile devices */
+@media (pointer: coarse) {
+  html, body {
+    overscroll-behavior-y: none;
+  }
+}
+
+button, a, [role="button"] {
+  touch-action: manipulation;
+}
+
+/* Prevent iOS Safari viewport auto-zoom on mobile inputs */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
+.app-press {
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.app-press:active {
+  transform: scale(0.97);
 }
 
 /* Safe-area insets for notch devices (iPhone SE / modern mobiles) */

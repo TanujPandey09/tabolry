@@ -21,8 +21,9 @@ import { toast } from "sonner";
 import { formatCurrency, formatWhatsAppPhone } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { TableSkeleton } from "@/components/ui/states";
+import { OrdersBoardSkeleton } from "@/components/ui/states";
 import { chimeEngine } from "@/lib/audio-chime";
+import { fetchCachedJson, getCachedData } from "@/lib/client-cache";
 
 interface OrderItem {
   id: string;
@@ -82,34 +83,35 @@ function OrderTimerBadge({ createdAt, isFinished }: { createdAt: string; isFinis
     );
   }
 
-  // Active timers with visual color coding
+  // Active timers with clean typographic color coding (no emoji slop)
   if (elapsed >= 25) {
     return (
-      <span className="flex items-center gap-1 rounded-md bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700 animate-pulse border border-red-300">
+      <span className="inline-flex items-center gap-1 rounded-md bg-red-100 px-2 py-0.5 text-[11px] font-bold text-red-700 border border-red-300 tabular-nums">
         <Clock className="h-3 w-3 text-red-600" />
-        ⏱ {elapsed}m ago (Delayed)
+        {elapsed}m · Delayed
       </span>
     );
   }
   if (elapsed >= 15) {
     return (
-      <span className="flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 border border-amber-300">
+      <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800 border border-amber-300 tabular-nums">
         <Clock className="h-3 w-3 text-amber-600" />
-        ⏱ {elapsed}m ago
+        {elapsed}m ago
       </span>
     );
   }
   return (
-    <span className="flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800 border border-emerald-300">
+    <span className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-2 py-0.5 text-[11px] font-bold text-emerald-800 border border-emerald-300 tabular-nums">
       <Clock className="h-3 w-3 text-emerald-600" />
-      ⏱ {elapsed}m ago
+      {elapsed}m ago
     </span>
   );
 }
 
 export default function DashboardOrdersPage() {
-  const [orders, setOrders] = React.useState<Order[]>([]);
-  const [loading, setLoading] = React.useState(true);
+  const initialOrders = getCachedData<{ orders: Order[] }>("/api/orders")?.orders ?? [];
+  const [orders, setOrders] = React.useState<Order[]>(initialOrders);
+  const [loading, setLoading] = React.useState(() => !getCachedData("/api/orders"));
   const [refreshing, setRefreshing] = React.useState(false);
   const [statusFilter, setStatusFilter] = React.useState<string>("ALL");
   const [soundEnabled, setSoundEnabled] = React.useState(true);
@@ -122,9 +124,7 @@ export default function DashboardOrdersPage() {
   const fetchOrders = React.useCallback(async (showIndicator = false) => {
     if (showIndicator) setRefreshing(true);
     try {
-      const res = await fetch("/api/orders");
-      if (!res.ok) throw new Error("Failed to load orders");
-      const data = await res.json();
+      const data = await fetchCachedJson<{ orders: Order[] }>("/api/orders", { force: true });
       const list: Order[] = data.orders || [];
       setOrders(list);
       // Audio chimes and toast alerts are handled centrally by NotificationProvider
@@ -147,7 +147,7 @@ export default function DashboardOrdersPage() {
         if (typeof document !== "undefined" && document.visibilityState === "visible") {
           fetchOrders(false);
         }
-      }, 8000); // 8s polling when page is visible
+      }, 12000); // 12s polling when page is visible
     };
 
     const handleVisibility = () => {
@@ -211,7 +211,9 @@ export default function DashboardOrdersPage() {
   const filteredOrders = React.useMemo(() => {
     if (statusFilter === "ALL") return orders;
     if (statusFilter === "ACTIVE") {
-      return orders.filter((o) => ["PENDING", "CONFIRMED", "PREPARING", "SERVED"].includes(o.status));
+      return orders.filter((o) =>
+        ["PENDING", "CONFIRMED", "PREPARING", "OUT_FOR_DELIVERY", "SERVED"].includes(o.status)
+      );
     }
     return orders.filter((o) => o.status === statusFilter);
   }, [orders, statusFilter]);
@@ -227,21 +229,28 @@ export default function DashboardOrdersPage() {
   }, [orders]);
 
   if (loading) {
-    return <TableSkeleton rows={5} />;
+    return <OrdersBoardSkeleton />;
   }
 
   return (
-    <div className="space-y-6">
-      {/* Top Banner & Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 flex items-center gap-2">
+    <div className="space-y-4 sm:space-y-6">
+      {/* Top Bar: Desktop Title + Controls / Mobile Compact Action Strip */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="hidden lg:block">
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900 flex items-center gap-2">
             <ShoppingBag className="h-6 w-6 text-[#E15A2B]" />
             Live Table Orders
           </h1>
-          <p className="text-sm text-slate-500">
-            Real-time incoming customer orders from table QR codes.
+          <p className="text-sm text-stone-500">
+            Real-time incoming customer orders from table QR codes &amp; delivery.
           </p>
+        </div>
+
+        <div className="flex items-center gap-2 lg:hidden">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-800">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            Live KDS
+          </span>
         </div>
 
         <div className="flex items-center gap-2">
@@ -256,17 +265,17 @@ export default function DashboardOrdersPage() {
                 id: "audio-toggle",
               });
             }}
-            className="gap-2"
+            className="gap-1.5 h-9 rounded-xl bg-white active:scale-95"
           >
             {soundEnabled ? (
               <>
                 <Volume2 className="h-4 w-4 text-emerald-600" />
-                <span className="hidden sm:inline">Chime On</span>
+                <span className="text-xs font-semibold">Chime On</span>
               </>
             ) : (
               <>
-                <VolumeX className="h-4 w-4 text-slate-400" />
-                <span className="hidden sm:inline">Muted</span>
+                <VolumeX className="h-4 w-4 text-stone-400" />
+                <span className="text-xs font-semibold">Muted</span>
               </>
             )}
           </Button>
@@ -276,67 +285,76 @@ export default function DashboardOrdersPage() {
             size="sm"
             onClick={() => fetchOrders(true)}
             disabled={refreshing}
-            className="gap-2"
+            className="gap-1.5 h-9 rounded-xl bg-white active:scale-95"
           >
             <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin text-[#E15A2B]" : ""}`} />
-            Refresh
+            <span className="text-xs font-semibold">Sync</span>
           </Button>
         </div>
       </div>
 
-      {/* Metrics Row */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
-          <span className="text-xs font-semibold uppercase tracking-wider text-amber-700">
-            Pending Approval
+      {/* Single Unified Petpooja Metric Strip (Zero 4-Card Clutter) */}
+      <div className="-mx-4 bg-white border-y border-stone-200/80 grid grid-cols-4 divide-x divide-stone-100 sm:mx-0 sm:rounded-2xl sm:border sm:shadow-2xs overflow-hidden">
+        <div className={`px-2.5 py-3 sm:p-4 text-center sm:text-left ${metrics.pending > 0 ? "bg-amber-50/70" : ""}`}>
+          <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-amber-700 block truncate">
+            Pending
           </span>
-          <p className="mt-1 text-2xl font-bold text-amber-900">{metrics.pending}</p>
+          <p className="mt-0.5 text-lg sm:text-2xl font-black text-amber-950 tabular-nums">
+            {metrics.pending}
+          </p>
         </div>
-        <div className="rounded-xl border border-orange-200 bg-orange-50/70 p-4">
-          <span className="text-xs font-semibold uppercase tracking-wider text-orange-700">
-            In Kitchen
+        <div className="px-2.5 py-3 sm:p-4 text-center sm:text-left">
+          <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-orange-700 block truncate">
+            Kitchen
           </span>
-          <p className="mt-1 text-2xl font-bold text-orange-900">{metrics.kitchen}</p>
+          <p className="mt-0.5 text-lg sm:text-2xl font-black text-orange-950 tabular-nums">
+            {metrics.kitchen}
+          </p>
         </div>
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
-          <span className="text-xs font-semibold uppercase tracking-wider text-emerald-700">
-            Completed Orders
+        <div className="px-2.5 py-3 sm:p-4 text-center sm:text-left">
+          <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-700 block truncate">
+            Done
           </span>
-          <p className="mt-1 text-2xl font-bold text-emerald-900">{metrics.completed}</p>
+          <p className="mt-0.5 text-lg sm:text-2xl font-black text-emerald-950 tabular-nums">
+            {metrics.completed}
+          </p>
         </div>
-        <div className="rounded-xl border border-slate-200 bg-white p-4">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Paid Revenue
+        <div className="px-2.5 py-3 sm:p-4 text-center sm:text-left">
+          <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-stone-500 block truncate">
+            Paid
           </span>
-          <p className="mt-1 text-2xl font-bold text-slate-900">
+          <p className="mt-0.5 text-base sm:text-2xl font-black text-stone-950 tabular-nums truncate">
             {formatCurrency(metrics.totalRev, "INR")}
           </p>
         </div>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="mobile-scroll border-b border-slate-200 pb-3">
-        <div className="inline-flex min-w-max gap-2">
-          {[
-          { key: "ACTIVE", label: "Active Orders" },
-          { key: "PENDING", label: `Pending (${metrics.pending})` },
-          { key: "PREPARING", label: "In Kitchen" },
-          { key: "SERVED", label: "Served" },
-          { key: "COMPLETED", label: "Completed" },
-          { key: "ALL", label: `All (${orders.length})` },
-        ].map((tab) => (
-          <button
-            key={tab.key}
-            onClick={() => setStatusFilter(tab.key)}
-            className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer ${
-              statusFilter === tab.key
-                ? "bg-slate-900 text-white"
-                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      {/* Sticky Petpooja Fixed Horizontal Status Filter Bar */}
+      <div className="sticky top-[57px] lg:static z-20 -mx-4 px-4 py-2.5 bg-[#FAF8F5]/95 backdrop-blur-md border-y border-stone-200/80 lg:mx-0 lg:px-0 lg:py-0 lg:pb-3 lg:bg-transparent lg:border-t-0 lg:border-b">
+        <div className="overflow-x-auto scrollbar-none">
+          <div className="inline-flex min-w-max gap-2">
+            {[
+              { key: "ACTIVE", label: "Active" },
+              { key: "PENDING", label: `Pending (${metrics.pending})` },
+              { key: "PREPARING", label: `Kitchen (${metrics.kitchen})` },
+              { key: "SERVED", label: "Served" },
+              { key: "COMPLETED", label: "Completed" },
+              { key: "ALL", label: `All (${orders.length})` },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setStatusFilter(tab.key)}
+                className={`rounded-full px-3.5 py-2 text-xs font-bold transition-all active:scale-95 cursor-pointer border ${
+                  statusFilter === tab.key
+                    ? "border-stone-900 bg-stone-900 text-white"
+                    : "border-stone-200 bg-white text-stone-600 hover:bg-stone-100"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

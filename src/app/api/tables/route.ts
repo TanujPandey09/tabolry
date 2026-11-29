@@ -14,17 +14,36 @@ export async function GET(request: Request) {
   try {
     const ctx = await requireRestaurantContext();
     const baseUrl = getAppBaseUrl(request.url);
+    const { searchParams } = new URL(request.url);
+    const isLite = searchParams.get("format") === "lite";
 
-    // Ensure restaurant always has an active general menu QR code
-    let generalQr = await prisma.qRCode.findFirst({
-      where: {
-        restaurantId: ctx.restaurant.id,
-        type: "GENERAL",
-        isActive: true,
-      },
-      include: { _count: { select: { scanEvents: true } } },
-    });
+    // Fetch general QR and tables in parallel
+    const [existingGeneralQr, tables] = await Promise.all([
+      prisma.qRCode.findFirst({
+        where: {
+          restaurantId: ctx.restaurant.id,
+          type: "GENERAL",
+          isActive: true,
+        },
+        include: { _count: { select: { scanEvents: true } } },
+      }),
+      prisma.restaurantTable.findMany({
+        where: { restaurantId: ctx.restaurant.id },
+        orderBy: [{ createdAt: "asc" }],
+        include: {
+          qrCodes: {
+            where: { isActive: true },
+            take: 1,
+            orderBy: { createdAt: "desc" },
+          },
+          _count: {
+            select: { scanEvents: true },
+          },
+        },
+      }),
+    ]);
 
+    let generalQr = existingGeneralQr;
     if (!generalQr) {
       generalQr = await prisma.qRCode.create({
         data: {
@@ -37,23 +56,8 @@ export async function GET(request: Request) {
       });
     }
 
-    const tables = await prisma.restaurantTable.findMany({
-      where: { restaurantId: ctx.restaurant.id },
-      orderBy: [{ createdAt: "asc" }],
-      include: {
-        qrCodes: {
-          where: { isActive: true },
-          take: 1,
-          orderBy: { createdAt: "desc" },
-        },
-        _count: {
-          select: { scanEvents: true },
-        },
-      },
-    });
-
     const generalUrl = buildMenuUrl(baseUrl, ctx.restaurant.slug);
-    const generalQrDataUrl = await generateQrDataUrl(generalUrl, 320);
+    const generalQrDataUrl = isLite ? "" : await generateQrDataUrl(generalUrl, 320);
 
     const enrichedTables = await Promise.all(
       tables.map(async (table) => {
@@ -70,7 +74,7 @@ export async function GET(request: Request) {
           });
         }
         const url = buildMenuUrl(baseUrl, ctx.restaurant.slug, activeQr.token);
-        const qrDataUrl = await generateQrDataUrl(url, 320);
+        const qrDataUrl = isLite ? "" : await generateQrDataUrl(url, 320);
         return {
           id: table.id,
           tableNumber: table.tableNumber,

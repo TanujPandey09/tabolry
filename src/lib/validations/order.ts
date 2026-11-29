@@ -1,11 +1,21 @@
 import { z } from "zod";
+import { validateAndNormalizeIndianPhone } from "@/lib/phone";
 
 export const createOrderSchema = z.object({
   restaurantSlug: z.string().min(1, "Restaurant slug is required"),
   tableToken: z.string().optional().nullable(),
   orderType: z.enum(["DINE_IN", "TAKEAWAY", "ROOM_DELIVERY"]).default("DINE_IN"),
   customerName: z.string().max(100).optional().nullable(),
-  customerPhone: z.string().max(20).optional().nullable(),
+  customerPhone: z
+    .string()
+    .max(25)
+    .optional()
+    .nullable()
+    .refine((val) => {
+      if (!val || val.trim() === "") return true; // optional for dine-in unless delivery
+      const res = validateAndNormalizeIndianPhone(val);
+      return res.isValid;
+    }, "Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9 (no dummy or repeating numbers)."),
   deliveryAddress: z.string().max(300).optional().nullable(),
   deliveryNotes: z.string().max(300).optional().nullable(),
   paymentMethod: z

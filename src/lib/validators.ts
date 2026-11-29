@@ -101,7 +101,7 @@ export const createCategorySchema = z.object({
 export const updateCategorySchema = createCategorySchema.partial();
 
 export const reorderSchema = z.object({
-  orderedIds: z.array(z.string().min(1)).min(1),
+  orderedIds: z.array(z.string().min(1)).min(1).max(500),
 });
 
 export const createMenuItemSchema = z.object({

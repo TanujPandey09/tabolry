@@ -4,10 +4,8 @@ import * as React from "react";
 import Link from "next/link";
 import {
   UtensilsCrossed,
-  FolderTree,
   Table2,
   ScanLine,
-  ExternalLink,
   Plus,
   QrCode,
   Palette,
@@ -15,16 +13,16 @@ import {
   CheckCircle2,
   AlertTriangle,
   ShoppingBag,
-  ArrowRight,
-  Sparkles,
+  ChevronRight,
 } from "@/components/ui/icons";
 import { toast } from "sonner";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { LoadingState, DashboardSkeleton, ErrorState } from "@/components/ui/states";
+import { DashboardSkeleton, ErrorState } from "@/components/ui/states";
+import { DishSalesTracker } from "@/components/dashboard/dish-sales-tracker";
 import { getTrialDaysRemaining } from "@/lib/utils";
+import { fetchCachedJson, getCachedData, setCachedData } from "@/lib/client-cache";
 
 interface DashboardData {
   restaurant: {
@@ -50,52 +48,29 @@ interface DashboardData {
   };
 }
 
-interface DishSale {
-  name: string;
-  categoryName?: string;
-  quantity: number;
-  revenue: number;
-  ordersCount: number;
-  revenueFormatted: string;
-}
-
-interface CategorySale {
-  categoryName: string;
-  quantity: number;
-  revenue: number;
-  revenueFormatted: string;
-}
+const DASHBOARD_CURRENT_URL = "/api/restaurants/current?include=stats";
 
 export default function DashboardOverviewPage() {
-  const [data, setData] = React.useState<DashboardData | null>(null);
-  const [dishSales, setDishSales] = React.useState<{
-    totalDishesSold: number;
-    totalDishRevenue: number;
-    categories?: CategorySale[];
-    dishes: DishSale[];
-  } | null>(null);
-  const [loading, setLoading] = React.useState(true);
+  const [data, setData] = React.useState<DashboardData | null>(
+    () => getCachedData<DashboardData>(DASHBOARD_CURRENT_URL) ?? null
+  );
+  const [loading, setLoading] = React.useState(() => !getCachedData(DASHBOARD_CURRENT_URL));
   const [error, setError] = React.useState<string | null>(null);
   const [toggling, setToggling] = React.useState(false);
 
   const loadData = React.useCallback(async () => {
-    setLoading(true);
+    const cached = getCachedData<DashboardData>(DASHBOARD_CURRENT_URL);
+    if (!cached) setLoading(true);
     setError(null);
     try {
-      const [res, dishRes] = await Promise.all([
-        fetch("/api/restaurants/current"),
-        fetch("/api/analytics/dish-sales?period=today").catch(() => null),
-      ]);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load dashboard");
+      const json = await fetchCachedJson<DashboardData>(DASHBOARD_CURRENT_URL, {
+        force: true,
+      });
       setData(json);
-
-      if (dishRes && dishRes.ok) {
-        const dishJson = await dishRes.json();
-        setDishSales(dishJson);
-      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load dashboard");
+      if (!cached) {
+        setError(err instanceof Error ? err.message : "Failed to load dashboard");
+      }
     } finally {
       setLoading(false);
     }
@@ -115,10 +90,14 @@ export default function DashboardOverviewPage() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Failed to update publish status");
-      setData((prev) => (prev ? { ...prev, restaurant: json.restaurant } : prev));
-      toast.success(next ? "🎉 Public digital menu is now live!" : "Menu set to draft (hidden)");
+      setData((prev) => {
+        const nextData = prev ? { ...prev, restaurant: json.restaurant } : prev;
+        if (nextData) setCachedData(DASHBOARD_CURRENT_URL, nextData);
+        return nextData;
+      });
+      toast.success(next ? "Public digital menu is now live" : "Menu set to draft (hidden)");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not update status");
+      toast.error(err instanceof Error ? err.message : "Failed to update status");
     } finally {
       setToggling(false);
     }
@@ -126,34 +105,35 @@ export default function DashboardOverviewPage() {
 
   if (loading) return <DashboardSkeleton />;
   if (error || !data) {
-    return <ErrorState message={error || "Unable to load data"} onRetry={loadData} />;
+    return <ErrorState message={error || "Unable to load dashboard"} onRetry={loadData} />;
   }
 
   const { restaurant, stats } = data;
   const sub = restaurant.subscription;
   const trialDaysLeft = getTrialDaysRemaining(sub?.trialEndsAt);
+  const activeOrders = stats.activeOrdersCount ?? 0;
 
   return (
-    <div className="space-y-6">
-      {/* Top Welcome Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-5 lg:space-y-6">
+      {/* Desktop Header */}
+      <div className="hidden lg:flex lg:items-center lg:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black tracking-tight text-slate-900">
+          <h1 className="text-2xl font-black tracking-tight text-stone-900">
             {restaurant.name}
           </h1>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-stone-500">
             Digital QR Menu &amp; Table Ordering Control Center
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <Button variant="outline" size="sm" asChild className="bg-white border-slate-200 shadow-2xs font-semibold">
-            <Link href={`/menu/${restaurant.slug}`} target="_blank">
-              <span>Preview Public Menu</span>
-              <ExternalLink className="h-3.5 w-3.5 ml-1.5 text-slate-400" />
+        <div className="flex items-center gap-2.5">
+          <Button variant="outline" size="sm" asChild className="bg-white border-stone-200 font-semibold rounded-xl">
+            <Link href="/dashboard/orders">
+              <ShoppingBag className="h-3.5 w-3.5 mr-1.5 text-[#E15A2B]" />
+              <span>Live Orders</span>
             </Link>
           </Button>
-          <Button size="sm" asChild className="bg-[#E15A2B] hover:bg-[#C2410C] text-white font-bold shadow-xs">
+          <Button size="sm" asChild className="bg-[#E15A2B] hover:bg-[#C2410C] text-white font-bold rounded-xl">
             <Link href="/dashboard/menu">
               <Plus className="h-4 w-4 mr-1" />
               Add Menu Item
@@ -162,31 +142,97 @@ export default function DashboardOverviewPage() {
         </div>
       </div>
 
-      {/* Status & Subscription Cards */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <Card className="border-slate-200/90 shadow-2xs bg-white">
-          <CardContent className="flex items-center justify-between gap-4 p-5">
-            <div className="space-y-1">
+      {/* HERO SURFACE 1: Single Unified Metrics Bar (Zero Card Clutter) */}
+      <section className="-mx-4 bg-white border-y border-stone-200/80 sm:mx-0 sm:rounded-2xl sm:border sm:shadow-2xs overflow-hidden">
+        {/* Top Row: Unified Live Metrics (4-Col Divided Strip on Desktop, 2x2 Hairline Grid on Mobile) */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 divide-x divide-y lg:divide-y-0 divide-stone-100">
+          <Link
+            href="/dashboard/orders"
+            className={`p-4 lg:p-5 transition-colors active:bg-stone-50 ${
+              activeOrders > 0 ? "bg-[#E15A2B]/[0.04]" : "hover:bg-stone-50/70"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
+                Live Orders
+              </span>
+              <ShoppingBag
+                className={`h-4 w-4 ${activeOrders > 0 ? "text-[#E15A2B]" : "text-stone-400"}`}
+              />
+            </div>
+            <p
+              className={`mt-1.5 text-2xl lg:text-3xl font-black tabular-nums ${
+                activeOrders > 0 ? "text-[#E15A2B]" : "text-stone-900"
+              }`}
+            >
+              {activeOrders}
+            </p>
+            <p className="mt-0.5 text-[11px] font-medium text-stone-400">
+              {activeOrders > 0 ? "Tap to open KDS" : "Kitchen clear"}
+            </p>
+          </Link>
+
+          <Link href="/dashboard/menu" className="p-4 lg:p-5 hover:bg-stone-50/70 active:bg-stone-50 transition-colors">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
+                Menu Dishes
+              </span>
+              <UtensilsCrossed className="h-4 w-4 text-stone-400" />
+            </div>
+            <p className="mt-1.5 text-2xl lg:text-3xl font-black text-stone-900 tabular-nums">
+              {stats.menuItemsCount}
+            </p>
+            <p className="mt-0.5 text-[11px] font-medium text-stone-400">
+              {stats.categoriesCount} categories
+            </p>
+          </Link>
+
+          <Link href="/dashboard/tables" className="p-4 lg:p-5 hover:bg-stone-50/70 active:bg-stone-50 transition-colors">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
+                Active Tables
+              </span>
+              <Table2 className="h-4 w-4 text-stone-400" />
+            </div>
+            <p className="mt-1.5 text-2xl lg:text-3xl font-black text-stone-900 tabular-nums">
+              {stats.tablesCount}
+            </p>
+            <p className="mt-0.5 text-[11px] font-medium text-stone-400">QR codes ready</p>
+          </Link>
+
+          <Link href="/dashboard/analytics" className="p-4 lg:p-5 hover:bg-stone-50/70 active:bg-stone-50 transition-colors">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
+                QR Scans
+              </span>
+              <ScanLine className="h-4 w-4 text-stone-400" />
+            </div>
+            <p className="mt-1.5 text-2xl lg:text-3xl font-black text-stone-900 tabular-nums">
+              {stats.totalScans}
+            </p>
+            <p className="mt-0.5 text-[11px] font-medium text-stone-400">Real diner visits</p>
+          </Link>
+        </div>
+
+        {/* Bottom Divided Action Rows: Menu Visibility + Plan Status */}
+        <div className="border-t border-stone-100 divide-y divide-stone-100 lg:grid lg:grid-cols-2 lg:divide-y-0 lg:divide-x">
+          <div className="flex items-center justify-between gap-3 px-4 py-3.5 lg:px-5">
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-slate-900">Menu Visibility</span>
+                <span className="text-xs font-bold text-stone-900">Public QR Menu</span>
                 {restaurant.status !== "ACTIVE" ? (
-                  <Badge variant="destructive">{restaurant.status}</Badge>
+                  <Badge variant="destructive" className="text-[10px]">{restaurant.status}</Badge>
                 ) : restaurant.isPublished ? (
-                  <Badge variant="success" className="bg-emerald-50 text-emerald-700 border-emerald-200 font-bold">
-                    ● Published Live
-                  </Badge>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                    Live
+                  </span>
                 ) : (
-                  <Badge variant="warning" className="bg-amber-50 text-amber-800 border-amber-200 font-bold">
-                    Draft Mode (Hidden)
-                  </Badge>
+                  <span className="text-[11px] font-bold text-amber-700">Draft</span>
                 )}
               </div>
-              <p className="text-xs text-slate-500">
-                {restaurant.status !== "ACTIVE"
-                  ? "Your restaurant account is suspended. Contact support."
-                  : restaurant.isPublished
-                    ? `Diners can scan and browse at /menu/${restaurant.slug}`
-                    : "Toggle ON to allow customers to view your menu upon scanning."}
+              <p className="text-[11px] text-stone-400 truncate mt-0.5">
+                /menu/{restaurant.slug}
               </p>
             </div>
             <Switch
@@ -194,281 +240,76 @@ export default function DashboardOverviewPage() {
               disabled={toggling || restaurant.status !== "ACTIVE"}
               onCheckedChange={togglePublish}
             />
-          </CardContent>
-        </Card>
+          </div>
 
-        <Card className="border-slate-200/90 shadow-2xs bg-white">
-          <CardContent className="flex items-center justify-between gap-4 p-5">
-            <div className="space-y-1">
+          <Link
+            href="/dashboard/settings"
+            className="flex items-center justify-between gap-3 px-4 py-3.5 lg:px-5 hover:bg-stone-50/70 active:bg-stone-50 transition-colors"
+          >
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-slate-900">
+                <span className="text-xs font-bold text-stone-900 truncate">
                   {sub?.plan?.name || "14-Day Free Trial"}
                 </span>
-                <Badge
-                  variant={
-                    sub?.status === "ACTIVE"
-                      ? "success"
-                      : sub?.status === "TRIALING"
-                        ? "default"
-                        : "warning"
-                  }
-                  className="font-bold"
-                >
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#E15A2B]">
                   {sub?.status || "TRIALING"}
-                </Badge>
+                </span>
               </div>
-              <p className="flex items-center gap-1.5 text-xs text-slate-500">
+              <p className="flex items-center gap-1 text-[11px] text-stone-500 truncate mt-0.5">
                 {sub?.status === "TRIALING" ? (
                   <>
-                    <Clock className="h-3.5 w-3.5 text-[#E15A2B]" />
-                    <span>
-                      {trialDaysLeft} {trialDaysLeft === 1 ? "day" : "days"} remaining in your 14-day trial
-                    </span>
+                    <Clock className="h-3 w-3 text-[#E15A2B] shrink-0" />
+                    <span>{trialDaysLeft} {trialDaysLeft === 1 ? "day" : "days"} remaining</span>
                   </>
                 ) : sub?.status === "ACTIVE" ? (
                   <>
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                    <CheckCircle2 className="h-3 w-3 text-emerald-600 shrink-0" />
                     <span>Active {sub.billingCycle.toLowerCase()} subscription</span>
                   </>
                 ) : (
                   <>
-                    <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
-                    <span>Trial expired — upgrade your plan in Settings</span>
+                    <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
+                    <span>Upgrade in Settings</span>
                   </>
                 )}
               </p>
             </div>
-            <Button variant="outline" size="sm" asChild className="bg-white border-slate-200 text-xs font-semibold">
-              <Link href="/dashboard/settings">Manage Plan</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
+            <ChevronRight className="h-4 w-4 text-stone-400 shrink-0" />
+          </Link>
+        </div>
+      </section>
 
-      {/* KPI Metrics */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      {/* HERO SURFACE 2: Mobile & Tablet Quick-Action Launcher (Hidden on Desktop where sidebar + header already expose actions) */}
+      <div className="grid grid-cols-4 gap-2 sm:gap-3 lg:hidden">
         {[
-          {
-            label: "Live Table Orders",
-            value: stats.activeOrdersCount ?? 0,
-            icon: ShoppingBag,
-            href: "/dashboard/orders",
-            highlight: (stats.activeOrdersCount ?? 0) > 0,
-            desc: "Active in kitchen",
-          },
-          {
-            label: "Total Menu Items",
-            value: stats.menuItemsCount,
-            icon: UtensilsCrossed,
-            href: "/dashboard/menu",
-            desc: "Dishes in catalog",
-          },
-          {
-            label: "Total Categories",
-            value: stats.categoriesCount,
-            icon: FolderTree,
-            href: "/dashboard/categories",
-            desc: "Menu sections",
-          },
-          {
-            label: "Active Tables",
-            value: stats.tablesCount,
-            icon: Table2,
-            href: "/dashboard/tables",
-            desc: "Dining tables configured",
-          },
-          {
-            label: "Total QR Scans",
-            value: stats.totalScans,
-            icon: ScanLine,
-            href: "/dashboard/analytics",
-            desc: "Real diner visits",
-          },
-        ].map((metric) => (
-          <Link key={metric.label} href={metric.href}>
-            <Card
-              className={`transition-all hover:border-slate-300 hover:shadow-xs cursor-pointer ${
-                metric.highlight
-                  ? "border-[#E15A2B]/40 bg-[#E15A2B]/5 ring-2 ring-[#E15A2B]/10"
-                  : "border-slate-200/90 bg-white"
+          { href: "/dashboard/menu", label: "Add Dish", icon: Plus, primary: true },
+          { href: "/dashboard/orders", label: "Orders", icon: ShoppingBag },
+          { href: "/dashboard/tables", label: "Table QRs", icon: QrCode },
+          { href: "/dashboard/appearance", label: "Theme", icon: Palette },
+        ].map((act) => (
+          <Link
+            key={act.label}
+            href={act.href}
+            className="flex flex-col items-center gap-1.5 py-2 rounded-2xl transition-transform active:scale-95"
+          >
+            <span
+              className={`flex h-12 w-12 items-center justify-center rounded-2xl border ${
+                act.primary
+                  ? "border-[#E15A2B] bg-[#E15A2B] text-white"
+                  : "border-stone-200/90 bg-white text-stone-700"
               }`}
             >
-              <CardContent className="p-5">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    {metric.label}
-                  </p>
-                  <div
-                    className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-                      metric.highlight
-                        ? "bg-[#E15A2B] text-white"
-                        : "bg-slate-100 text-slate-600"
-                    }`}
-                  >
-                    <metric.icon className="h-4 w-4" />
-                  </div>
-                </div>
-                <p className="mt-2 text-3xl font-black tracking-tight text-slate-900">
-                  {metric.value}
-                </p>
-                <p className="mt-1 text-[11px] text-slate-400 font-medium">{metric.desc}</p>
-              </CardContent>
-            </Card>
+              <act.icon className="h-5 w-5" />
+            </span>
+            <span className="text-[11px] font-bold text-stone-700 text-center leading-tight">
+              {act.label}
+            </span>
           </Link>
         ))}
       </div>
 
-      {/* Today's Dish Sales Tracker */}
-      <Card className="border-slate-200/90 bg-white shadow-2xs">
-        <CardHeader className="pb-3 flex flex-row items-center justify-between">
-          <div>
-            <CardTitle className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-              <UtensilsCrossed className="h-5 w-5 text-[#E15A2B]" />
-              Today&apos;s Dish Sales Tracker
-            </CardTitle>
-            <CardDescription className="text-xs">
-              Live tally of dishes ordered today, units sold, and revenue generated
-            </CardDescription>
-          </div>
-          <div className="text-right">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Total Sold Today
-            </span>
-            <p className="text-xl font-extrabold text-slate-900">
-              {dishSales?.totalDishesSold || 0} <span className="text-xs font-normal text-slate-500">portions</span>
-            </p>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {!dishSales || dishSales.dishes.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/50 py-8 text-center">
-              <p className="text-xs text-slate-500">
-                No orders received yet today. As guests order dishes, live sales will appear here automatically.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {/* Category-Level Aggregates (e.g. Starters, Main Course, Desserts, Beverages) */}
-              {dishSales.categories && dishSales.categories.length > 0 && (
-                <div className="flex flex-wrap gap-2 pb-2 border-b border-slate-100">
-                  {dishSales.categories.map((cat) => (
-                    <div
-                      key={cat.categoryName}
-                      className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs shadow-2xs"
-                    >
-                      <span className="font-bold text-slate-800">{cat.categoryName}:</span>
-                      <span className="rounded-md bg-amber-100 px-1.5 py-0.5 text-[11px] font-extrabold text-amber-900">
-                        {cat.quantity} sold
-                      </span>
-                      <span className="text-slate-500 font-semibold">{cat.revenueFormatted}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Dish-Level Leaderboard */}
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {dishSales.dishes.slice(0, 8).map((dish, idx) => (
-                  <div
-                    key={dish.name}
-                    className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/70 p-3"
-                  >
-                    <div className="min-w-0 pr-2">
-                      <div className="flex items-center gap-1.5">
-                        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-700">
-                          #{idx + 1}
-                        </span>
-                        <p className="text-xs font-bold text-slate-900 truncate">{dish.name}</p>
-                      </div>
-                      <div className="mt-1 flex items-center gap-1.5 text-[11px] text-slate-500">
-                        {dish.categoryName && (
-                          <span className="text-[10px] bg-slate-200/80 px-1.5 py-0.2 rounded text-slate-600 font-medium truncate max-w-[80px]">
-                            {dish.categoryName}
-                          </span>
-                        )}
-                        <span>
-                          {dish.ordersCount} {dish.ordersCount === 1 ? "order" : "orders"}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <span className="rounded-md bg-emerald-100 px-2 py-0.5 text-xs font-bold text-emerald-800">
-                        {dish.quantity} sold
-                      </span>
-                      <p className="mt-1 text-xs font-extrabold text-slate-900">
-                        {dish.revenueFormatted}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Quick Actions Bar */}
-      <Card className="border-slate-200/90 bg-white shadow-2xs">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base font-extrabold text-slate-900">Quick Actions</CardTitle>
-          <CardDescription className="text-xs">
-            Manage your restaurant operations, QR downloads, and customer experience
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Link
-            href="/dashboard/orders"
-            className="flex items-center gap-3 rounded-xl border border-slate-200/80 p-4 transition hover:border-[#E15A2B]/30 hover:bg-[#E15A2B]/5 group"
-          >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E15A2B]/10 text-[#E15A2B] group-hover:bg-[#E15A2B] group-hover:text-white transition">
-              <ShoppingBag className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-900 truncate">Kitchen Orders (KDS)</p>
-              <p className="text-[11px] text-slate-500 truncate">Real-time table orders</p>
-            </div>
-          </Link>
-
-          <Link
-            href="/dashboard/tables"
-            className="flex items-center gap-3 rounded-xl border border-slate-200/80 p-4 transition hover:border-[#E15A2B]/30 hover:bg-[#E15A2B]/5 group"
-          >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 group-hover:bg-[#E15A2B] group-hover:text-white transition">
-              <QrCode className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-900 truncate">Download Table QRs</p>
-              <p className="text-[11px] text-slate-500 truncate">Printable PDF &amp; PNG</p>
-            </div>
-          </Link>
-
-          <Link
-            href="/dashboard/appearance"
-            className="flex items-center gap-3 rounded-xl border border-slate-200/80 p-4 transition hover:border-[#E15A2B]/30 hover:bg-[#E15A2B]/5 group"
-          >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 group-hover:bg-[#E15A2B] group-hover:text-white transition">
-              <Palette className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-900 truncate">Menu Appearance</p>
-              <p className="text-[11px] text-slate-500 truncate">3 templates &amp; branding</p>
-            </div>
-          </Link>
-
-          <Link
-            href="/dashboard/analytics"
-            className="flex items-center gap-3 rounded-xl border border-slate-200/80 p-4 transition hover:border-[#E15A2B]/30 hover:bg-[#E15A2B]/5 group"
-          >
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600 group-hover:bg-[#E15A2B] group-hover:text-white transition">
-              <ScanLine className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-slate-900 truncate">Scan Analytics</p>
-              <p className="text-[11px] text-slate-500 truncate">Daily trends &amp; tables</p>
-            </div>
-          </Link>
-        </CardContent>
-      </Card>
+      {/* HERO SURFACE 3: Individual Dish Sales Tracker */}
+      <DishSalesTracker defaultPeriod="today" />
     </div>
   );
 }

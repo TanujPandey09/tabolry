@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
-  QrCode,
   Menu,
   X,
   LogOut,
@@ -25,11 +24,16 @@ import {
 } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import { toast } from "sonner";
 import {
   NotificationCenter,
   NotificationProvider,
 } from "@/components/notifications/notification-center";
+import {
+  RestaurantProvider,
+  type ActiveRestaurantMeta,
+} from "@/components/layout/restaurant-context";
+import { invalidateCache } from "@/lib/client-cache";
+import { AuthTransitionOverlay } from "@/components/ui/auth-loader";
 
 const ICONS = {
   LayoutDashboard,
@@ -61,6 +65,8 @@ interface DashboardShellProps {
   userName: string;
   userEmail: string;
   publicMenuUrl?: string | null;
+  enableNotifications?: boolean;
+  restaurantMeta?: ActiveRestaurantMeta | null;
   children: React.ReactNode;
 }
 
@@ -71,44 +77,88 @@ export function DashboardShell({
   userName,
   userEmail,
   publicMenuUrl,
+  enableNotifications = true,
+  restaurantMeta = null,
   children,
 }: DashboardShellProps) {
   const pathname = usePathname();
-  const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [mobileSheetOpen, setMobileSheetOpen] = React.useState(false);
+  const [signingOut, setSigningOut] = React.useState(false);
 
-  const initialChar = brandTitle ? brandTitle.charAt(0).toUpperCase() : "M";
+  // Close mobile sheet on Escape and lock background scroll while open
+  React.useEffect(() => {
+    if (!mobileSheetOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMobileSheetOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [mobileSheetOpen]);
+
+  const initialChar = brandTitle ? brandTitle.charAt(0).toUpperCase() : "T";
+
+  const activeNavItem = React.useMemo(() => {
+    return (
+      navItems.find((item) =>
+        item.href === "/dashboard" || item.href === "/admin"
+          ? pathname === item.href
+          : pathname.startsWith(item.href)
+      ) ?? navItems[0]
+    );
+  }, [navItems, pathname]);
+
+  const primaryBottomItems = React.useMemo(() => {
+    return navItems
+      .filter((item) =>
+        [
+          "/dashboard",
+          "/dashboard/orders",
+          "/dashboard/menu",
+          "/dashboard/tables",
+          "/admin",
+          "/admin/restaurants",
+          "/admin/plans",
+        ].includes(item.href)
+      )
+      .slice(0, 4);
+  }, [navItems]);
+
+  const handleSignOut = React.useCallback(() => {
+    setSigningOut(true);
+    setMobileSheetOpen(false);
+    invalidateCache();
+    signOut({ callbackUrl: "/login" });
+  }, []);
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-white">
       {/* Top Brand Header */}
       <div className="flex h-18 items-center justify-between border-b border-stone-100 px-5">
         <Link href={navItems[0]?.href || "/"} className="flex items-center gap-3 min-w-0">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-[#E15A2B] via-[#D97706] to-amber-500 text-white font-black text-sm shadow-md shadow-orange-500/20">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E15A2B] text-white font-black text-sm shadow-2xs">
             {initialChar}
           </div>
           <div className="min-w-0">
             <p className="truncate text-sm font-extrabold text-stone-900 leading-tight">{brandTitle}</p>
             <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="flex h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
               <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
                 {brandBadge || "Active Menu"}
               </span>
             </div>
           </div>
         </Link>
-        <button
-          type="button"
-          onClick={() => setMobileOpen(false)}
-          className="rounded-lg p-1 text-stone-400 hover:bg-stone-100 lg:hidden cursor-pointer"
-        >
-          <X className="h-5 w-5" />
-        </button>
       </div>
 
       {/* Navigation Links */}
       <nav className="flex-1 space-y-1 overflow-y-auto px-3.5 py-4">
         <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-wider text-stone-400">
-          Restaurant Operating System
+          Workspace
         </p>
         {navItems.map((item) => {
           const Icon = ICONS[item.icon];
@@ -123,7 +173,6 @@ export function DashboardShell({
             <Link
               key={item.href}
               href={item.href}
-              onClick={() => setMobileOpen(false)}
               className={cn(
                 "group relative flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-all cursor-pointer",
                 isActive
@@ -171,7 +220,7 @@ export function DashboardShell({
           >
             <Link href={publicMenuUrl} target="_blank">
               <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
                 Open Guest Menu
               </span>
               <ExternalLink className="h-3.5 w-3.5 text-stone-400" />
@@ -194,10 +243,8 @@ export function DashboardShell({
             size="icon"
             className="h-8 w-8 text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
             title="Sign out"
-            onClick={() => {
-              toast.loading("Signing out...", { description: "Securing your session" });
-              signOut({ callbackUrl: "/login" });
-            }}
+            disabled={signingOut}
+            onClick={handleSignOut}
           >
             <LogOut className="h-4 w-4" />
           </Button>
@@ -206,155 +253,301 @@ export function DashboardShell({
     </div>
   );
 
-  return (
-    <NotificationProvider>
-      <div className="min-h-screen bg-[#FAF8F5] lg:flex">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:fixed lg:inset-y-0 lg:flex lg:w-64 lg:flex-col border-r border-stone-200/90 bg-white">
-        {sidebarContent}
-      </aside>
+  const shellBody = (
+    <RestaurantProvider value={restaurantMeta}>
+      <AuthTransitionOverlay
+        open={signingOut}
+        title="Signing you out"
+        description="Securing and clearing your session..."
+      />
 
-      {/* Mobile Drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-          <div
-            className="fixed inset-0 bg-stone-950/40 backdrop-blur-xs transition-opacity"
-            onClick={() => setMobileOpen(false)}
-          />
-          <aside className="fixed inset-y-0 left-0 w-72 max-w-[85vw] bg-white shadow-2xl">
-            {sidebarContent}
-          </aside>
-        </div>
-      )}
+      <div className="min-h-[100dvh] bg-[#FAF8F5] lg:flex">
+        {/* Desktop Sidebar */}
+        <aside className="hidden lg:fixed lg:inset-y-0 lg:flex lg:w-64 lg:flex-col border-r border-stone-200/90 bg-white">
+          {sidebarContent}
+        </aside>
 
-      {/* Main Content Area */}
-      <div className="flex flex-1 flex-col lg:pl-64">
-        {/* Desktop Top Header Bar */}
-        <header className="sticky top-0 z-20 hidden lg:flex h-16 items-center justify-between border-b border-stone-200/80 bg-white/80 backdrop-blur-md px-8">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2 rounded-full border border-stone-200 bg-stone-50/80 px-3 py-1 shadow-2xs">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
-              </span>
-              <span className="text-xs font-bold text-stone-700">Kitchen & QR Active</span>
-            </div>
-            <span className="text-xs font-medium text-stone-400">• Real-Time Desk Bell Notifications</span>
-          </div>
+        {/* Native Mobile App "More" Bottom Sheet (Thumb-First) */}
+        {mobileSheetOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden">
+            <div
+              className="fixed inset-0 bg-stone-950/45 backdrop-blur-[2px] animate-in fade-in duration-150"
+              onClick={() => setMobileSheetOpen(false)}
+            />
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="More navigation options"
+              className="fixed inset-x-0 bottom-0 z-50 max-h-[86dvh] overflow-y-auto rounded-t-3xl border-t border-stone-200 bg-[#FAF8F5] px-4 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl animate-in slide-in-from-bottom duration-200"
+            >
+              {/* Drag Handle */}
+              <div className="flex justify-center pb-3">
+                <span className="h-1 w-10 rounded-full bg-stone-300" />
+              </div>
 
-          <div className="flex items-center gap-3">
-            {publicMenuUrl && (
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9 rounded-xl border-stone-200 bg-white text-xs font-bold text-stone-700 hover:bg-stone-50 hover:text-[#E15A2B] shadow-2xs cursor-pointer"
-                asChild
-              >
-                <Link href={publicMenuUrl} target="_blank">
-                  <span className="flex items-center gap-1.5">
+              {/* Account & Restaurant Header Card */}
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-stone-200/80 bg-white p-3.5">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E15A2B] text-white font-black text-sm">
+                    {initialChar}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-extrabold text-stone-900">
+                      {brandTitle}
+                    </p>
+                    <p className="truncate text-xs text-stone-500">
+                      {userName} · {userEmail}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMobileSheetOpen(false)}
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-100 text-stone-600 active:scale-95 cursor-pointer"
+                  aria-label="Close menu"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {/* 2-Column Native App Navigation Grid */}
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
+                {navItems.map((item) => {
+                  const Icon = ICONS[item.icon];
+                  const isActive =
+                    item.href === "/dashboard" || item.href === "/admin"
+                      ? pathname === item.href
+                      : pathname.startsWith(item.href);
+
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMobileSheetOpen(false)}
+                      className={cn(
+                        "flex items-center gap-3 rounded-2xl border p-3.5 text-left transition-all active:scale-[0.97]",
+                        isActive
+                          ? "border-stone-900 bg-stone-900 text-white"
+                          : "border-stone-200/80 bg-white text-stone-800 hover:bg-stone-50"
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
+                          isActive
+                            ? "bg-white/15 text-[#E15A2B]"
+                            : "bg-stone-100 text-stone-600"
+                        )}
+                      >
+                        <Icon className="h-4.5 w-4.5" />
+                      </div>
+                      <span className="text-xs font-bold leading-tight line-clamp-2">
+                        {item.label}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+
+              {/* Quick Actions Footer */}
+              <div className="mt-3 grid grid-cols-2 gap-2.5">
+                {publicMenuUrl && (
+                  <Link
+                    href={publicMenuUrl}
+                    target="_blank"
+                    onClick={() => setMobileSheetOpen(false)}
+                    className="flex items-center justify-center gap-2 rounded-2xl border border-stone-200 bg-white py-3 px-3 text-xs font-bold text-stone-800 active:scale-[0.98]"
+                  >
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
                     <span>Live Menu</span>
                     <ExternalLink className="h-3.5 w-3.5 text-stone-400" />
-                  </span>
-                </Link>
-              </Button>
-            )}
+                  </Link>
+                )}
 
-            <NotificationCenter />
+                <button
+                  type="button"
+                  disabled={signingOut}
+                  onClick={handleSignOut}
+                  className={cn(
+                    "flex items-center justify-center gap-2 rounded-2xl border border-red-200 bg-red-50/70 py-3 px-3 text-xs font-bold text-red-700 active:scale-[0.98] cursor-pointer",
+                    !publicMenuUrl && "col-span-2"
+                  )}
+                >
+                  <LogOut className="h-4 w-4" />
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            </div>
           </div>
-        </header>
+        )}
 
-        {/* Mobile Navbar */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-stone-200/80 bg-white/95 backdrop-blur-md safe-area-px-4 lg:hidden">
-          <div className="flex items-center gap-2 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="rounded-lg p-2 text-stone-600 hover:bg-stone-100 cursor-pointer"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-            <span className="truncate text-sm font-extrabold text-stone-900">{brandTitle}</span>
-          </div>
+        {/* Main Content Area */}
+        <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
+          {/* Desktop Top Header Bar */}
+          <header className="sticky top-0 z-20 hidden lg:flex h-16 items-center justify-between border-b border-stone-200/80 bg-white/85 backdrop-blur-md px-8">
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 rounded-full border border-stone-200 bg-stone-50/80 px-3 py-1">
+                <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                <span className="text-xs font-bold text-stone-700">
+                  {enableNotifications ? "Kitchen & QR Active" : "Platform Console"}
+                </span>
+              </div>
+              {enableNotifications && (
+                <span className="text-xs font-medium text-stone-400">
+                  • Real-Time Desk Bell Notifications
+                </span>
+              )}
+            </div>
 
-          <div className="flex items-center gap-2">
-            <NotificationCenter />
-            {publicMenuUrl && (
-              <Button variant="ghost" size="icon" className="h-9 w-9 text-stone-600" asChild>
-                <Link href={publicMenuUrl} target="_blank" title="Public Menu">
+            <div className="flex items-center gap-3">
+              {publicMenuUrl && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-9 rounded-xl border-stone-200 bg-white text-xs font-bold text-stone-700 hover:bg-stone-50 hover:text-[#E15A2B] cursor-pointer"
+                  asChild
+                >
+                  <Link href={publicMenuUrl} target="_blank">
+                    <span className="flex items-center gap-1.5">
+                      <span>Live Menu</span>
+                      <ExternalLink className="h-3.5 w-3.5 text-stone-400" />
+                    </span>
+                  </Link>
+                </Button>
+              )}
+
+              {enableNotifications && <NotificationCenter />}
+            </div>
+          </header>
+
+          {/* Native Mobile App Top Bar */}
+          <header className="sticky top-0 z-30 flex items-center justify-between border-b border-stone-200/80 bg-white/95 backdrop-blur-xl px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2.5 lg:hidden">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileSheetOpen(true)}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E15A2B] text-white font-black text-xs shadow-2xs active:scale-95 transition-transform cursor-pointer"
+                aria-label="Open workspace menu"
+              >
+                {initialChar}
+              </button>
+              <div className="min-w-0">
+                <p className="truncate text-[15px] font-extrabold tracking-tight text-stone-950 leading-tight">
+                  {activeNavItem?.label || brandTitle}
+                </p>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
+                  <p className="truncate text-[11px] font-medium text-stone-500 leading-none">
+                    {brandTitle}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {enableNotifications && <NotificationCenter />}
+              {publicMenuUrl && (
+                <Link
+                  href={publicMenuUrl}
+                  target="_blank"
+                  title="Open Live Guest Menu"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200/90 bg-white text-stone-600 active:scale-95 transition-transform"
+                >
                   <ExternalLink className="h-4 w-4" />
                 </Link>
-              </Button>
-            )}
-          </div>
-        </header>
+              )}
+            </div>
+          </header>
 
-        <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8">
-          <div className="mx-auto max-w-6xl">{children}</div>
-        </main>
+          <main className="flex-1 px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-28 lg:p-8 lg:pb-8">
+            <div className="mx-auto max-w-6xl">{children}</div>
+          </main>
 
-        {/* Native-App-Style Mobile Bottom Navigation */}
-        <nav
-          aria-label="Mobile quick navigation"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/90 bg-white/95 backdrop-blur-md lg:hidden pb-[max(env(safe-area-inset-bottom),0.75rem)]"
-        >
-          <div className="grid h-16 grid-cols-5 items-center px-1 safe-area-px-4">
-            {navItems
-              .filter((item) =>
-                [
-                  "/dashboard",
-                  "/dashboard/orders",
-                  "/dashboard/menu",
-                  "/dashboard/tables",
-                  "/admin",
-                  "/admin/restaurants",
-                  "/admin/plans",
-                ].includes(item.href)
-              )
-              .slice(0, 4)
-              .map((item) => {
+          {/* Native-App-Style Mobile Bottom Tab Bar */}
+          <nav
+            aria-label="Mobile navigation"
+            className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/85 bg-white/95 backdrop-blur-xl lg:hidden pb-[env(safe-area-inset-bottom)]"
+          >
+            <div
+              className={cn(
+                "grid h-[64px] items-center px-1.5",
+                primaryBottomItems.length === 3 ? "grid-cols-4" : "grid-cols-5"
+              )}
+            >
+              {primaryBottomItems.map((item) => {
                 const Icon = ICONS[item.icon];
                 const isActive =
                   item.href === "/dashboard" || item.href === "/admin"
                     ? pathname === item.href
                     : pathname.startsWith(item.href);
 
+                const shortLabel =
+                  item.label === "Dashboard"
+                    ? "Home"
+                    : item.label === "Live Orders"
+                      ? "Orders"
+                      : item.label === "Menu Management"
+                        ? "Menu"
+                        : item.label === "Tables & QR Codes"
+                          ? "Tables"
+                          : item.label === "Platform Overview"
+                            ? "Overview"
+                            : item.label === "Subscription Plans"
+                              ? "Plans"
+                              : item.label;
+
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
                     className={cn(
-                      "flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold transition-colors",
-                      isActive ? "text-brand" : "text-stone-500 hover:text-stone-900"
+                      "flex flex-col items-center justify-center gap-0.5 py-1 text-[10.5px] font-bold transition-transform active:scale-95",
+                      isActive ? "text-[#E15A2B]" : "text-stone-500"
                     )}
                   >
-                    <Icon className={cn("h-5 w-5", isActive && "stroke-[2.3]")} />
-                    <span className="truncate max-w-[64px]">
-                      {item.label === "Dashboard"
-                        ? "Home"
-                        : item.label === "Live Orders"
-                          ? "Orders"
-                          : item.label === "Menu Management"
-                            ? "Menu"
-                            : item.label === "Tables & QR Codes"
-                              ? "Tables"
-                              : item.label}
+                    <span
+                      className={cn(
+                        "flex h-7 w-12 items-center justify-center rounded-full transition-colors",
+                        isActive ? "bg-[#E15A2B]/12 text-[#E15A2B]" : "bg-transparent"
+                      )}
+                    >
+                      <Icon className="h-[19px] w-[19px]" />
+                    </span>
+                    <span className="truncate max-w-[64px] leading-tight">
+                      {shortLabel}
                     </span>
                   </Link>
                 );
               })}
 
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="flex flex-col items-center justify-center gap-1 py-1.5 text-[11px] font-semibold text-stone-500 hover:text-stone-900 cursor-pointer"
-            >
-              <Menu className="h-5 w-5" />
-              <span>More</span>
-            </button>
-          </div>
-        </nav>
+              <button
+                type="button"
+                onClick={() => setMobileSheetOpen(true)}
+                className={cn(
+                  "flex flex-col items-center justify-center gap-0.5 py-1 text-[10.5px] font-bold transition-transform active:scale-95 cursor-pointer",
+                  mobileSheetOpen ? "text-[#E15A2B]" : "text-stone-500"
+                )}
+              >
+                <span
+                  className={cn(
+                    "flex h-7 w-12 items-center justify-center rounded-full transition-colors",
+                    mobileSheetOpen ? "bg-[#E15A2B]/12 text-[#E15A2B]" : "bg-transparent"
+                  )}
+                >
+                  <Menu className="h-[19px] w-[19px]" />
+                </span>
+                <span className="leading-tight">More</span>
+              </button>
+            </div>
+          </nav>
+        </div>
       </div>
-    </div>
-    </NotificationProvider>
+    </RestaurantProvider>
   );
+
+  if (enableNotifications) {
+    return <NotificationProvider>{shellBody}</NotificationProvider>;
+  }
+
+  return shellBody;
 }

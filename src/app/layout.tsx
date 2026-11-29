@@ -1,21 +1,52 @@
 import type { Metadata, Viewport } from "next";
+import { Plus_Jakarta_Sans, Playfair_Display } from "next/font/google";
 import { Toaster } from "sonner";
 import { SmoothScroll } from "@/components/ui/smooth-scroll";
 import "./globals.css";
+
+const plusJakartaSans = Plus_Jakarta_Sans({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-plus-jakarta",
+  display: "swap",
+});
+
+const playfairDisplay = Playfair_Display({
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  variable: "--font-playfair",
+  display: "swap",
+});
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
+  themeColor: "#FAF8F5",
 };
 
 const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://www.tablory.online";
 
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
-  title: "Tablory — Every Table Has a Story. Serve It Faster.",
+  title: {
+    default: "Tablory — Every Table Has a Story. Serve It Faster.",
+    template: "%s | Tablory",
+  },
   description:
     "Create, customize, and publish mobile-first QR digital menus with table-level ordering, instant UPI payments, and real-time kitchen alerts.",
+  alternates: {
+    canonical: "/",
+  },
+  applicationName: "Tablory",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Tablory",
+  },
+  formatDetection: {
+    telephone: false,
+  },
   icons: {
     icon: "/assets/favicon.png?v=2",
     shortcut: "/assets/favicon.png?v=2",
@@ -52,11 +83,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-      </head>
+    <html
+      lang="en"
+      className={`${plusJakartaSans.variable} ${playfairDisplay.variable}`}
+    >
       <body className="min-h-screen bg-[#FAF8F5] text-[#18181B] antialiased">
         <SmoothScroll />
         {children}

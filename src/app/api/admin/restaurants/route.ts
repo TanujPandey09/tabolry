@@ -10,6 +10,8 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const search = searchParams.get("search")?.trim();
     const status = searchParams.get("status")?.trim();
+    const page = Math.max(1, Number(searchParams.get("page") || "1") || 1);
+    const limit = Math.min(100, Math.max(1, Number(searchParams.get("limit") || "50") || 50));
 
     const where: Prisma.RestaurantWhereInput = {};
     if (search) {
@@ -23,10 +25,12 @@ export async function GET(request: Request) {
       where.status = status as "ACTIVE" | "SUSPENDED" | "INACTIVE";
     }
 
-    const [restaurants, plans] = await Promise.all([
+    const [restaurants, totalCount, plans] = await Promise.all([
       prisma.restaurant.findMany({
         where,
         orderBy: { createdAt: "desc" },
+        skip: (page - 1) * limit,
+        take: limit,
         include: {
           memberships: {
             include: {
@@ -44,6 +48,7 @@ export async function GET(request: Request) {
           },
         },
       }),
+      prisma.restaurant.count({ where }),
       prisma.subscriptionPlan.findMany({
         orderBy: { sortOrder: "asc" },
       }),
@@ -51,6 +56,12 @@ export async function GET(request: Request) {
 
     return NextResponse.json({
       restaurants,
+      pagination: {
+        page,
+        limit,
+        totalCount,
+        totalPages: Math.max(1, Math.ceil(totalCount / limit)),
+      },
       plans: plans.map((p) => ({
         ...p,
         monthlyPrice: Number(p.monthlyPrice),

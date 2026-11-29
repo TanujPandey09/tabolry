@@ -218,6 +218,7 @@ export async function verifyUpiWithRazorpay(vpa: string): Promise<RazorpayVpaVer
       },
       body: JSON.stringify({ vpa }),
       cache: "no-store",
+      signal: AbortSignal.timeout(8000),
     });
 
     const data = (await res.json().catch(() => ({}))) as {

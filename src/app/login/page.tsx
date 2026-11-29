@@ -12,19 +12,27 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TabloryLogo } from "@/components/ui/tablory-logo";
+import { AuthTransitionOverlay } from "@/components/ui/auth-loader";
 
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [loading, setLoading] = React.useState(false);
+  const [authStage, setAuthStage] = React.useState({
+    title: "Signing you in",
+    description: "Verifying your credentials securely...",
+  });
   const [error, setError] = React.useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
+    setAuthStage({
+      title: "Signing you in",
+      description: "Verifying your credentials securely...",
+    });
     setError(null);
-    const toastId = toast.loading("Verifying your credentials...");
 
     try {
       const result = await signIn("credentials", {
@@ -36,32 +44,33 @@ export default function LoginPage() {
       if (result?.error) {
         setError("Invalid email or password. Please verify your credentials.");
         toast.error("Sign in failed", {
-          id: toastId,
           description: "The email or password you entered is incorrect.",
         });
         setLoading(false);
         return;
       }
 
-      toast.success("Welcome back!", {
-        id: toastId,
-        description: "Redirecting to your restaurant dashboard...",
+      setAuthStage({
+        title: "Welcome back!",
+        description: "Opening your Tablory workspace...",
       });
 
-      // Fetch session to route super admins to /admin and owners to /dashboard
-      const sessionRes = await fetch("/api/auth/session");
+      // Fetch session once to route super admins to /admin and owners to /dashboard
+      const sessionRes = await fetch("/api/auth/session", { cache: "no-store" });
       const session = await sessionRes.json();
 
       if (session?.user?.role === "SUPER_ADMIN") {
-        router.push("/admin");
+        setAuthStage({
+          title: "Welcome back!",
+          description: "Launching Super Admin console...",
+        });
+        router.replace("/admin");
       } else {
-        router.push("/dashboard");
+        router.replace("/dashboard");
       }
-      router.refresh();
     } catch {
       setError("Unable to sign in right now. Please try again.");
       toast.error("Connection error", {
-        id: toastId,
         description: "Unable to reach the server. Please check your network.",
       });
       setLoading(false);
@@ -70,6 +79,11 @@ export default function LoginPage() {
 
   return (
     <div className="relative flex min-h-[100dvh] flex-col items-center justify-center bg-[#FAF8F5] px-4 py-8 sm:py-12">
+      <AuthTransitionOverlay
+        open={loading}
+        title={authStage.title}
+        description={authStage.description}
+      />
       <Link href="/" className="mb-6 flex items-center">
         <TabloryLogo size="lg" />
       </Link>

@@ -12,6 +12,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TabloryLogo } from "@/components/ui/tablory-logo";
+import { AuthTransitionOverlay } from "@/components/ui/auth-loader";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -19,13 +20,20 @@ export default function RegisterPage() {
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [loading, setLoading] = React.useState(false);
+  const [authStage, setAuthStage] = React.useState({
+    title: "Creating your account",
+    description: "Setting up your 14-day free trial...",
+  });
   const [error, setError] = React.useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
+    setAuthStage({
+      title: "Creating your account",
+      description: "Setting up your 14-day free trial...",
+    });
     setError(null);
-    const toastId = toast.loading("Creating your restaurant account...");
 
     try {
       const res = await fetch("/api/auth/register", {
@@ -43,14 +51,16 @@ export default function RegisterPage() {
         const msg = data.error || "Registration failed.";
         setError(msg);
         toast.error("Registration failed", {
-          id: toastId,
           description: msg,
         });
         setLoading(false);
         return;
       }
 
-      toast.loading("Preparing your restaurant dashboard...", { id: toastId });
+      setAuthStage({
+        title: "Securing your session",
+        description: "Preparing your restaurant setup workspace...",
+      });
 
       const signInRes = await signIn("credentials", {
         email: email.trim().toLowerCase(),
@@ -60,23 +70,20 @@ export default function RegisterPage() {
 
       if (signInRes?.error) {
         toast.success("Account created successfully!", {
-          id: toastId,
           description: "Please sign in with your new email and password.",
         });
-        router.push("/login");
+        router.replace("/login");
         return;
       }
 
-      toast.success("Welcome to Tablory!", {
-        id: toastId,
-        description: "Your 14-day trial is ready. Let's set up your restaurant.",
+      setAuthStage({
+        title: "Welcome to Tablory!",
+        description: "Launching restaurant onboarding...",
       });
-      router.push("/onboarding");
-      router.refresh();
+      router.replace("/onboarding");
     } catch {
       setError("Something went wrong. Please try again.");
       toast.error("Registration error", {
-        id: toastId,
         description: "Unable to complete signup. Please verify your connection.",
       });
       setLoading(false);
@@ -85,6 +92,11 @@ export default function RegisterPage() {
 
   return (
     <div className="relative flex min-h-[100dvh] flex-col items-center justify-center bg-[#FAF8F5] px-4 py-8 sm:py-12">
+      <AuthTransitionOverlay
+        open={loading}
+        title={authStage.title}
+        description={authStage.description}
+      />
       <Link href="/" className="mb-6 flex items-center">
         <TabloryLogo size="lg" />
       </Link>

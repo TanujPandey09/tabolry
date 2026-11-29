@@ -1,14 +1,29 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimitDistributed, getClientIp } from "@/lib/rate-limit";
+import { extractOrderTrackingToken, verifyOrderTrackingToken } from "@/lib/order-token";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const ip = getClientIp(req);
+    const rl = await checkRateLimitDistributed(`public-order-get:${ip}`, 90, 60 * 1000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Too many status requests. Please try again in a moment." },
+        { status: 429 }
+      );
+    }
+
     const { id } = await params;
+    const token = extractOrderTrackingToken(req);
+    if (!verifyOrderTrackingToken(id, token)) {
+      return NextResponse.json({ error: "Invalid or missing order tracking token" }, { status: 403 });
+    }
 
     const order = await prisma.order.findUnique({
       where: { id },
