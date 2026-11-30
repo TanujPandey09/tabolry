@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { Loader2 } from "@/components/ui/icons";
 import { toast } from "sonner";
@@ -14,16 +14,26 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { TabloryLogo } from "@/components/ui/tablory-logo";
 import { AuthTransitionOverlay } from "@/components/ui/auth-loader";
 
-export default function LoginPage() {
+function LoginFormInner() {
   const router = useRouter();
-  const [email, setEmail] = React.useState("");
+  const searchParams = useSearchParams();
+  const [email, setEmail] = React.useState(() => searchParams.get("email") || "");
   const [password, setPassword] = React.useState("");
+  const isVerified = searchParams.get("verified") === "true";
   const [loading, setLoading] = React.useState(false);
   const [authStage, setAuthStage] = React.useState({
     title: "Signing you in",
     description: "Verifying your credentials securely...",
   });
   const [error, setError] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (isVerified) {
+      toast.success("Email verified successfully!", {
+        description: "Please enter your password to start restaurant setup.",
+      });
+    }
+  }, [isVerified]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -97,6 +107,12 @@ export default function LoginPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
+            {isVerified && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800 flex items-center gap-2">
+                <span className="font-semibold">✓ Email verified!</span> Sign in below to launch your restaurant onboarding.
+              </div>
+            )}
+
             {error && (
               <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
                 {error}
@@ -138,28 +154,49 @@ export default function LoginPage() {
 
             <Button
               type="submit"
-              className="w-full bg-[#18181B] hover:bg-stone-800 text-white font-bold h-11 rounded-xl shadow-sm transition-all"
+              className="w-full bg-[#E15A2B] hover:bg-[#d04f22] text-white font-semibold py-2.5 cursor-pointer"
               disabled={loading}
             >
               {loading ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin mr-2 text-[#E15A2B]" />
-                  <span>Authenticating...</span>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Signing in...
                 </>
               ) : (
-                "Sign in to Dashboard"
+                "Sign in"
               )}
             </Button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-slate-600">
-            New to Tablory?{" "}
-            <Link href="/register" className="font-semibold text-[#E15A2B] hover:text-[#C2410C]">
-              Create an account
+          <div className="mt-6 text-center text-sm text-stone-500">
+            Don&apos;t have an account?{" "}
+            <Link
+              href="/register"
+              className="font-semibold text-brand hover:underline"
+            >
+              Start 14-day free trial
             </Link>
-          </p>
+          </div>
         </CardContent>
       </Card>
+
+      <p className="mt-8 text-center text-xs text-stone-400">
+        &copy; {new Date().getFullYear()} Tablory &middot; Restaurant Management Platform
+      </p>
     </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <React.Suspense
+      fallback={
+        <div className="flex min-h-[100dvh] items-center justify-center bg-[#FAF8F5]">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-stone-300 border-t-[#E15A2B]" />
+        </div>
+      }
+    >
+      <LoginFormInner />
+    </React.Suspense>
   );
 }

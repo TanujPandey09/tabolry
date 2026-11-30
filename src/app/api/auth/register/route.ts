@@ -4,7 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { registerSchema } from "@/lib/validators";
 import { handleApiError, ApiError } from "@/lib/tenant";
 import { checkRateLimitDistributed, getClientIp } from "@/lib/rate-limit";
-import { sendWelcomeEmail } from "@/lib/email";
+import { sendWelcomeEmail, sendEmailVerificationEmail } from "@/lib/email";
+import { createEmailVerificationToken } from "@/lib/email-verification";
 import {
   canonicalizeEmail,
   isDisposableEmail,
@@ -113,24 +114,28 @@ export async function POST(request: Request) {
       },
     });
 
-    // Dispatch welcome email off the critical path via Next.js after() using canonical app URL
+    // Generate cryptographic verification link and send email off the critical path
     const appUrl = (
       process.env.NEXT_PUBLIC_APP_URL ||
       (process.env.NODE_ENV !== "production" ? new URL(request.url).origin : "https://www.tablory.online")
     ).replace(/\/$/, "");
+
+    const verificationToken = createEmailVerificationToken(user.id, user.email);
+    const verificationUrl = `${appUrl}/api/auth/verify-email?token=${encodeURIComponent(verificationToken)}`;
+
     after(async () => {
       try {
-        await sendWelcomeEmail({
+        await sendEmailVerificationEmail({
           to: user.email,
           ownerName: user.name,
-          appUrl,
+          verificationUrl,
         });
       } catch (emailErr) {
-        console.error("Welcome email failed after registration:", emailErr);
+        console.error("Verification email failed after registration:", emailErr);
       }
     });
 
-    return NextResponse.json({ user }, { status: 201 });
+    return NextResponse.json({ user, verificationSent: true }, { status: 201 });
   } catch (error) {
     return handleApiError(error);
   }

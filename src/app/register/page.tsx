@@ -58,29 +58,15 @@ export default function RegisterPage() {
       }
 
       setAuthStage({
-        title: "Securing your session",
-        description: "Preparing your restaurant setup workspace...",
+        title: "Account Created!",
+        description: "Sending your verification email...",
       });
 
-      const signInRes = await signIn("credentials", {
-        email: email.trim().toLowerCase(),
-        password,
-        redirect: false,
+      toast.success("Account created successfully!", {
+        description: "Please check your inbox to verify your email before continuing.",
       });
 
-      if (signInRes?.error) {
-        toast.success("Account created successfully!", {
-          description: "Please sign in with your new email and password.",
-        });
-        router.replace("/login");
-        return;
-      }
-
-      setAuthStage({
-        title: "Welcome to Tablory!",
-        description: "Launching restaurant onboarding...",
-      });
-      router.replace("/onboarding");
+      router.replace(`/verify-email?email=${encodeURIComponent(email.trim().toLowerCase())}`);
     } catch {
       setError("Something went wrong. Please try again.");
       toast.error("Registration error", {
