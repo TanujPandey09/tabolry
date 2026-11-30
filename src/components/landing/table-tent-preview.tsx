@@ -4,13 +4,21 @@ import QRCode from "qrcode";
 const RESTAURANT_IMAGE =
   "https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=1400&q=80";
 
-export async function TableTentPreview({ demoUrl }: { demoUrl: string }) {
-  const qrDataUrl = await QRCode.toDataURL(demoUrl, {
-    errorCorrectionLevel: "M",
-    margin: 1,
-    width: 480,
-    color: { dark: "#18181B", light: "#FFFFFF" },
-  });
+export async function TableTentPreview({
+  demoUrl,
+  qrDataUrl: providedQrDataUrl,
+}: {
+  demoUrl: string;
+  qrDataUrl?: string;
+}) {
+  const qrDataUrl =
+    providedQrDataUrl ??
+    (await QRCode.toDataURL(demoUrl, {
+      errorCorrectionLevel: "M",
+      margin: 1,
+      width: 480,
+      color: { dark: "#18181B", light: "#FFFFFF" },
+    }));
 
   return (
     <div className="grid overflow-hidden rounded-lg border border-stone-200 bg-white lg:grid-cols-[minmax(0,1fr)_360px]">

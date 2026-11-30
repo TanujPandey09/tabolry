@@ -1,17 +1,15 @@
 import Link from "next/link";
+import QRCode from "qrcode";
 import {
   ArrowRight,
   Check,
   ChevronDown,
-  IndianRupee,
-  QrCode,
-  Smartphone,
-  Utensils,
 } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { HeroTableSimulator } from "@/components/landing/hero-table-simulator";
+import { DinnerStoryWalkthrough } from "@/components/landing/dinner-story-walkthrough";
 import { ProductShowcase } from "@/components/landing/product-showcase";
 import { MenuTemplatePreviews } from "@/components/landing/menu-template-previews";
 import { TableTentPreview } from "@/components/landing/table-tent-preview";
@@ -107,37 +105,6 @@ const FACTS = [
   { title: "Direct merchant UPI", text: "Guests pay through your UPI ID; Tablory records it for staff verification." },
   { title: "Flat monthly plans", text: "Clear plan limits and no Tablory order commission." },
   { title: "For independent restaurants", text: "Built for cafés, dhabas, bistros, and small restaurants." },
-];
-
-const WORKFLOW = [
-  {
-    number: "01",
-    title: "Scan",
-    icon: QrCode,
-    text: "Guests scan the QR code placed on their table.",
-    visual: "Table 4 QR on a printed tent card",
-  },
-  {
-    number: "02",
-    title: "Browse & order",
-    icon: Smartphone,
-    text: "They browse the current menu and select dishes from their phone.",
-    visual: "Guest menu · dishes and quantities",
-  },
-  {
-    number: "03",
-    title: "Prepare & serve",
-    icon: Utensils,
-    text: "Staff receive the order on Live Orders and update its status.",
-    visual: "Kitchen ticket · received → preparing → served",
-  },
-  {
-    number: "04",
-    title: "Settle",
-    icon: IndianRupee,
-    text: "Guests use your merchant UPI or a supported counter option; staff verify payment.",
-    visual: "Payment intent · staff confirmation in dashboard",
-  },
 ];
 
 const FEATURES = [
@@ -251,7 +218,14 @@ function CtaPair({ final }: { final?: boolean }) {
   );
 }
 
-export default function HomePage() {
+export default async function HomePage() {
+  const qrDataUrl = await QRCode.toDataURL(DEMO_URL, {
+    errorCorrectionLevel: "M",
+    margin: 1,
+    width: 480,
+    color: { dark: "#18181B", light: "#FFFFFF" },
+  });
+
   return (
     <div className="min-h-screen overflow-x-clip bg-[#FAF8F5] text-stone-900 selection:bg-[#E15A2B] selection:text-white">
       <script
@@ -281,49 +255,49 @@ export default function HomePage() {
       <SiteHeader />
 
       <main id="main-content">
-        <section className="scroll-mt-24 py-12 sm:py-16 lg:py-20">
+        <section className="scroll-mt-24 py-8 sm:py-10 lg:py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="grid gap-10 lg:grid-cols-12 lg:items-center lg:gap-12">
+            <div className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-10">
               <div className="min-w-0 lg:col-span-5">
                 <h1 className="max-w-2xl text-[clamp(2.5rem,6vw,4.5rem)] font-semibold leading-[1.05] tracking-[-0.03em] text-stone-950 text-balance">
                   Less waiting. More ordering. Better table service.
                 </h1>
-                <p className="mt-5 max-w-xl text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
+                <p className="mt-4 max-w-xl text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
                   Let your guests scan, browse, and order directly from their table. Manage your menu
                   and kitchen orders from one place, without expensive hardware or printed menu
                   updates.
                 </p>
 
-                <div className="mt-6 sm:mt-8">
+                <div className="mt-5 sm:mt-6">
                   <CtaPair />
                 </div>
 
-                <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm font-medium text-stone-600">
+                <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm font-medium text-stone-600">
                   <span>14-day free trial</span>
                   <span aria-hidden="true" className="text-stone-300">·</span>
                   <span>No app downloads</span>
                   <span aria-hidden="true" className="text-stone-300">·</span>
                   <span>No Tablory order commission</span>
                 </div>
-                <p className="mt-5 font-serif text-lg italic text-[#C94A1E]">
+                <p className="mt-4 font-serif text-lg italic text-[#C94A1E]">
                   Every table has a story.
                 </p>
               </div>
 
               <div id="demo" className="scroll-mt-24 min-w-0 lg:col-span-7">
-                <HeroTableSimulator />
+                <HeroTableSimulator qrDataUrl={qrDataUrl} />
               </div>
             </div>
           </div>
         </section>
 
         <section aria-labelledby="facts-title" className="border-y border-stone-200 bg-white">
-          <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 lg:grid-cols-[0.8fr_1.2fr] lg:gap-16 lg:px-8 lg:py-20">
+          <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12 lg:px-8 lg:py-14">
             <div>
               <h2 id="facts-title" className="max-w-md text-3xl font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-5xl">
                 Built for the way restaurants already work.
               </h2>
-              <p className="mt-4 max-w-md text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
+              <p className="mt-3 max-w-md text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
                 No new device on every table, no reprint for every price change, and no commission
                 taken from your orders.
               </p>
@@ -339,57 +313,50 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section id="how-it-works" className="scroll-mt-24 border-b border-stone-200 py-12 sm:py-16 lg:py-20">
+        <section id="how-it-works" className="scroll-mt-24 border-b border-stone-200 py-8 sm:py-10 lg:py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="max-w-2xl">
-              <h2 className="text-3xl font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-5xl">
-                One dinner service, four clear steps.
-              </h2>
-              <p className="mt-4 text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
-                Tablory connects the QR on the table to the guest menu, the kitchen order, and the
-                payment record without changing how your staff serves.
-              </p>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="max-w-2xl">
+                <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#C94A1E]">
+                  Interactive Dinner Story
+                </p>
+                <h2 className="mt-1.5 text-3xl font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-5xl">
+                  See how Tablory runs one live table.
+                </h2>
+                <p className="mt-3 text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
+                  Step through Table 4 from the first QR scan to the kitchen ticket and UPI
+                  settlement — watch both the guest&apos;s phone and your Tablory dashboard move
+                  together.
+                </p>
+              </div>
+              <Link
+                href={DEMO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-4 text-sm font-bold text-stone-900 transition-colors hover:border-[#E15A2B] hover:text-[#C94A1E]"
+              >
+                Open full guest demo
+                <ArrowRight className="h-4 w-4" />
+              </Link>
             </div>
 
-            <div className="relative mt-8 sm:mt-10">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute left-[12.5%] right-[12.5%] top-8 hidden h-px bg-stone-300 md:block"
-              />
-              <ol className="relative grid gap-px overflow-hidden rounded-lg border border-stone-200 bg-stone-200 md:grid-cols-4">
-                {WORKFLOW.map((stage) => (
-                  <li key={stage.number} className="min-w-0 bg-white px-4 py-5 lg:px-5 lg:py-6">
-                    <div className="flex items-center gap-3">
-                      <span className="flex h-9 w-9 items-center justify-center rounded-md border border-stone-200 bg-[#FAF8F5] text-xs font-extrabold text-[#C94A1E] tabular-nums">
-                        {stage.number}
-                      </span>
-                      <stage.icon className="h-4 w-4 text-stone-500" />
-                    </div>
-                    <h3 className="mt-4 text-lg font-bold text-stone-950">{stage.title}</h3>
-                    <p className="mt-2 text-sm leading-6 text-stone-600 sm:text-base sm:leading-7">{stage.text}</p>
-                    <p className="mt-5 rounded-md bg-[#FAF8F5] px-3 py-2 text-xs font-medium leading-5 text-stone-600 sm:text-sm">
-                      {stage.visual}
-                    </p>
-                  </li>
-                ))}
-              </ol>
-            </div>
+            <DinnerStoryWalkthrough qrDataUrl={qrDataUrl} demoUrl={DEMO_URL} />
           </div>
         </section>
 
-        <section id="product" className="scroll-mt-24 py-12 sm:py-16 lg:py-20">
+        <section id="product" className="scroll-mt-24 py-8 sm:py-10 lg:py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
               <h2 className="text-3xl font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-5xl">
                 Menus, orders, QR codes, and reports in one flow.
               </h2>
-              <p className="mt-4 text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
+              <p className="mt-3 text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
                 Each feature removes a small daily friction: a price change, a repeated order
                 question, a missing status update, or a payment that needs checking.
               </p>
             </div>
 
-            <div id="features" className="scroll-mt-24 mt-8 sm:mt-10">
+            <div id="features" className="scroll-mt-24 mt-6 sm:mt-8">
               <div className="divide-y border-y border-stone-200">
                 {FEATURES.map((feature) => (
                   <div
@@ -406,7 +373,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="mt-10 sm:mt-14">
+            <div className="mt-8 sm:mt-10">
               <h3 className="text-2xl font-semibold leading-[1.2] tracking-[-0.03em] text-stone-950 sm:text-3xl">
                 See the screens your team uses.
               </h3>
@@ -414,10 +381,10 @@ export default function HomePage() {
                 Browse the dashboard, QR codes, menu, kitchen orders, guest menu, and analytics
                 views below.
               </p>
-              <ProductShowcase />
+              <ProductShowcase qrDataUrl={qrDataUrl} />
             </div>
 
-            <div className="mt-10 border-t border-stone-200 pt-8 sm:mt-14 sm:pt-10">
+            <div className="mt-8 border-t border-stone-200 pt-6 sm:mt-10 sm:pt-8">
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <h3 className="text-2xl font-semibold leading-[1.2] tracking-[-0.03em] text-stone-950 sm:text-3xl">
@@ -448,34 +415,34 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section className="border-y border-stone-200 bg-white py-12 sm:py-16 lg:py-20">
+        <section className="border-y border-stone-200 bg-white py-8 sm:py-10 lg:py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
               <h2 className="text-3xl font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-5xl">
                 Print once. Update the menu whenever you need.
               </h2>
-              <p className="mt-4 text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
+              <p className="mt-3 text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
                 Generate a QR code for each table, download printable files, and place them where
                 guests can see them. When a price or dish changes, the printed card keeps working.
               </p>
             </div>
-            <div className="mt-8 sm:mt-10">
-              <TableTentPreview demoUrl={DEMO_URL} />
+            <div className="mt-6 sm:mt-8">
+              <TableTentPreview demoUrl={DEMO_URL} qrDataUrl={qrDataUrl} />
             </div>
           </div>
         </section>
 
-        <section id="help" className="scroll-mt-24 py-12 sm:py-16 lg:py-20">
-          <div className="mx-auto grid max-w-7xl gap-8 px-4 sm:px-6 lg:grid-cols-[1.2fr_0.8fr] lg:gap-16 lg:px-8">
+        <section id="help" className="scroll-mt-24 py-8 sm:py-10 lg:py-14">
+          <div className="mx-auto grid max-w-7xl gap-6 px-4 sm:px-6 lg:grid-cols-[1.2fr_0.8fr] lg:gap-12 lg:px-8">
             <div>
               <h2 className="text-3xl font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-5xl">
                 Need help getting your restaurant online?
               </h2>
-              <p className="mt-4 max-w-xl text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
+              <p className="mt-3 max-w-xl text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
                 Get help with your digital menu, table QR codes, and the first steps with Tablory,
                 whether setup is new for your team or you are switching tools.
               </p>
-              <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+              <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
                 <Button asChild className="h-11 rounded-lg px-5 font-bold">
                   <Link href="/contact">Request setup help</Link>
                 </Button>
@@ -501,19 +468,19 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section id="pricing" className="scroll-mt-24 border-y border-stone-200 bg-white py-12 sm:py-16 lg:py-20">
+        <section id="pricing" className="scroll-mt-24 border-y border-stone-200 bg-white py-8 sm:py-10 lg:py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-2xl text-center">
               <h2 className="text-3xl font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-5xl">
                 Simple monthly plans with no Tablory order commission.
               </h2>
-              <p className="mt-4 text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
+              <p className="mt-3 text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
                 Start free for 14 days, then choose the plan that fits the number of tables and menu
                 items your restaurant needs.
               </p>
             </div>
 
-            <div className="mx-auto mt-8 grid max-w-5xl gap-5 sm:mt-10 md:grid-cols-3">
+            <div className="mx-auto mt-6 grid max-w-5xl gap-5 sm:mt-8 md:grid-cols-3">
               {PLANS.map((plan) => (
                 <div
                   key={plan.name}
@@ -565,42 +532,53 @@ export default function HomePage() {
           </div>
         </section>
 
-        <section id="faq" className="scroll-mt-24 py-12 sm:py-16 lg:py-20">
-          <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-            <h2 className="text-3xl font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-5xl">
-              Common Tablory questions
-            </h2>
-            <p className="mt-4 text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
-              Answers about setup, menus, orders, payments, subscriptions, and support.
-            </p>
+        <section id="faq" className="scroll-mt-24 py-8 sm:py-10 lg:py-14">
+          <div className="mx-auto grid max-w-7xl gap-6 px-4 sm:px-6 lg:grid-cols-[0.75fr_1.25fr] lg:items-start lg:gap-12 lg:px-8">
+            <div className="lg:sticky lg:top-24">
+              <h2 className="max-w-sm text-3xl font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-5xl">
+                Common Tablory questions
+              </h2>
+              <p className="mt-3 max-w-sm text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
+                Answers about setup, menus, orders, payments, subscriptions, and support.
+              </p>
+              <Link
+                href="/contact"
+                className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-[#C94A1E] hover:text-[#E15A2B]"
+              >
+                Still have a question? Contact support
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
 
-            <div className="mt-8 divide-y divide-stone-200 rounded-lg border border-stone-200 bg-white px-4 sm:mt-10 sm:px-5">
+            <div className="divide-y divide-stone-200 rounded-lg border border-stone-200 bg-white">
               {FAQ_ITEMS.map((item, index) => (
-                <details key={item.q} className="group py-4 sm:py-5" open={index === 0}>
-                  <summary className="flex min-h-12 cursor-pointer list-none items-start justify-between gap-3 text-base font-bold leading-6 text-stone-900 sm:gap-4 sm:text-lg sm:leading-7 [&::-webkit-details-marker]:hidden">
+                <details key={item.q} className="group px-4 sm:px-5" open={index === 0}>
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3.5 text-left text-base font-bold leading-6 text-stone-900 transition-colors hover:text-[#C94A1E] [&::-webkit-details-marker]:hidden">
                     <span className="min-w-0">{item.q}</span>
-                    <ChevronDown className="mt-0.5 h-4 w-4 shrink-0 text-stone-400 transition-transform group-open:rotate-180" />
+                    <ChevronDown className="h-4 w-4 shrink-0 text-stone-400 transition-transform duration-200 group-open:rotate-180 group-open:text-[#C94A1E]" />
                   </summary>
-                  <p className="max-w-3xl pt-3 text-base leading-7 text-stone-600 sm:pl-6">{item.a}</p>
+                  <p className="pb-4 text-sm leading-6 text-stone-600 sm:text-base sm:leading-7">
+                    {item.a}
+                  </p>
                 </details>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="bg-stone-950 py-12 text-white sm:py-16 lg:py-20">
+        <section className="bg-stone-950 py-8 text-white sm:py-10 lg:py-14">
           <div className="mx-auto max-w-4xl px-4 text-center sm:px-6 lg:px-8">
             <h2 className="text-3xl font-semibold leading-[1.15] tracking-[-0.03em] text-balance sm:text-4xl lg:text-5xl">
               Your restaurant. Your menu. More control.
             </h2>
-            <p className="mx-auto mt-4 max-w-2xl text-base leading-7 text-stone-300 sm:text-lg sm:leading-8">
+            <p className="mx-auto mt-3 max-w-2xl text-base leading-7 text-stone-300 sm:text-lg sm:leading-8">
               Give your guests an easier way to browse and order while keeping your restaurant
               operations in your hands.
             </p>
-            <div className="mt-6 flex justify-center sm:mt-8">
+            <div className="mt-5 flex justify-center sm:mt-6">
               <CtaPair final />
             </div>
-            <p className="mt-6 font-serif text-base italic text-stone-400 sm:mt-8 sm:text-lg">Every table has a story.</p>
+            <p className="mt-5 font-serif text-base italic text-stone-400 sm:text-lg">Every table has a story.</p>
           </div>
         </section>
       </main>

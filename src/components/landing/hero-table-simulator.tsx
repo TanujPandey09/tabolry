@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import {
   Bell,
   CheckCircle2,
@@ -64,7 +65,7 @@ function initialCarts(): Record<string, Record<string, number>> {
   };
 }
 
-export function HeroTableSimulator() {
+export function HeroTableSimulator({ qrDataUrl }: { qrDataUrl?: string }) {
   const [selectedTable, setSelectedTable] = React.useState<string>("Table 4");
   const [cartsByTable, setCartsByTable] = React.useState<Record<string, Record<string, number>>>(initialCarts);
   const [orders, setOrders] = React.useState<DemoOrder[]>([]);
@@ -158,9 +159,22 @@ export function HeroTableSimulator() {
     <div className="mx-auto w-full max-w-5xl rounded-lg border border-stone-200 bg-white p-4 shadow-[0_12px_36px_-28px_rgba(24,24,27,0.55)] sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E15A2B]/10 text-[#E15A2B]">
-            <QrCode className="h-5 w-5" />
-          </span>
+          {qrDataUrl ? (
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-stone-200 bg-white p-0.5">
+              <Image
+                src={qrDataUrl}
+                alt="Demo table QR code"
+                width={36}
+                height={36}
+                unoptimized
+                className="h-full w-full"
+              />
+            </span>
+          ) : (
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E15A2B]/10 text-[#E15A2B]">
+              <QrCode className="h-5 w-5" />
+            </span>
+          )}
           <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-[0.12em] text-stone-900">
               Table ordering simulator
@@ -301,11 +315,19 @@ export function HeroTableSimulator() {
         </div>
 
         <div className="min-w-0 rounded-lg border border-stone-200 bg-white">
-          <div className="flex items-center gap-2 border-b border-stone-200 px-4 py-3">
-            <Bell className="h-4 w-4 text-[#E15A2B]" />
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-stone-900">
-              Kitchen notification preview
-            </p>
+          <div className="flex items-center justify-between gap-2 border-b border-stone-200 px-4 py-3">
+            <div className="flex items-center gap-2">
+              <Bell className="h-4 w-4 text-[#E15A2B]" />
+              <p className="text-xs font-bold uppercase tracking-[0.12em] text-stone-900">
+                Kitchen notification preview
+              </p>
+            </div>
+            {latestOrder && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-600" />
+                Live
+              </span>
+            )}
           </div>
 
           {latestOrder ? (

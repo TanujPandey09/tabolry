@@ -120,7 +120,7 @@ function DashboardPreview() {
   );
 }
 
-function QrPreview() {
+function QrPreview({ qrDataUrl }: { qrDataUrl: string }) {
   return (
     <PreviewShell title="QR code generator" description="One code for every table">
       <div className="grid gap-5 sm:grid-cols-[minmax(0,1fr)_220px]">
@@ -152,23 +152,20 @@ function QrPreview() {
           <div className="h-1.5 rounded-full bg-[#E15A2B]" />
           <p className="mt-3 text-center text-xs font-bold text-stone-900">The Royal Tandoor</p>
           <p className="mt-1 text-center text-xs font-bold text-[#E15A2B]">Table 4</p>
-          <div className="mx-auto mt-3 grid h-28 w-28 grid-cols-7 gap-0.5 border border-stone-200 p-1.5">
-            {Array.from({ length: 49 }, (_, index) => (
-              <span
-                key={index}
-                className={cn(
-                  "rounded-[1px]",
-                  [0, 1, 2, 4, 6, 7, 9, 11, 13, 14, 16, 18, 20, 21, 22, 24, 26, 27, 28, 30, 32, 34, 35, 36, 38, 40, 42, 43, 44, 46, 48].includes(index)
-                    ? "bg-stone-900"
-                    : "bg-white"
-                )}
-              />
-            ))}
+          <div className="mx-auto mt-3 w-fit rounded-md border border-stone-200 bg-white p-1.5">
+            <Image
+              src={qrDataUrl}
+              alt="Sample Table 4 QR code opening the Tablory demo menu"
+              width={112}
+              height={112}
+              unoptimized
+              className="h-28 w-28"
+            />
           </div>
           <p className="mt-3 text-center text-xs font-bold tracking-wide text-stone-700">
             SCAN TO VIEW MENU &amp; ORDER
           </p>
-          <p className="mt-1 text-center text-xs text-stone-400">Illustration only</p>
+          <p className="mt-1 text-center text-xs text-stone-400">Scannable demo QR</p>
         </div>
       </div>
     </PreviewShell>
@@ -378,9 +375,9 @@ function AnalyticsPreview() {
   );
 }
 
-export function ProductShowcase() {
+export function ProductShowcase({ qrDataUrl }: { qrDataUrl: string }) {
   return (
-    <div className="mt-6 sm:mt-8">
+    <div className="mt-5 sm:mt-6">
       <Tabs defaultValue="dashboard">
         <TabsList className="mobile-scroll flex h-auto w-full justify-start gap-1 rounded-none border-b border-stone-200 bg-transparent p-0">
           {TABS.map((tab) => (
@@ -396,14 +393,14 @@ export function ProductShowcase() {
         </TabsList>
 
         <TabsContent value="dashboard"><DashboardPreview /></TabsContent>
-        <TabsContent value="qr"><QrPreview /></TabsContent>
+        <TabsContent value="qr"><QrPreview qrDataUrl={qrDataUrl} /></TabsContent>
         <TabsContent value="menu"><MenuPreview /></TabsContent>
         <TabsContent value="kitchen"><KitchenPreview /></TabsContent>
         <TabsContent value="guest"><GuestMenuPreview /></TabsContent>
         <TabsContent value="analytics"><AnalyticsPreview /></TabsContent>
       </Tabs>
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-4">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 pt-3">
         <p className="text-sm leading-6 text-stone-600">
           These previews reflect existing Tablory screens and use sample data.
         </p>

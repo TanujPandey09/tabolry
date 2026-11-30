@@ -25,7 +25,7 @@ const LEGAL_LINKS = [
 export function SiteFooter() {
   return (
     <footer className="border-t border-stone-200 bg-white">
-      <div className="mx-auto max-w-7xl px-4 py-12 text-sm text-stone-600 sm:px-6 sm:py-16 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 py-8 text-sm text-stone-600 sm:px-6 sm:py-10 lg:px-8">
         <div className="grid gap-8 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
             <Link href="/" aria-label="Tablory home" className="inline-flex">
@@ -123,13 +123,13 @@ export function SiteFooter() {
                 href="https://x.com/tabloryhq"
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="Tablory on X Twitter"
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-stone-600 hover:bg-stone-100 hover:text-[#E15A2B] transition-colors"
+                aria-label="Tablory on X (Twitter)"
+                className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-stone-600 transition-colors hover:bg-stone-100 hover:text-[#E15A2B]"
               >
-                <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24">
+                <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
                 </svg>
-                <span>X (Twitter)</span>
+                <span>Twitter</span>
               </a>
             </div>
           </div>
@@ -138,7 +138,7 @@ export function SiteFooter() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col gap-3 border-t border-stone-200 pt-6 sm:mt-12 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mt-6 flex flex-col gap-3 border-t border-stone-200 pt-5 sm:mt-8 sm:flex-row sm:items-center sm:justify-between">
           <p>© {new Date().getFullYear()} Tablory. All rights reserved.</p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>

@@ -95,6 +95,37 @@ html.lenis body {
   will-change: transform;
 }
 
+@keyframes qr-scan-beam {
+  0%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateY(112px);
+    opacity: 0.95;
+  }
+}
+
+.qr-scan-beam {
+  animation: qr-scan-beam 2.6s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes story-progress {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.story-progress-bar {
+  animation: story-progress 5.2s linear forwards;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
