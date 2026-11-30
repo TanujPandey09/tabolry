@@ -3,122 +3,120 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ExternalLink, Menu, X } from "@/components/ui/icons";
+import { Menu, X } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { TabloryLogo } from "@/components/ui/tablory-logo";
+
+const NAV_LINKS = [
+  { hash: "#product", label: "Product" },
+  { hash: "#demo", label: "Try the demo" },
+  { hash: "#how-it-works", label: "How It Works" },
+  { hash: "#pricing", label: "Pricing" },
+  { hash: "#faq", label: "FAQ" },
+];
 
 export function SiteHeader() {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
-
+  const navId = React.useId();
+  const firstMobileLinkRef = React.useRef<HTMLAnchorElement | null>(null);
   const isHome = pathname === "/";
   const sectionHref = (hash: string) => (isHome ? hash : `/${hash}`);
 
+  React.useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  React.useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    firstMobileLinkRef.current?.focus();
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [mobileMenuOpen]);
+
   return (
-    <header className="sticky top-0 z-50 border-b border-stone-200/80 bg-white/95 backdrop-blur-md">
-      <div className="mx-auto flex h-14 sm:h-16 max-w-7xl items-center justify-between gap-2 px-3 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center shrink-0">
+    <header className="sticky top-0 z-50 border-b border-stone-200 bg-white">
+      <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-3 sm:h-16 sm:px-6 lg:px-8">
+        <Link href="/" aria-label="Tablory home" className="flex shrink-0 items-center">
           <TabloryLogo size="sm" className="sm:hidden" />
           <TabloryLogo className="hidden sm:inline-flex" />
         </Link>
 
-        <nav className="hidden items-center gap-7 text-sm font-semibold text-stone-600 lg:flex">
-          <Link href={sectionHref("#demo")} className="transition hover:text-stone-950">
-            Interactive Table
-          </Link>
-          <Link href={sectionHref("#features")} className="transition hover:text-stone-950">
-            Features
-          </Link>
-          <Link href={sectionHref("#how-it-works")} className="transition hover:text-stone-950">
-            How It Works
-          </Link>
-          <Link href={sectionHref("#pricing")} className="transition hover:text-stone-950">
-            Pricing
-          </Link>
-          <Link
-            href="/menu/spice-garden-demo"
-            target="_blank"
-            className="inline-flex items-center gap-1 text-[#E15A2B] hover:text-[#C94A1E] font-bold"
-          >
-            Guest Menu Demo
-            <ExternalLink className="h-3.5 w-3.5" />
-          </Link>
+        <nav
+          aria-label="Primary navigation"
+          className="ml-4 hidden flex-1 items-center justify-center gap-5 lg:flex xl:gap-7"
+        >
+          {NAV_LINKS.map((link) => (
+            <Link
+              key={link.hash}
+              href={sectionHref(link.hash)}
+              className="whitespace-nowrap text-sm font-semibold text-stone-600 transition-colors hover:text-stone-950"
+            >
+              {link.label}
+            </Link>
+          ))}
         </nav>
 
-        <div className="flex items-center gap-1.5 sm:gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            asChild
-            className="hidden sm:inline-flex font-semibold text-stone-700"
-          >
-            <Link href="/login">Sign in</Link>
+        <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+          <Button variant="ghost" size="sm" asChild className="hidden font-semibold sm:inline-flex">
+            <Link href="/login">Sign In</Link>
           </Button>
-          <Button
-            size="sm"
-            asChild
-            className="bg-stone-950 hover:bg-stone-800 text-white font-bold px-2.5 sm:px-4 text-xs sm:text-sm h-8 sm:h-9"
-          >
-            <Link href="/register">Start Free</Link>
+          <Button size="sm" asChild className="h-10 rounded-lg px-3 font-bold sm:h-9 sm:px-4">
+            <Link href="/register">
+              <span className="sm:hidden">Start trial</span>
+              <span className="hidden sm:inline">Start free trial</span>
+            </Link>
           </Button>
           <button
             type="button"
-            onClick={() => setMobileMenuOpen((v) => !v)}
+            onClick={() => setMobileMenuOpen((open) => !open)}
+            aria-expanded={mobileMenuOpen}
+            aria-controls={navId}
             aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-            className="inline-flex lg:hidden h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 cursor-pointer"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-stone-200 bg-white text-stone-700 transition-colors hover:bg-stone-50 lg:hidden"
           >
-            {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile & Tablet (iPad Portrait) Collapsible Nav Drawer */}
-      {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-stone-200/80 bg-white px-3.5 sm:px-4 py-4 shadow-lg">
-          <nav className="flex flex-col space-y-1 text-sm font-semibold text-stone-700">
-            {[
-              { href: sectionHref("#demo"), label: "Interactive Table" },
-              { href: sectionHref("#how-it-works"), label: "How It Works" },
-              { href: sectionHref("#features"), label: "Features" },
-              { href: sectionHref("#pricing"), label: "Pricing" },
-              { href: "/contact", label: "Contact" },
-            ].map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                onClick={() => setMobileMenuOpen(false)}
-                className="rounded-xl px-3 py-2.5 hover:bg-stone-50 hover:text-stone-950"
-              >
-                {link.label}
-              </Link>
-            ))}
+      <div
+        id={navId}
+        hidden={!mobileMenuOpen}
+        className="border-t border-stone-200 bg-white px-4 py-3 shadow-[0_18px_30px_-28px_rgba(24,24,27,0.6)] lg:hidden"
+      >
+        <nav aria-label="Mobile navigation" className="flex flex-col">
+          {NAV_LINKS.map((link, index) => (
             <Link
-              href="/menu/spice-garden-demo"
-              target="_blank"
+              key={link.hash}
+              ref={index === 0 ? firstMobileLinkRef : undefined}
+              href={sectionHref(link.hash)}
               onClick={() => setMobileMenuOpen(false)}
-              className="inline-flex items-center justify-between rounded-xl px-3 py-2.5 text-[#E15A2B] font-bold hover:bg-orange-50/60"
+              className="flex min-h-12 items-center rounded-lg px-2 text-sm font-semibold text-stone-700 hover:bg-stone-50 hover:text-stone-950"
             >
-              <span>Preview Live Guest Menu</span>
-              <ExternalLink className="h-4 w-4" />
+              {link.label}
             </Link>
-            <div className="grid grid-cols-2 gap-2 pt-3 border-t border-stone-100 mt-2">
-              <Button variant="outline" asChild className="w-full font-semibold">
-                <Link href="/login" onClick={() => setMobileMenuOpen(false)}>
-                  Sign in
-                </Link>
-              </Button>
-              <Button
-                asChild
-                className="w-full bg-[#E15A2B] hover:bg-[#C94A1E] text-white font-bold"
-              >
-                <Link href="/register" onClick={() => setMobileMenuOpen(false)}>
-                  Start Free Trial
-                </Link>
-              </Button>
-            </div>
-          </nav>
-        </div>
-      )}
+          ))}
+          <div className="mt-3 grid grid-cols-2 gap-2 border-t border-stone-100 pt-3">
+            <Button variant="outline" asChild className="h-11 w-full rounded-lg text-sm font-bold">
+              <Link href="/login" onClick={() => setMobileMenuOpen(false)}>
+                Sign In
+              </Link>
+            </Button>
+            <Button variant="brand" asChild className="h-11 w-full rounded-lg text-sm font-bold">
+              <Link href="/register" onClick={() => setMobileMenuOpen(false)}>
+                Start Free Trial
+              </Link>
+            </Button>
+          </div>
+        </nav>
+      </div>
     </header>
   );
 }

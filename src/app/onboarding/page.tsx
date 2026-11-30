@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Check,
-  QrCode,
   Plus,
   Trash2,
   Loader2,
@@ -42,6 +41,13 @@ const STEPS = [
   { num: 4, label: "Tables & QR" },
   { num: 5, label: "Publish" },
 ];
+
+const FIELD_CLASS = "h-11 text-base sm:h-10 sm:text-sm";
+const FIELD_ERROR_CLASS = "bg-red-50 ring-2 ring-red-200 focus-visible:bg-red-50 focus-visible:ring-red-300";
+const SELECT_CLASS =
+  "h-11 w-full rounded-xl bg-[#FAF8F5] px-3.5 text-base text-stone-900 transition-colors hover:bg-stone-100 focus-visible:outline-none focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-brand/20 sm:h-10 sm:text-sm";
+const CARD_HEADER_CLASS = "p-5 sm:p-6";
+const CARD_CONTENT_CLASS = "p-5 pt-0 sm:p-6 sm:pt-0";
 
 interface Category {
   id: string;
@@ -417,38 +423,48 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-16">
-      {/* Top Bar */}
-      <header className="border-b border-stone-200 bg-white">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4">
-          <div className="flex items-center gap-2.5">
+    <div className="min-h-screen bg-slate-50 safe-area-pb-16">
+      <header className="sticky top-0 z-40 border-b border-stone-200 bg-white">
+        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between gap-2 px-3 sm:px-4">
+          <div className="flex min-w-0 items-center gap-2.5">
             <TabloryLogo size="sm" />
             <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-stone-600">
               Setup
             </span>
           </div>
           {restaurantId && (
-            <Button variant="ghost" size="sm" asChild>
-              <Link href="/dashboard">Skip to Dashboard</Link>
+            <Button variant="ghost" size="sm" asChild className="h-10 shrink-0 rounded-lg px-3 text-xs sm:h-9">
+              <Link href="/dashboard">
+                <span className="sm:hidden">Dashboard</span>
+                <span className="hidden sm:inline">Skip to Dashboard</span>
+              </Link>
             </Button>
           )}
         </div>
       </header>
 
       <div className="mx-auto max-w-4xl px-4 pt-5 sm:pt-8 pb-12">
-        {/* Mobile App-Style Progress Header */}
-        <div className="mb-5 sm:hidden rounded-2xl border border-stone-200/80 bg-white p-3.5 shadow-2xs">
-          <div className="flex items-center justify-between text-xs font-bold">
-            <span className="text-brand">
-              Step {step} of {STEPS.length}
-            </span>
-            <span className="text-stone-900">{STEPS[step - 1]?.label}</span>
-          </div>
-          <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-100">
+        <div className="sticky top-16 z-30 mb-5 rounded-2xl border border-stone-200/80 bg-slate-50 px-1 py-2 shadow-2xs sm:hidden">
+          <div className="mx-2.5 rounded-2xl border border-stone-200/80 bg-white p-3.5">
+            <div className="flex items-center justify-between gap-2 text-xs font-bold">
+              <span className="text-brand">
+                Step {step} of {STEPS.length}
+              </span>
+              <span className="truncate text-stone-900">{STEPS[step - 1]?.label}</span>
+            </div>
             <div
-              className="h-full rounded-full bg-brand transition-all duration-300"
-              style={{ width: `${(step / STEPS.length) * 100}%` }}
-            />
+              role="progressbar"
+              aria-label="Onboarding progress"
+              aria-valuemin={1}
+              aria-valuemax={STEPS.length}
+              aria-valuenow={step}
+              className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-100"
+            >
+              <div
+                className="h-full rounded-full bg-brand transition-all duration-300"
+                style={{ width: `${(step / STEPS.length) * 100}%` }}
+              />
+            </div>
           </div>
         </div>
 
@@ -485,16 +501,16 @@ export default function OnboardingPage() {
         {/* STEP 1: Create Restaurant */}
         {step === 1 && (
           <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">Step 1: Create your restaurant profile</CardTitle>
+            <CardHeader className={CARD_HEADER_CLASS}>
+              <CardTitle className="text-lg text-balance sm:text-xl">Step 1: Create your restaurant profile</CardTitle>
               <CardDescription>
                 This information appears at the top of your public QR menu.
               </CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className={CARD_CONTENT_CLASS}>
               <form onSubmit={handleStep1Submit} noValidate className="space-y-5">
                 {stepError && (
-                  <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
+                  <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
                     {stepError}
                   </div>
                 )}
@@ -508,7 +524,7 @@ export default function OnboardingPage() {
                       id="r-name"
                       required
                       placeholder="e.g. Spice Garden"
-                      className={cn("text-base sm:text-sm", fieldErrors.name && "border-red-400 focus-visible:ring-red-200")}
+                      className={cn(FIELD_CLASS, fieldErrors.name && FIELD_ERROR_CLASS)}
                       value={name}
                       onChange={(e) => {
                         clearFieldError("name");
@@ -527,14 +543,14 @@ export default function OnboardingPage() {
                     <Label htmlFor="r-slug">
                       Menu URL slug <span className="text-brand">*</span>
                     </Label>
-                    <div className="flex items-center">
-                      <span className="inline-flex h-10 items-center rounded-l-xl border border-r-0 border-stone-200 bg-stone-100 px-3 text-xs text-stone-500">
+                    <div className="flex min-w-0 items-center">
+                        <span className="inline-flex h-11 shrink-0 items-center rounded-l-xl bg-stone-100 px-3 text-sm font-medium text-stone-500 sm:h-10 sm:text-xs">
                         /menu/
                       </span>
                       <Input
                         id="r-slug"
                         required
-                        className={cn("rounded-l-none text-base sm:text-sm", fieldErrors.slug && "border-red-400 focus-visible:ring-red-200")}
+                        className={cn(FIELD_CLASS, "rounded-l-none", fieldErrors.slug && FIELD_ERROR_CLASS)}
                         placeholder="spice-garden"
                         value={slug}
                         onChange={(e) => {
@@ -568,7 +584,7 @@ export default function OnboardingPage() {
                   </Label>
                   <Textarea
                     id="r-desc"
-                    className="text-base sm:text-sm"
+                    className={FIELD_CLASS}
                     placeholder="e.g. Authentic North Indian cuisine and tandoor specialties."
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
@@ -577,14 +593,14 @@ export default function OnboardingPage() {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                       <Label htmlFor="r-phone">
                         Phone number <span className="text-brand">*</span>
                       </Label>
                       {phone.trim().length > 0 && (
                         <span
                           className={cn(
-                            "text-xs font-medium",
+                            "text-[11px] font-medium sm:text-xs",
                             validateAndNormalizeIndianPhone(phone).isValid
                               ? "text-emerald-600"
                               : "text-stone-400"
@@ -602,7 +618,7 @@ export default function OnboardingPage() {
                       inputMode="tel"
                       required
                       placeholder="+91 98100 00000"
-                      className={cn("text-base sm:text-sm", fieldErrors.phone && "border-red-400 focus-visible:ring-red-200")}
+                      className={cn(FIELD_CLASS, fieldErrors.phone && FIELD_ERROR_CLASS)}
                       value={phone}
                       onChange={(e) => {
                         clearFieldError("phone");
@@ -630,7 +646,7 @@ export default function OnboardingPage() {
                     </Label>
                     <Input
                       id="r-address"
-                      className="text-base sm:text-sm"
+                      className={FIELD_CLASS}
                       placeholder="Shop 12, Main Market"
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
@@ -646,7 +662,7 @@ export default function OnboardingPage() {
                     <CityAutocomplete
                       id="r-city"
                       required
-                      className={cn("text-base sm:text-sm", fieldErrors.city && "border-red-400 focus-visible:ring-red-200")}
+                      className={cn(FIELD_CLASS, fieldErrors.city && FIELD_ERROR_CLASS)}
                       value={city}
                       onChange={(val) => {
                         clearFieldError("city");
@@ -671,7 +687,7 @@ export default function OnboardingPage() {
                     <Label htmlFor="r-state">State</Label>
                     <Input
                       id="r-state"
-                      className={cn("text-base sm:text-sm", fieldErrors.state && "border-red-400 focus-visible:ring-red-200")}
+                      className={cn(FIELD_CLASS, fieldErrors.state && FIELD_ERROR_CLASS)}
                       value={stateName}
                       onChange={(e) => {
                         clearFieldError("state");
@@ -686,7 +702,7 @@ export default function OnboardingPage() {
                     <Label htmlFor="r-country">Country</Label>
                     <Input
                       id="r-country"
-                      className={cn("text-base sm:text-sm", fieldErrors.country && "border-red-400 focus-visible:ring-red-200")}
+                      className={cn(FIELD_CLASS, fieldErrors.country && FIELD_ERROR_CLASS)}
                       value={country}
                       onChange={(e) => {
                         clearFieldError("country");
@@ -704,7 +720,7 @@ export default function OnboardingPage() {
                     <Label htmlFor="r-currency">Currency (3-letter code)</Label>
                     <Input
                       id="r-currency"
-                      className={cn("text-base sm:text-sm uppercase", fieldErrors.currency && "border-red-400 focus-visible:ring-red-200")}
+                      className={cn(FIELD_CLASS, "uppercase", fieldErrors.currency && FIELD_ERROR_CLASS)}
                       value={currency}
                       onChange={(e) => {
                         clearFieldError("currency");
@@ -717,7 +733,7 @@ export default function OnboardingPage() {
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="r-color">Primary brand color</Label>
-                    <div className="flex items-center gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
                       <input
                         id="r-color"
                         type="color"
@@ -726,7 +742,7 @@ export default function OnboardingPage() {
                           clearFieldError("primaryColor");
                           setPrimaryColor(e.target.value);
                         }}
-                        className="h-10 w-14 cursor-pointer rounded-xl border border-stone-200 bg-white p-1"
+                        className="h-11 w-16 shrink-0 cursor-pointer rounded-xl bg-[#FAF8F5] p-1 sm:h-10"
                       />
                       <Input
                         value={primaryColor}
@@ -734,7 +750,7 @@ export default function OnboardingPage() {
                           clearFieldError("primaryColor");
                           setPrimaryColor(e.target.value);
                         }}
-                        className={cn("font-mono text-base sm:text-sm", fieldErrors.primaryColor && "border-red-400 focus-visible:ring-red-200")}
+                        className={cn(FIELD_CLASS, "min-w-0 flex-1 font-mono", fieldErrors.primaryColor && FIELD_ERROR_CLASS)}
                       />
                     </div>
                     {fieldErrors.primaryColor && (
@@ -758,10 +774,10 @@ export default function OnboardingPage() {
         {/* STEP 2: Categories */}
         {step === 2 && (
           <Card>
-            <CardHeader>
+            <CardHeader className={CARD_HEADER_CLASS}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <CardTitle className="text-xl">Step 2: Add menu categories</CardTitle>
+                  <CardTitle className="text-lg text-balance sm:text-xl">Step 2: Add menu categories</CardTitle>
                   <CardDescription>
                     Organize your menu into clear sections for guests.
                   </CardDescription>
@@ -772,27 +788,29 @@ export default function OnboardingPage() {
                   size="sm"
                   disabled={saving}
                   onClick={seedDefaultCategories}
+                  className="h-10 w-full shrink-0 rounded-lg px-3 text-xs sm:h-9 sm:w-auto"
                 >
                   <Sparkles className="h-4 w-4 text-[#E15A2B]" />
                   Add Suggested Categories
                 </Button>
               </div>
             </CardHeader>
-            <CardContent className="space-y-5">
-              <form onSubmit={addCategory} className="flex gap-2">
+            <CardContent className={cn(CARD_CONTENT_CLASS, "space-y-5")}>
+              <form onSubmit={addCategory} className="flex flex-col gap-2 sm:flex-row">
                 <Input
                   placeholder="e.g. Tandoor, Chinese, South Indian..."
+                  className={FIELD_CLASS}
                   value={newCatName}
                   onChange={(e) => setNewCatName(e.target.value)}
                 />
-                <Button type="submit" disabled={saving || !newCatName.trim()}>
+                <Button type="submit" disabled={saving || !newCatName.trim()} className="h-11 w-full shrink-0 sm:h-10 sm:w-auto">
                   <Plus className="h-4 w-4" />
                   Add
                 </Button>
               </form>
 
               {categories.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
+                <div className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 sm:p-8">
                   No categories yet. Click <strong>Add Suggested Categories</strong> (Starters, Main
                   Course, Beverages, Desserts) or add your own above.
                 </div>
@@ -801,14 +819,16 @@ export default function OnboardingPage() {
                   {categories.map((cat) => (
                     <li
                       key={cat.id}
-                      className="flex items-center justify-between px-4 py-3 text-sm"
+                      className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
                     >
-                      <span className="font-medium text-slate-900">{cat.name}</span>
+                      <span className="min-w-0 flex-1 break-words font-medium text-slate-900">{cat.name}</span>
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon"
+                        aria-label={`Delete ${cat.name}`}
                         onClick={() => deleteCategory(cat.id)}
+                        className="h-11 w-11 shrink-0 sm:h-9 sm:w-9"
                       >
                         <Trash2 className="h-4 w-4 text-slate-400 hover:text-red-600" />
                       </Button>
@@ -817,12 +837,12 @@ export default function OnboardingPage() {
                 </ul>
               )}
 
-              <div className="flex items-center justify-between pt-2">
-                <Button variant="outline" onClick={() => { setStepError(null); setStep(1); }}>
+              <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:items-center sm:justify-between">
+                <Button variant="outline" onClick={() => { setStepError(null); setStep(1); }} className="h-11 w-full sm:h-10 sm:w-auto">
                   <ArrowLeft className="h-4 w-4" />
                   Back
                 </Button>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   {categories.length === 0 && (
                     <Button
                       type="button"
@@ -832,6 +852,7 @@ export default function OnboardingPage() {
                         setStepError(null);
                         setStep(3);
                       }}
+                      className="h-11 w-full sm:h-9 sm:w-auto"
                     >
                       Skip for now
                     </Button>
@@ -846,6 +867,7 @@ export default function OnboardingPage() {
                       setStepError(null);
                       setStep(3);
                     }}
+                    className="h-11 w-full sm:h-10 sm:w-auto"
                   >
                     Continue to Menu Items
                     <ArrowRight className="h-4 w-4" />
@@ -859,37 +881,40 @@ export default function OnboardingPage() {
         {/* STEP 3: Menu Items */}
         {step === 3 && (
           <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">Step 3: Add menu items</CardTitle>
+            <CardHeader className={CARD_HEADER_CLASS}>
+              <CardTitle className="text-lg text-balance sm:text-xl">Step 3: Add menu items</CardTitle>
               <CardDescription>
                 Add a few dishes now — you can always add or update items later from the dashboard.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
+            <CardContent className={cn(CARD_CONTENT_CLASS, "space-y-6")}>
               <form
                 onSubmit={addMenuItem}
-                className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4"
+                className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5"
               >
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label>Dish name *</Label>
+                    <Label htmlFor="m-name">Dish name *</Label>
                     <Input
+                      id="m-name"
                       required
                       placeholder="e.g. Paneer Butter Masala"
+                      className={FIELD_CLASS}
                       value={itemName}
                       onChange={(e) => setItemName(e.target.value)}
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Price (₹ {currency}) *</Label>
+                    <Label htmlFor="m-price">Price (₹ {currency}) *</Label>
                     <Input
+                      id="m-price"
                       required
                       type="number"
                       inputMode="decimal"
                       min="1"
                       step="0.5"
                       placeholder="260"
-                      className="text-base sm:text-sm"
+                      className={FIELD_CLASS}
                       value={itemPrice}
                       onChange={(e) => setItemPrice(e.target.value)}
                     />
@@ -898,11 +923,12 @@ export default function OnboardingPage() {
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label>Category</Label>
+                    <Label htmlFor="m-category">Category</Label>
                     <select
+                      id="m-category"
                       value={itemCategoryId}
                       onChange={(e) => setItemCategoryId(e.target.value)}
-                      className="flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                      className={SELECT_CLASS}
                     >
                       <option value="">Uncategorized</option>
                       {categories.map((c) => (
@@ -913,13 +939,14 @@ export default function OnboardingPage() {
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Dietary type</Label>
+                    <Label htmlFor="m-diet">Dietary type</Label>
                     <select
+                      id="m-diet"
                       value={itemDiet}
                       onChange={(e) =>
                         setItemDiet(e.target.value as "VEG" | "NON_VEG" | "EGG")
                       }
-                      className="flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                      className={SELECT_CLASS}
                     >
                       <option value="VEG">Vegetarian</option>
                       <option value="NON_VEG">Non-Vegetarian</option>
@@ -929,9 +956,11 @@ export default function OnboardingPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Description (optional)</Label>
+                  <Label htmlFor="m-desc">Description (optional)</Label>
                   <Input
+                    id="m-desc"
                     placeholder="Short appetizing description..."
+                    className={FIELD_CLASS}
                     value={itemDesc}
                     onChange={(e) => setItemDesc(e.target.value)}
                   />
@@ -944,7 +973,7 @@ export default function OnboardingPage() {
                   label="Upload dish photo (optional)"
                 />
 
-                <Button type="submit" disabled={saving}>
+                <Button type="submit" disabled={saving} className="h-11 w-full sm:h-10 sm:w-auto">
                   <Plus className="h-4 w-4" />
                   Add Menu Item
                 </Button>
@@ -959,18 +988,18 @@ export default function OnboardingPage() {
                     {items.map((it) => (
                       <li
                         key={it.id}
-                        className="flex items-center justify-between px-4 py-3 text-sm"
+                        className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
                       >
-                        <div className="flex items-center gap-2.5">
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
                           <DietaryIndicator type={it.dietaryType} />
-                          <div>
-                            <p className="font-medium text-slate-900">{it.name}</p>
-                            <p className="text-xs text-slate-500">
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-slate-900">{it.name}</p>
+                            <p className="truncate text-xs text-slate-500">
                               {it.category?.name || "Uncategorized"}
                             </p>
                           </div>
                         </div>
-                        <span className="font-semibold text-slate-900">
+                        <span className="shrink-0 font-semibold tabular-nums text-slate-900">
                           {formatCurrency(it.price, currency)}
                         </span>
                       </li>
@@ -979,12 +1008,12 @@ export default function OnboardingPage() {
                 </div>
               )}
 
-              <div className="flex items-center justify-between pt-2">
-                <Button variant="outline" onClick={() => setStep(2)}>
+              <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:items-center sm:justify-between">
+                <Button variant="outline" onClick={() => setStep(2)} className="h-11 w-full sm:h-10 sm:w-auto">
                   <ArrowLeft className="h-4 w-4" />
                   Back
                 </Button>
-                <Button onClick={() => setStep(4)}>
+                <Button onClick={() => setStep(4)} className="h-11 w-full sm:h-10 sm:w-auto">
                   Continue to Tables &amp; QR
                   <ArrowRight className="h-4 w-4" />
                 </Button>
@@ -996,26 +1025,32 @@ export default function OnboardingPage() {
         {/* STEP 4: Tables & QR */}
         {step === 4 && (
           <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">Step 4: Add restaurant tables &amp; QR codes</CardTitle>
+            <CardHeader className={CARD_HEADER_CLASS}>
+              <CardTitle className="text-lg text-balance sm:text-xl">Step 4: Add restaurant tables &amp; QR codes</CardTitle>
               <CardDescription>
                 Each table gets its own permanent QR code that identifies the table when scanned.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
+            <CardContent className={cn(CARD_CONTENT_CLASS, "space-y-6")}>
               <form onSubmit={addTable} className="grid gap-3 sm:grid-cols-3">
                 <Input
+                  id="t-number"
+                  aria-label="Table number"
                   required
                   placeholder="Table number (e.g. 1, 2, A1)"
+                  className={FIELD_CLASS}
                   value={tableNumber}
                   onChange={(e) => setTableNumber(e.target.value)}
                 />
                 <Input
+                  id="t-label"
+                  aria-label="Optional table label"
                   placeholder="Optional label (e.g. Window Seat)"
+                  className={FIELD_CLASS}
                   value={tableLabel}
                   onChange={(e) => setTableLabel(e.target.value)}
                 />
-                <Button type="submit" disabled={saving}>
+                <Button type="submit" disabled={saving} className="h-11 w-full sm:h-10">
                   <Plus className="h-4 w-4" />
                   Add Table
                 </Button>
@@ -1054,12 +1089,12 @@ export default function OnboardingPage() {
                 ))}
               </div>
 
-              <div className="flex items-center justify-between pt-2">
-                <Button variant="outline" onClick={() => setStep(3)}>
+              <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:items-center sm:justify-between">
+                <Button variant="outline" onClick={() => setStep(3)} className="h-11 w-full sm:h-10 sm:w-auto">
                   <ArrowLeft className="h-4 w-4" />
                   Back
                 </Button>
-                <Button onClick={() => setStep(5)}>
+                <Button onClick={() => setStep(5)} className="h-11 w-full sm:h-10 sm:w-auto">
                   Review &amp; Publish
                   <ArrowRight className="h-4 w-4" />
                 </Button>
@@ -1071,51 +1106,51 @@ export default function OnboardingPage() {
         {/* STEP 5: Preview & Publish */}
         {step === 5 && (
           <Card>
-            <CardHeader>
-              <CardTitle className="text-xl">Step 5: Publish your digital menu</CardTitle>
+            <CardHeader className={CARD_HEADER_CLASS}>
+              <CardTitle className="text-lg text-balance sm:text-xl">Step 5: Publish your digital menu</CardTitle>
               <CardDescription>
                 Everything is set! Publish your menu so customers scanning your QR codes can browse
                 it immediately.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-xs font-medium text-slate-500">Categories</p>
-                  <p className="mt-1 text-2xl font-bold text-slate-900">{categories.length}</p>
+            <CardContent className={cn(CARD_CONTENT_CLASS, "space-y-6")}>
+              <div className="grid grid-cols-3 gap-2 sm:gap-4">
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 sm:p-4">
+                  <p className="text-[10px] font-medium leading-tight text-slate-500 sm:text-xs">Categories</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">{categories.length}</p>
                 </div>
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-xs font-medium text-slate-500">Menu Items</p>
-                  <p className="mt-1 text-2xl font-bold text-slate-900">{items.length}</p>
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 sm:p-4">
+                  <p className="text-[10px] font-medium leading-tight text-slate-500 sm:text-xs">Menu Items</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">{items.length}</p>
                 </div>
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                  <p className="text-xs font-medium text-slate-500">Table QR Codes</p>
-                  <p className="mt-1 text-2xl font-bold text-slate-900">{tables.length}</p>
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 sm:p-4">
+                  <p className="text-[10px] font-medium leading-tight text-slate-500 sm:text-xs">Table QR codes</p>
+                  <p className="mt-1 text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">{tables.length}</p>
                 </div>
               </div>
 
               <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-4 text-sm text-slate-700">
                 <p className="font-semibold text-slate-900">Your public menu link:</p>
-                <p className="mt-1 font-mono text-xs text-[#E15A2B]">/menu/{slug}</p>
+                <p className="mt-1 break-all font-mono text-xs text-[#E15A2B]">/menu/{slug}</p>
                 <p className="mt-2 text-xs text-slate-500">
                   Your 14-day Free Trial is active. You can customize templates, download printable
                   PDFs, and track QR scans from your dashboard anytime.
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                <Button variant="outline" onClick={() => setStep(4)}>
+              <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:items-center sm:justify-between">
+                <Button variant="outline" onClick={() => setStep(4)} className="h-11 w-full sm:h-10 sm:w-auto">
                   <ArrowLeft className="h-4 w-4" />
                   Back
                 </Button>
-                <div className="flex items-center gap-3">
-                  <Button variant="outline" asChild>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <Button variant="outline" asChild className="h-11 w-full sm:h-10 sm:w-auto">
                     <Link href="/dashboard/appearance">
                       Preview Templates
                       <ExternalLink className="h-4 w-4" />
                     </Link>
                   </Button>
-                  <Button onClick={handlePublish} disabled={saving}>
+                  <Button onClick={handlePublish} disabled={saving} className="h-11 w-full sm:h-10 sm:w-auto">
                     {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                     Publish Digital Menu
                   </Button>

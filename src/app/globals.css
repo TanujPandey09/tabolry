@@ -78,20 +78,6 @@ html.lenis body {
 }
 
 /* Subtle GPU micro-animations */
-@keyframes float-gentle {
-  0%, 100% {
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    transform: translate3d(0, -5px, 0);
-  }
-}
-
-.animate-float-gentle {
-  animation: float-gentle 5s ease-in-out infinite;
-  will-change: transform;
-}
-
 @keyframes auth-progress-slide {
   0% {
     transform: translateX(-100%);
@@ -110,9 +96,13 @@ html.lenis body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-float-gentle,
-  .auth-progress-bar {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 
@@ -172,6 +162,9 @@ button, a, [role="button"] {
   padding-left: max(env(safe-area-inset-left), 1rem);
   padding-right: max(env(safe-area-inset-right), 1rem);
 }
+.safe-area-pb-16 {
+  padding-bottom: max(4rem, env(safe-area-inset-bottom));
+}
 
 /* Minimum touch target 44x44 for mobile accessibility */
 .touch-target {
@@ -211,12 +204,3 @@ button, a, [role="button"] {
   }
 }
 
-/* Reduce motion on small screens to preserve performance */
-@media (max-width: 640px) {
-  .reduce-motion-mobile,
-  .reduce-motion-mobile * {
-    animation-duration: 0.01s !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01s !important;
-  }
-}

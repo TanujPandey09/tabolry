@@ -365,7 +365,7 @@ export default function AppearancePage() {
                   type="color"
                   value={primaryColor}
                   onChange={(e) => setPrimaryColor(e.target.value)}
-                  className="h-10 w-12 shrink-0 cursor-pointer rounded-xl border border-stone-200 bg-white p-1"
+                  className="h-10 w-12 shrink-0 cursor-pointer rounded-xl bg-[#FAF8F5] p-1"
                   aria-label="Custom accent color picker"
                 />
                 <div className="flex-1">

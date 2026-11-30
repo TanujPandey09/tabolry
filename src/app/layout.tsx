@@ -30,11 +30,11 @@ const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://www.tablory.online";
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
   title: {
-    default: "Tablory — Every Table Has a Story. Serve It Faster.",
+    default: "Tablory — QR Menu & Table Ordering Software for Restaurants",
     template: "%s | Tablory",
   },
   description:
-    "Create, customize, and publish mobile-first QR digital menus with table-level ordering, instant UPI payments, and real-time kitchen alerts.",
+    "Create digital QR menus, receive table orders, manage your kitchen, and accept direct UPI payments with Tablory. Start your 14-day free trial.",
   alternates: {
     canonical: "/",
   },
@@ -53,26 +53,27 @@ export const metadata: Metadata = {
     apple: "/assets/favicon.png?v=2",
   },
   openGraph: {
-    title: "Tablory — Every Table Has a Story. Serve It Faster.",
+    title: "Tablory — QR Menu & Table Ordering Software for Restaurants",
     description:
-      "Mobile-first QR digital menus, table-level ordering, instant UPI payments, and live kitchen alerts.",
+      "Create digital QR menus, receive table orders, manage your kitchen, and accept direct UPI payments with Tablory. Start your 14-day free trial.",
     url: APP_URL,
     siteName: "Tablory",
     type: "website",
+    locale: "en_IN",
     images: [
       {
         url: "/assets/og-image.png",
-        width: 1200,
-        height: 630,
-        alt: "Tablory — QR Digital Menus & Table Ordering",
+        width: 1734,
+        height: 907,
+        alt: "Tablory — QR Digital Menus & Table Ordering for Restaurants",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Tablory — Every Table Has a Story. Serve It Faster.",
+    title: "Tablory — QR Menu & Table Ordering Software for Restaurants",
     description:
-      "Mobile-first QR digital menus, table-level ordering, instant UPI payments, and live kitchen alerts.",
+      "Create digital QR menus, receive table orders, manage your kitchen, and accept direct UPI payments with Tablory. Start your 14-day free trial.",
     images: ["/assets/og-image.png"],
   },
 };

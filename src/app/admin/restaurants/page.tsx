@@ -469,7 +469,7 @@ export default function AdminRestaurantsPage() {
                           status: e.target.value as "ACTIVE" | "SUSPENDED" | "INACTIVE",
                         })
                       }
-                      className="flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                      className="h-10 w-full rounded-lg bg-[#FAF8F5] px-3 text-sm text-stone-900 transition-colors hover:bg-stone-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
                     >
                       <option value="ACTIVE">ACTIVE</option>
                       <option value="SUSPENDED">SUSPENDED (hides public menu)</option>
@@ -482,7 +482,7 @@ export default function AdminRestaurantsPage() {
                     <select
                       value={form.planId}
                       onChange={(e) => setForm({ ...form, planId: e.target.value })}
-                      className="flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                      className="h-10 w-full rounded-lg bg-[#FAF8F5] px-3 text-sm text-stone-900 transition-colors hover:bg-stone-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
                     >
                       {plans.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -504,7 +504,7 @@ export default function AdminRestaurantsPage() {
                           subscriptionStatus: e.target.value as typeof form.subscriptionStatus,
                         })
                       }
-                      className="flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                      className="h-10 w-full rounded-lg bg-[#FAF8F5] px-3 text-sm text-stone-900 transition-colors hover:bg-stone-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
                     >
                       <option value="TRIALING">TRIALING</option>
                       <option value="ACTIVE">ACTIVE</option>
@@ -524,7 +524,7 @@ export default function AdminRestaurantsPage() {
                           billingCycle: e.target.value as "TRIAL" | "MONTHLY" | "YEARLY",
                         })
                       }
-                      className="flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                      className="h-10 w-full rounded-lg bg-[#FAF8F5] px-3 text-sm text-stone-900 transition-colors hover:bg-stone-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
                     >
                       <option value="TRIAL">TRIAL</option>
                       <option value="MONTHLY">MONTHLY</option>

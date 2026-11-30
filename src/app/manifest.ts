@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Tablory — Digital QR Menu & Hospitality OS",
+    name: "Tablory — QR Menus & Table Ordering",
     short_name: "Tablory",
     description:
-      "Mobile-first QR digital menus, table ordering, instant UPI payments, and live kitchen alerts.",
+      "Digital QR menus, table ordering, kitchen orders, and direct UPI payments for restaurants.",
     start_url: "/dashboard",
     display: "standalone",
     orientation: "portrait-primary",
@@ -14,7 +14,7 @@ export default function manifest(): MetadataRoute.Manifest {
     icons: [
       {
         src: "/assets/favicon.png",
-        sizes: "192x192",
+        sizes: "512x512",
         type: "image/png",
         purpose: "any",
       },

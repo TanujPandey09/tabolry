@@ -224,7 +224,7 @@ export function DishSalesTracker({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search dish..."
-                  className="h-9 w-full rounded-xl border border-stone-200 bg-white pl-8 pr-7 text-xs font-medium text-stone-900 placeholder:text-stone-400 focus:border-[#E15A2B] focus:outline-none"
+                  className="h-9 w-full rounded-xl bg-[#FAF8F5] pl-8 pr-7 text-xs font-medium text-stone-900 placeholder:text-stone-400 transition-colors hover:bg-stone-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
                 />
                 {search && (
                   <button

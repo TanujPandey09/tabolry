@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import path from "path";
-import { mkdir, writeFile } from "fs/promises";
+import { mkdir, unlink, writeFile } from "fs/promises";
 import { ApiError } from "@/lib/tenant";
 
 const MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
@@ -182,4 +182,127 @@ export async function uploadRestaurantImage(
     url: `/uploads/${safeTenantDir}/${filename}`,
     provider: "local",
   };
+}
+
+export function isOwnedRestaurantImageUrl(url: string, tenantId: string): boolean {
+  const scope = tenantId.replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!scope || !url) return false;
+
+  if (url.includes(`/menuqr/${scope}/`)) return true;
+  if (url.startsWith(`/uploads/${scope}/`)) return true;
+
+  const supabaseBase = process.env.SUPABASE_URL?.replace(/\/$/, "");
+  if (supabaseBase && url.startsWith(`${supabaseBase}/storage/v1/object/public/`)) {
+    const afterBucket = url.slice(`${supabaseBase}/storage/v1/object/public/`.length);
+    return afterBucket.startsWith(`${scope}/`) || afterBucket.includes(`/${scope}/`);
+  }
+
+  return false;
+}
+
+export async function deleteRestaurantImage(url: string, tenantId: string): Promise<void> {
+  const scope = tenantId.replace(/[^a-zA-Z0-9_-]/g, "");
+  if (!scope || !isOwnedRestaurantImageUrl(url, tenantId)) {
+    throw new ApiError(403, "You cannot delete this image.", "FORBIDDEN_IMAGE");
+  }
+
+  const provider = (process.env.STORAGE_PROVIDER || "local").toLowerCase();
+
+  if (
+    provider === "cloudinary" &&
+    process.env.CLOUDINARY_CLOUD_NAME &&
+    process.env.CLOUDINARY_API_KEY &&
+    process.env.CLOUDINARY_API_SECRET
+  ) {
+    const marker = "/menuqr/";
+    const markerIndex = url.indexOf(marker);
+    if (markerIndex < 0) {
+      throw new ApiError(400, "Invalid Cloudinary image URL.", "INVALID_IMAGE_URL");
+    }
+    const publicId = decodeURIComponent(
+      url.slice(markerIndex + marker.length).split("?")[0].replace(/\.[^.]+$/, "")
+    );
+    const timestamp = Math.floor(Date.now() / 1000);
+    const signature = crypto
+      .createHash("sha1")
+      .update(`public_id=${publicId}&timestamp=${timestamp}${process.env.CLOUDINARY_API_SECRET}`)
+      .digest("hex");
+
+    const formData = new FormData();
+    formData.append("public_id", publicId);
+    formData.append("timestamp", String(timestamp));
+    formData.append("api_key", process.env.CLOUDINARY_API_KEY);
+    formData.append("signature", signature);
+
+    const res = await fetch(
+      `https://api.cloudinary.com/v1_1/${process.env.CLOUDINARY_CLOUD_NAME}/image/destroy`,
+      { method: "POST", body: formData, signal: AbortSignal.timeout(10000) }
+    );
+    if (!res.ok) {
+      throw new ApiError(502, "Failed to delete image from Cloudinary.", "DELETE_FAILED");
+    }
+    return;
+  }
+
+  if (provider === "cloudinary") {
+    throw new ApiError(
+      500,
+      "Cloudinary storage is selected but credentials are incomplete.",
+      "STORAGE_NOT_CONFIGURED"
+    );
+  }
+
+  if (
+    provider === "supabase" &&
+    process.env.SUPABASE_URL &&
+    process.env.SUPABASE_SERVICE_ROLE_KEY
+  ) {
+    const base = process.env.SUPABASE_URL.replace(/\/$/, "");
+    const prefix = `${base}/storage/v1/object/public/`;
+    if (!url.startsWith(prefix)) {
+      throw new ApiError(400, "Invalid Supabase image URL.", "INVALID_IMAGE_URL");
+    }
+    const bucket = process.env.SUPABASE_STORAGE_BUCKET || "menu-images";
+    const objectPath = url.slice(prefix.length).split("?")[0];
+    if (!objectPath.startsWith(`${bucket}/${scope}/`)) {
+      throw new ApiError(403, "You cannot delete this image.", "FORBIDDEN_IMAGE");
+    }
+
+    const res = await fetch(`${base}/storage/v1/object/${objectPath}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${process.env.SUPABASE_SERVICE_ROLE_KEY}` },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) {
+      throw new ApiError(502, "Failed to delete image from Supabase Storage.", "DELETE_FAILED");
+    }
+    return;
+  }
+
+  if (provider === "supabase") {
+    throw new ApiError(
+      500,
+      "Supabase storage is selected but SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY is missing.",
+      "STORAGE_NOT_CONFIGURED"
+    );
+  }
+
+  const isProduction =
+    process.env.NODE_ENV === "production" || process.env.VERCEL === "1";
+  if (isProduction) {
+    throw new ApiError(
+      500,
+      "Local image storage is disabled in production. Configure Cloudinary or Supabase Storage.",
+      "STORAGE_NOT_CONFIGURED"
+    );
+  }
+
+  if (!url.startsWith(`/uploads/${scope}/`)) {
+    throw new ApiError(400, "Invalid local image URL.", "INVALID_IMAGE_URL");
+  }
+  const filename = path.basename(url.split("?")[0]);
+  if (!/^[a-zA-Z0-9._-]+$/.test(filename)) {
+    throw new ApiError(400, "Invalid image filename.", "INVALID_IMAGE_URL");
+  }
+  await unlink(path.join(process.cwd(), "public", "uploads", scope, filename)).catch(() => undefined);
 }

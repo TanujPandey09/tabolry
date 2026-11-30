@@ -13,6 +13,15 @@ interface ImageUploadProps {
   aspectHint?: string;
 }
 
+async function deleteUploadedImage(url: string) {
+  const res = await fetch("/api/upload", {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url }),
+  });
+  if (!res.ok) throw new Error("Delete failed");
+}
+
 export function ImageUpload({
   value,
   onChange,
@@ -95,10 +104,21 @@ export function ImageUpload({
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => onChange("")}
+                disabled={uploading}
+                aria-label="Delete uploaded image"
+                className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                onClick={async () => {
+                  const previousUrl = value;
+                  onChange("");
+                  try {
+                    await deleteUploadedImage(previousUrl);
+                  } catch {
+                    toast.error("Could not delete uploaded image");
+                  }
+                }}
               >
                 <X className="h-3.5 w-3.5" />
-                Remove
+                Delete
               </Button>
             </div>
           </div>

@@ -1,12 +1,14 @@
 "use client";
 
 import * as React from "react";
+import Image from "next/image";
 import {
   Search,
   MapPin,
   Phone,
   Utensils,
   X,
+  Eye,
   Share2,
   Bookmark,
   BookmarkCheck,
@@ -17,6 +19,7 @@ import {
   Sparkles,
   CheckCircle2,
   XCircle,
+  ArrowLeft,
   ChevronRight,
   Trash2,
   ShoppingBag,
@@ -39,6 +42,7 @@ import { toast } from "sonner";
 import { chimeEngine } from "@/lib/audio-chime";
 import { formatCurrency, formatWhatsAppPhone, cn } from "@/lib/utils";
 import { validateAndNormalizeIndianPhone } from "@/lib/phone";
+import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { DietaryIndicator } from "@/components/ui/states";
 import {
   Dialog,
@@ -155,6 +159,7 @@ export function PublicMenuView({
     (PublicMenuItem & { categoryName: string }) | null
   >(null);
   const [activeDishPhotoIdx, setActiveDishPhotoIdx] = React.useState(0);
+  const [photoViewerOpen, setPhotoViewerOpen] = React.useState(false);
   const [menuDrawerOpen, setMenuDrawerOpen] = React.useState(false);
   const [infoOpen, setInfoOpen] = React.useState(false);
   const [shortlistOpen, setShortlistOpen] = React.useState(false);
@@ -181,6 +186,43 @@ export function PublicMenuView({
   const [upiRefInput, setUpiRefInput] = React.useState("");
   const [copiedUpi, setCopiedUpi] = React.useState(false);
   const [payingNow, setPayingNow] = React.useState(false);
+  const dishThumbRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
+  const selectedDishPhotos = React.useMemo(() => {
+    if (!selectedDish) return [] as string[];
+    return [
+      ...(selectedDish.imageUrl ? [selectedDish.imageUrl] : []),
+      ...(selectedDish.galleryImages || []),
+    ];
+  }, [selectedDish]);
+
+  React.useEffect(() => {
+    dishThumbRefs.current[activeDishPhotoIdx]?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+      inline: "center",
+    });
+  }, [activeDishPhotoIdx]);
+
+  React.useEffect(() => {
+    if (!photoViewerOpen || selectedDishPhotos.length === 0) return;
+    const total = selectedDishPhotos.length;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setPhotoViewerOpen(false);
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        const direction = event.key === "ArrowLeft" ? -1 : 1;
+        setActiveDishPhotoIdx((current) => (current + direction + total) % total);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [photoViewerOpen, selectedDishPhotos.length]);
 
   // Restore saved delivery info from localStorage
   React.useEffect(() => {
@@ -678,6 +720,20 @@ export function PublicMenuView({
     }
   }
 
+  function changeDishPhoto(direction: number) {
+    const total = selectedDishPhotos.length;
+    if (!total) return;
+    setActiveDishPhotoIdx((current) => (current + direction + total) % total);
+  }
+
+  function getCategoryPreview(category: PublicMenuCategory): string | null {
+    for (const item of category.menuItems) {
+      if (item.imageUrl) return item.imageUrl;
+      if (item.galleryImages?.length) return item.galleryImages[0];
+    }
+    return null;
+  }
+
   function jumpToCategory(catId: string) {
     setActiveCategoryId("ALL");
     setMenuDrawerOpen(false);
@@ -883,7 +939,7 @@ export function PublicMenuView({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search dishes..."
-                className="h-9 sm:h-10 w-full rounded-xl border border-slate-200 bg-slate-50 pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#E15A2B] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E15A2B]/20"
+                className="h-9 sm:h-10 w-full rounded-xl bg-slate-100 pl-9 pr-8 text-sm text-slate-900 placeholder:text-slate-400 transition-colors hover:bg-slate-200/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#E15A2B]/20"
               />
               {search && (
                 <button
@@ -1037,25 +1093,38 @@ export function PublicMenuView({
               >
                 Full Menu ({allItemsFlat.length})
               </button>
-              {nonEmptyCategories.map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setActiveCategoryId(cat.id)}
-                  className={cn(
-                    "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer border",
-                    activeCategoryId === cat.id
-                      ? "text-white border-transparent shadow-xs"
-                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                  )}
-                  style={
-                    activeCategoryId === cat.id ? { backgroundColor: accent } : undefined
-                  }
-                >
-                  {cat.name}
-                  <span className="ml-1 opacity-75">({cat.menuItems.length})</span>
-                </button>
-              ))}
+              {nonEmptyCategories.map((cat) => {
+                const preview = getCategoryPreview(cat);
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setActiveCategoryId(cat.id)}
+                    className={cn(
+                      "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer",
+                      activeCategoryId === cat.id
+                        ? "text-white shadow-xs"
+                        : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    )}
+                    style={
+                      activeCategoryId === cat.id ? { backgroundColor: accent } : undefined
+                    }
+                  >
+                    {preview && (
+                      <Image
+                        src={preview}
+                        alt=""
+                        aria-hidden="true"
+                        width={20}
+                        height={20}
+                        className="h-5 w-5 shrink-0 rounded-full object-cover"
+                      />
+                    )}
+                    <span>{cat.name}</span>
+                    <span className="opacity-75">({cat.menuItems.length})</span>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>
@@ -1145,6 +1214,7 @@ export function PublicMenuView({
                       key={item.id}
                       onClick={() => {
                         setActiveDishPhotoIdx(0);
+                        setPhotoViewerOpen(false);
                         setSelectedDish({ ...item, categoryName: cat.name });
                       }}
                       role="button"
@@ -1152,6 +1222,8 @@ export function PublicMenuView({
                       onKeyDown={(e) => {
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
+                          setActiveDishPhotoIdx(0);
+                          setPhotoViewerOpen(false);
                           setSelectedDish({ ...item, categoryName: cat.name });
                         }
                       }}
@@ -1416,15 +1488,20 @@ export function PublicMenuView({
       )}
 
       {/* Dish Detail Modal */}
-      <Dialog open={!!selectedDish} onOpenChange={(open) => !open && setSelectedDish(null)}>
+      <Dialog
+        open={!!selectedDish}
+        onOpenChange={(open) => {
+          if (!open) {
+            setSelectedDish(null);
+            setPhotoViewerOpen(false);
+          }
+        }}
+      >
         <DialogContent className="max-w-md overflow-hidden p-0">
           {selectedDish && (
             <div>
               {(() => {
-                const dishPhotos = [
-                  ...(selectedDish.imageUrl ? [selectedDish.imageUrl] : []),
-                  ...(selectedDish.galleryImages || []),
-                ];
+                const dishPhotos = selectedDishPhotos;
                 const currentPhoto = dishPhotos[activeDishPhotoIdx] || dishPhotos[0];
 
                 if (dishPhotos.length === 0) {
@@ -1450,6 +1527,35 @@ export function PublicMenuView({
                           !selectedDish.isAvailable && "grayscale"
                         )}
                       />
+                      <button
+                        type="button"
+                        onClick={() => setPhotoViewerOpen(true)}
+                        aria-label="View photo full screen"
+                        className="absolute right-2 top-2 z-10 inline-flex items-center gap-1.5 rounded-full bg-stone-950/65 px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-stone-950/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 cursor-pointer"
+                      >
+                        <Eye className="h-4 w-4" />
+                        Full screen
+                      </button>
+                      {dishPhotos.length > 1 && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => changeDishPhoto(-1)}
+                            aria-label="Previous dish photo"
+                            className="absolute left-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-stone-950/65 text-white transition hover:bg-stone-950/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 cursor-pointer"
+                          >
+                            <ArrowLeft className="h-5 w-5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => changeDishPhoto(1)}
+                            aria-label="Next dish photo"
+                            className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-stone-950/65 text-white transition hover:bg-stone-950/85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 cursor-pointer"
+                          >
+                            <ChevronRight className="h-5 w-5" />
+                          </button>
+                        </>
+                      )}
                       {dishPhotos.length > 1 && (
                         <span className="absolute right-3 bottom-3 rounded-full bg-stone-950/75 px-2.5 py-0.5 text-[11px] font-bold text-white backdrop-blur-xs">
                           {activeDishPhotoIdx + 1} / {dishPhotos.length}
@@ -1464,14 +1570,17 @@ export function PublicMenuView({
                       )}
                     </div>
                     {dishPhotos.length > 1 && (
-                      <div className="flex gap-2 overflow-x-auto bg-white px-4 py-2.5 border-b border-stone-100">
+                      <div className="flex snap-x snap-mandatory gap-2 overflow-x-auto bg-white px-4 py-2.5 border-b border-stone-100 scroll-smooth">
                         {dishPhotos.map((photoUrl, idx) => (
                           <button
                             key={`${photoUrl}-${idx}`}
+                            ref={(el) => {
+                              dishThumbRefs.current[idx] = el;
+                            }}
                             type="button"
                             onClick={() => setActiveDishPhotoIdx(idx)}
                             className={cn(
-                              "h-12 w-12 shrink-0 overflow-hidden rounded-lg border-2 transition cursor-pointer",
+                              "h-12 w-12 shrink-0 snap-center overflow-hidden rounded-lg border-2 transition cursor-pointer",
                               idx === activeDishPhotoIdx
                                 ? "border-[#E15A2B] ring-2 ring-[#E15A2B]/25"
                                 : "border-transparent opacity-65 hover:opacity-100"
@@ -1571,6 +1680,95 @@ export function PublicMenuView({
           )}
         </DialogContent>
       </Dialog>
+
+      <DialogPrimitive.Root open={photoViewerOpen} onOpenChange={setPhotoViewerOpen}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Overlay className="fixed inset-0 z-[100] bg-black" />
+          <DialogPrimitive.Content className="fixed inset-0 z-[101] flex h-[100dvh] w-full flex-col bg-black text-white outline-none">
+            <DialogPrimitive.Title className="sr-only">
+              {selectedDish?.name || "Dish"} photos
+            </DialogPrimitive.Title>
+            <DialogPrimitive.Description className="sr-only">
+              Use the arrow buttons or your keyboard to view all dish photos.
+            </DialogPrimitive.Description>
+            <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
+              <p className="min-w-0 truncate text-sm font-bold">{selectedDish?.name}</p>
+              <div className="flex shrink-0 items-center gap-2">
+                {selectedDishPhotos.length > 1 && (
+                  <span className="text-xs font-semibold tabular-nums text-white/70">
+                    {activeDishPhotoIdx + 1} / {selectedDishPhotos.length}
+                  </span>
+                )}
+                <DialogPrimitive.Close
+                  aria-label="Close full screen photo"
+                  className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 cursor-pointer"
+                >
+                  <X className="h-5 w-5" />
+                </DialogPrimitive.Close>
+              </div>
+            </div>
+            <div className="relative flex min-h-0 flex-1 items-center justify-center px-4 pb-3 sm:px-16">
+              {selectedDishPhotos.length > 0 && (
+                <Image
+                  key={selectedDishPhotos[activeDishPhotoIdx]}
+                  src={selectedDishPhotos[activeDishPhotoIdx] || selectedDishPhotos[0]}
+                  alt={`${selectedDish?.name || "Dish"} photo ${activeDishPhotoIdx + 1}`}
+                  width={1400}
+                  height={1400}
+                  className="max-h-full max-w-full object-contain"
+                />
+              )}
+              {selectedDishPhotos.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => changeDishPhoto(-1)}
+                    aria-label="Previous full screen photo"
+                    className="absolute left-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white transition hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 cursor-pointer sm:left-5"
+                  >
+                    <ArrowLeft className="h-6 w-6" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => changeDishPhoto(1)}
+                    aria-label="Next full screen photo"
+                    className="absolute right-2 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white transition hover:bg-black/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 cursor-pointer sm:right-5"
+                  >
+                    <ChevronRight className="h-6 w-6" />
+                  </button>
+                </>
+              )}
+            </div>
+            {selectedDishPhotos.length > 1 && (
+              <div className="flex gap-2 overflow-x-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:justify-center">
+                {selectedDishPhotos.map((photoUrl, idx) => (
+                  <button
+                    key={`${photoUrl}-${idx}`}
+                    type="button"
+                    onClick={() => setActiveDishPhotoIdx(idx)}
+                    aria-label={`View photo ${idx + 1}`}
+                    className={cn(
+                      "h-12 w-12 shrink-0 snap-center overflow-hidden rounded-lg border-2 transition cursor-pointer",
+                      idx === activeDishPhotoIdx
+                        ? "border-white"
+                        : "border-transparent opacity-60 hover:opacity-100"
+                    )}
+                  >
+                    <Image
+                      src={photoUrl}
+                      alt=""
+                      aria-hidden="true"
+                      width={48}
+                      height={48}
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                ))}
+              </div>
+            )}
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
 
       {/* Complete Table Order / Checkout Bottom Sheet (Mobile-First, Pixel-Perfect) */}
       <Dialog open={orderModalOpen} onOpenChange={setOrderModalOpen}>
@@ -1844,7 +2042,7 @@ export function PublicMenuView({
                         value={deliveryAddress}
                         onChange={(e) => setDeliveryAddress(e.target.value)}
                         placeholder="e.g. Hostel 4, Room 312 or Tower B, Flat 402"
-                        className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-600/20"
+                        className="w-full rounded-xl bg-[#FAF8F5] px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 transition-colors hover:bg-stone-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-600/20"
                       />
                     </div>
 
@@ -1857,7 +2055,7 @@ export function PublicMenuView({
                         value={deliveryNotes}
                         onChange={(e) => setDeliveryNotes(e.target.value)}
                         placeholder="e.g. Call when outside hostel gate, leave at security"
-                        className="w-full rounded-xl border border-stone-200 bg-white px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 focus:border-purple-600 focus:outline-none focus:ring-2 focus:ring-purple-600/20"
+                        className="w-full rounded-xl bg-[#FAF8F5] px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 transition-colors hover:bg-stone-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-purple-600/20"
                       />
                     </div>
                   </div>
@@ -1874,7 +2072,7 @@ export function PublicMenuView({
                       value={orderNotes}
                       onChange={(e) => setOrderNotes(e.target.value)}
                       placeholder="e.g. Less spicy, extra crispy, no onions..."
-                      className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:bg-white focus:border-[#E15A2B] focus:outline-none focus:ring-2 focus:ring-[#E15A2B]/20"
+                      className="w-full rounded-xl bg-[#FAF8F5] px-3 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 transition-colors hover:bg-stone-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
                     />
                   </div>
 
@@ -1888,7 +2086,7 @@ export function PublicMenuView({
                         value={customerName}
                         onChange={(e) => setCustomerName(e.target.value)}
                         placeholder="Guest name"
-                        className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:bg-white focus:border-[#E15A2B] focus:outline-none focus:ring-2 focus:ring-[#E15A2B]/20"
+                        className="w-full rounded-xl bg-[#FAF8F5] px-3 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 transition-colors hover:bg-stone-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
                       />
                     </div>
                     <div>
@@ -1924,10 +2122,10 @@ export function PublicMenuView({
                           }}
                           placeholder="98765 43210"
                           className={cn(
-                            "w-full rounded-xl border bg-stone-50 pl-11 pr-3 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 focus:bg-white focus:outline-none focus:ring-2 tabular-nums font-medium",
+                            "w-full rounded-xl pl-11 pr-3 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 transition-colors focus:outline-none focus:ring-2 tabular-nums font-medium",
                             customerPhone.length > 0 && !validateAndNormalizeIndianPhone(customerPhone).isValid
-                              ? "border-amber-400 focus:border-amber-500 focus:ring-amber-200"
-                              : "border-stone-200 focus:border-[#E15A2B] focus:ring-[#E15A2B]/20"
+                              ? "bg-amber-50 ring-2 ring-amber-200 focus:bg-amber-50 focus:ring-amber-300"
+                              : "bg-[#FAF8F5] hover:bg-stone-100 focus:bg-white focus:ring-brand/20"
                           )}
                         />
                       </div>
@@ -2304,7 +2502,7 @@ export function PublicMenuView({
                                 value={upiRefInput}
                                 onChange={(e) => setUpiRefInput(e.target.value)}
                                 placeholder="Optional: Last 4 digits of UTR / Ref No."
-                                className="w-full rounded-xl border border-stone-200 bg-stone-50 px-3 py-2 text-xs text-stone-900 placeholder:text-stone-400 focus:bg-white focus:border-[#E15A2B] focus:outline-none"
+                                className="w-full rounded-xl bg-[#FAF8F5] px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 transition-colors hover:bg-stone-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
                               />
                               <button
                                 type="button"
@@ -2401,21 +2599,38 @@ export function PublicMenuView({
             <DialogDescription>Quickly jump to any section of the menu</DialogDescription>
           </DialogHeader>
           <ul className="divide-y divide-slate-100">
-            {nonEmptyCategories.map((cat) => (
-              <li key={cat.id}>
-                <button
-                  type="button"
-                  onClick={() => jumpToCategory(cat.id)}
-                  className="flex w-full items-center justify-between py-3 text-left text-sm font-medium text-slate-800 transition hover:text-[#E15A2B] cursor-pointer"
-                >
-                  <span>{cat.name}</span>
-                  <span className="inline-flex items-center gap-1 text-xs text-slate-400">
-                    {cat.menuItems.length}
-                    <ChevronRight className="h-4 w-4" />
-                  </span>
-                </button>
-              </li>
-            ))}
+            {nonEmptyCategories.map((cat) => {
+              const preview = getCategoryPreview(cat);
+              return (
+                <li key={cat.id}>
+                  <button
+                    type="button"
+                    onClick={() => jumpToCategory(cat.id)}
+                    className="flex w-full items-center gap-3 py-3 text-left text-sm font-medium text-slate-800 transition hover:text-[#E15A2B] cursor-pointer"
+                  >
+                    {preview ? (
+                      <Image
+                        src={preview}
+                        alt=""
+                        aria-hidden="true"
+                        width={44}
+                        height={44}
+                        className="h-11 w-11 shrink-0 rounded-xl object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-400">
+                        <Utensils className="h-5 w-5" />
+                      </span>
+                    )}
+                    <span className="min-w-0 flex-1 truncate">{cat.name}</span>
+                    <span className="inline-flex shrink-0 items-center gap-1 text-xs text-slate-400">
+                      {cat.menuItems.length}
+                      <ChevronRight className="h-4 w-4" />
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </DialogContent>
       </Dialog>

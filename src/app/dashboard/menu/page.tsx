@@ -701,7 +701,7 @@ export default function MenuManagementPage() {
                   id="item-cat"
                   value={form.categoryId}
                   onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
-                  className="flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                  className="h-10 w-full rounded-lg bg-[#FAF8F5] px-3 text-sm text-stone-900 transition-colors hover:bg-stone-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
                 >
                   <option value="">Uncategorized</option>
                   {categories.map((c) => (
@@ -722,7 +722,7 @@ export default function MenuManagementPage() {
                       dietaryType: e.target.value as "VEG" | "NON_VEG" | "EGG",
                     })
                   }
-                  className="flex h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+                  className="h-10 w-full rounded-lg bg-[#FAF8F5] px-3 text-sm text-stone-900 transition-colors hover:bg-stone-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
                 >
                   <option value="VEG">Vegetarian</option>
                   <option value="NON_VEG">Non-Vegetarian</option>
