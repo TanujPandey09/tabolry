@@ -32,6 +32,7 @@ import {
   onboardingMenuItemSchema,
   onboardingTableSchema,
 } from "@/lib/validators";
+import { validateAndNormalizeIndianPhone } from "@/lib/phone";
 import { formatCurrency, slugify, cn } from "@/lib/utils";
 
 const STEPS = [
@@ -210,12 +211,13 @@ export default function OnboardingPage() {
 
     setSaving(true);
     try {
+      const normalizedPhone = validateAndNormalizeIndianPhone(parsed.data.phone).normalized || parsed.data.phone;
       const payload = {
         name: parsed.data.name,
         slug: parsed.data.slug,
         logoUrl,
         description,
-        phone: parsed.data.phone,
+        phone: normalizedPhone,
         address,
         city: parsed.data.city,
         state: parsed.data.state || "",
@@ -575,9 +577,25 @@ export default function OnboardingPage() {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor="r-phone">
-                      Phone number <span className="text-brand">*</span>
-                    </Label>
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="r-phone">
+                        Phone number <span className="text-brand">*</span>
+                      </Label>
+                      {phone.trim().length > 0 && (
+                        <span
+                          className={cn(
+                            "text-xs font-medium",
+                            validateAndNormalizeIndianPhone(phone).isValid
+                              ? "text-emerald-600"
+                              : "text-stone-400"
+                          )}
+                        >
+                          {validateAndNormalizeIndianPhone(phone).isValid
+                            ? "✓ Valid 10-digit mobile"
+                            : "10-digit Indian number (starts 6-9)"}
+                        </span>
+                      )}
+                    </div>
                     <Input
                       id="r-phone"
                       type="tel"
@@ -589,6 +607,17 @@ export default function OnboardingPage() {
                       onChange={(e) => {
                         clearFieldError("phone");
                         setPhone(e.target.value.replace(/[^0-9+\s\-()]/g, ""));
+                      }}
+                      onBlur={() => {
+                        if (phone.trim()) {
+                          const check = validateAndNormalizeIndianPhone(phone);
+                          if (!check.isValid) {
+                            setFieldErrors((prev) => ({ ...prev, phone: check.error || "Invalid phone number." }));
+                          } else {
+                            clearFieldError("phone");
+                            setPhone(check.formatted);
+                          }
+                        }
                       }}
                     />
                     {fieldErrors.phone && (

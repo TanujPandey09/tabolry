@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { validateUpiIdFormat } from "@/lib/upi";
+import { validateAndNormalizeIndianPhone } from "@/lib/phone";
 
 export const registerSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
@@ -54,7 +55,21 @@ export const createRestaurantSchema = z.object({
   logoUrl: safeImageUrlSchema.optional().nullable(),
   coverImageUrl: safeImageUrlSchema.optional().nullable(),
   description: z.string().trim().max(500).optional().nullable(),
-  phone: z.string().trim().max(25).optional().nullable(),
+  phone: z
+    .string()
+    .trim()
+    .superRefine((v, ctx) => {
+      if (!v) return;
+      const res = validateAndNormalizeIndianPhone(v);
+      if (!res.isValid) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: res.error || "Enter a valid 10-digit Indian mobile number",
+        });
+      }
+    })
+    .optional()
+    .nullable(),
   whatsappNumber: z.string().trim().max(25).optional().nullable(),
   upiId: z
     .string()
@@ -179,11 +194,15 @@ export const onboardingRestaurantSchema = z.object({
   phone: z
     .string()
     .trim()
-    .regex(phoneFormatRegex, "Enter a valid phone number (digits only, optional + prefix)")
-    .refine((v) => {
-      const digits = v.replace(/\D/g, "").length;
-      return digits >= 10 && digits <= 15;
-    }, "Phone number must have 10 to 15 digits"),
+    .superRefine((val, ctx) => {
+      const res = validateAndNormalizeIndianPhone(val);
+      if (!res.isValid) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: res.error || "Enter a valid 10-digit Indian mobile number (e.g. 98100 00000)",
+        });
+      }
+    }),
   city: z
     .string()
     .trim()

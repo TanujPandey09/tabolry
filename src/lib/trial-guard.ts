@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import type { SubscriptionStatus } from "@prisma/client";
+import { promises as dnsPromises } from "dns";
 
 const DISPOSABLE_EMAIL_DOMAINS = new Set([
   "mailinator.com",
@@ -40,7 +41,88 @@ const DISPOSABLE_EMAIL_DOMAINS = new Set([
   "dropmail.me",
   "moakt.com",
   "crazymailing.com",
+  "generator.email",
+  "guerrillamailblock.com",
+  "trashmail.me",
+  "10minutemail.co.za",
+  "tempmailgen.com",
+  "tempmailaddress.com",
+  "disposablemail.com",
+  "mytempemail.com",
+  "fakemailgenerator.com",
+  "throwawaymailaddress.com",
+  "getairmail.com",
 ]);
+
+/**
+ * Common typo domains (e.g. gmai.com, gmial.com, yaho.com)
+ */
+const COMMON_TYPO_DOMAINS = new Map([
+  ["gmai.com", "gmail.com"],
+  ["gmial.com", "gmail.com"],
+  ["gamil.com", "gmail.com"],
+  ["gmaill.com", "gmail.com"],
+  ["gmaik.com", "gmail.com"],
+  ["gnail.com", "gmail.com"],
+  ["yaho.com", "yahoo.com"],
+  ["yahooo.com", "yahoo.com"],
+  ["yhaoo.com", "yahoo.com"],
+  ["hotmial.com", "hotmail.com"],
+  ["hotmaill.com", "hotmail.com"],
+  ["otlook.com", "outlook.com"],
+  ["outlok.com", "outlook.com"],
+]);
+
+/**
+ * Checks if the email domain is an obvious typo of a major provider.
+ */
+export function checkEmailTypo(email: string): { hasTypo: boolean; suggestedDomain?: string } {
+  const domain = email.trim().toLowerCase().split("@")[1];
+  if (!domain) return { hasTypo: false };
+  const suggested = COMMON_TYPO_DOMAINS.get(domain);
+  if (suggested) {
+    return { hasTypo: true, suggestedDomain: suggested };
+  }
+  return { hasTypo: false };
+}
+
+/**
+ * Verifies that the email domain actually exists and has valid MX (Mail Exchange) DNS records.
+ * Returns false if the domain is completely non-existent (e.g., random gibberish like user@asdqwkjhe123.com).
+ * Timeouts after 3 seconds so registration does not hang.
+ */
+export async function hasDeliverableMailServer(email: string): Promise<boolean> {
+  const domain = email.trim().toLowerCase().split("@")[1];
+  if (!domain || !domain.includes(".")) return false;
+
+  // In test / offline development without internet, pass localhost or example domains
+  if (domain === "localhost" || domain === "test.com" || domain === "example.com") {
+    return true;
+  }
+
+  try {
+    const mxPromise = dnsPromises.resolveMx(domain);
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error("DNS_TIMEOUT")), 3000)
+    );
+
+    const records = await Promise.race([mxPromise, timeoutPromise]);
+    return Array.isArray(records) && records.length > 0;
+  } catch (err: unknown) {
+    const error = err as { code?: string; message?: string };
+    // If the domain is non-existent (NXDOMAIN / ENOTFOUND), reject it!
+    if (
+      error.code === "ENOTFOUND" ||
+      error.code === "NODATA" ||
+      error.code === "ENODATA" ||
+      error.code === "SERVFAIL"
+    ) {
+      return false;
+    }
+    // If DNS timed out or network resolution is restricted in sandbox/test, allow cautiously
+    return true;
+  }
+}
 
 /**
  * Checks whether an email uses a known disposable/throwaway mail provider.
@@ -72,7 +154,7 @@ export function canonicalizeEmail(email: string): string {
   if (plusIndex !== -1) {
     local = local.slice(0, plusIndex);
   }
-
+ 
   // Gmail ignores dots in the local part
   if (domain === "gmail.com") {
     local = local.replace(/\./g, "");

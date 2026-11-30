@@ -5,7 +5,12 @@ import { registerSchema } from "@/lib/validators";
 import { handleApiError, ApiError } from "@/lib/tenant";
 import { checkRateLimitDistributed, getClientIp } from "@/lib/rate-limit";
 import { sendWelcomeEmail } from "@/lib/email";
-import { canonicalizeEmail, isDisposableEmail } from "@/lib/trial-guard";
+import {
+  canonicalizeEmail,
+  isDisposableEmail,
+  checkEmailTypo,
+  hasDeliverableMailServer,
+} from "@/lib/trial-guard";
 
 export async function POST(request: Request) {
   try {
@@ -27,6 +32,24 @@ export async function POST(request: Request) {
         400,
         "Disposable or temporary email addresses are not allowed. Please use your business or personal email.",
         "DISPOSABLE_EMAIL_NOT_ALLOWED"
+      );
+    }
+
+    const typo = checkEmailTypo(data.email);
+    if (typo.hasTypo && typo.suggestedDomain) {
+      throw new ApiError(
+        400,
+        `Did you mean @${typo.suggestedDomain}? Please double-check your email domain.`,
+        "INVALID_EMAIL_DOMAIN"
+      );
+    }
+
+    const isDeliverable = await hasDeliverableMailServer(data.email);
+    if (!isDeliverable) {
+      throw new ApiError(
+        400,
+        "The email domain does not appear to exist or cannot receive mail. Please enter a valid, working email address.",
+        "INVALID_EMAIL_DOMAIN"
       );
     }
 
