@@ -241,8 +241,9 @@ export default async function HomePage() {
       </a>
 
       <div className="bg-stone-950 text-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-2 gap-y-1 px-4 py-2 text-center text-xs sm:text-sm">
-          <span>14-day free trial. Set up your digital menu and table QR codes.</span>
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-2 gap-y-0.5 px-3 py-1.5 text-center text-xs sm:px-4 sm:py-2 sm:text-sm">
+          <span className="sm:hidden">14-day free trial · Zero commission.</span>
+          <span className="hidden sm:inline">14-day free trial. Set up your digital menu and table QR codes.</span>
           <Link
             href="/register"
             className="font-bold text-amber-300 underline underline-offset-2 hover:text-amber-200"
@@ -255,31 +256,33 @@ export default async function HomePage() {
       <SiteHeader />
 
       <main id="main-content">
-        <section className="scroll-mt-24 py-8 sm:py-10 lg:py-14">
+        <section className="scroll-mt-24 py-6 sm:py-10 lg:py-12">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-10">
+            <div className="grid gap-6 lg:grid-cols-12 lg:items-center lg:gap-10">
               <div className="min-w-0 lg:col-span-5">
-                <h1 className="max-w-2xl text-[clamp(2.5rem,6vw,4.5rem)] font-semibold leading-[1.05] tracking-[-0.03em] text-stone-950 text-balance">
-                  Less waiting. More ordering. Better table service.
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C94A1E] sm:text-xs">
+                  QR menus &amp; table ordering
+                </p>
+                <h1 className="mt-2 max-w-xl text-[2rem] font-semibold leading-[1.08] tracking-[-0.03em] text-stone-950 text-balance sm:text-5xl lg:text-[3.35rem]">
+                  Less waiting. More ordering. Happier tables.
                 </h1>
-                <p className="mt-4 max-w-xl text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
-                  Let your guests scan, browse, and order directly from their table. Manage your menu
-                  and kitchen orders from one place, without expensive hardware or printed menu
-                  updates.
+                <p className="mt-3 max-w-lg text-[15px] leading-6 text-stone-600 sm:mt-4 sm:text-lg sm:leading-7">
+                  Guests scan their table QR to browse and order in their browser. You run menus,
+                  kitchen orders, and direct UPI from one screen.
                 </p>
 
-                <div className="mt-5 sm:mt-6">
+                <div className="mt-4 sm:mt-6">
                   <CtaPair />
                 </div>
 
-                <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm font-medium text-stone-600">
+                <div className="mt-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-stone-600 sm:mt-4 sm:gap-x-3 sm:text-sm">
                   <span>14-day free trial</span>
                   <span aria-hidden="true" className="text-stone-300">·</span>
                   <span>No app downloads</span>
                   <span aria-hidden="true" className="text-stone-300">·</span>
-                  <span>No Tablory order commission</span>
+                  <span>₹0 order commission</span>
                 </div>
-                <p className="mt-4 font-serif text-lg italic text-[#C94A1E]">
+                <p className="mt-3 font-serif text-base italic text-[#C94A1E] sm:mt-4 sm:text-lg">
                   Every table has a story.
                 </p>
               </div>
@@ -292,48 +295,46 @@ export default async function HomePage() {
         </section>
 
         <section aria-labelledby="facts-title" className="border-y border-stone-200 bg-white">
-          <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12 lg:px-8 lg:py-14">
+          <div className="mx-auto grid max-w-7xl gap-5 px-4 py-7 sm:gap-6 sm:px-6 sm:py-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12 lg:px-8 lg:py-14">
             <div>
-              <h2 id="facts-title" className="max-w-md text-3xl font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-5xl">
+              <h2 id="facts-title" className="max-w-md text-[1.65rem] font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-[2.75rem]">
                 Built for the way restaurants already work.
               </h2>
-              <p className="mt-3 max-w-md text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
+              <p className="mt-2.5 max-w-md text-[15px] leading-6 text-stone-600 sm:mt-3 sm:text-lg sm:leading-7">
                 No new device on every table, no reprint for every price change, and no commission
                 taken from your orders.
               </p>
             </div>
             <ul className="grid gap-px overflow-hidden rounded-lg border border-stone-200 bg-stone-200 sm:grid-cols-2">
               {FACTS.map((fact) => (
-                <li key={fact.title} className="bg-white px-4 py-4 sm:px-5 sm:py-5">
-                  <p className="text-base font-bold text-stone-900">{fact.title}</p>
-                  <p className="mt-1.5 text-sm leading-6 text-stone-600 sm:text-base sm:leading-7">{fact.text}</p>
+                <li key={fact.title} className="bg-white px-3.5 py-3.5 sm:px-5 sm:py-5">
+                  <p className="text-sm font-bold text-stone-900 sm:text-base">{fact.title}</p>
+                  <p className="mt-1 text-sm leading-5 text-stone-600 sm:mt-1.5 sm:text-base sm:leading-6">{fact.text}</p>
                 </li>
               ))}
             </ul>
           </div>
         </section>
 
-        <section id="how-it-works" className="scroll-mt-24 border-b border-stone-200 py-8 sm:py-10 lg:py-14">
+        <section id="how-it-works" className="scroll-mt-24 border-b border-stone-200 py-7 sm:py-10 lg:py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-4">
               <div className="max-w-2xl">
-                <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#C94A1E]">
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C94A1E] sm:text-xs">
                   Interactive Dinner Story
                 </p>
-                <h2 className="mt-1.5 text-3xl font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-5xl">
+                <h2 className="mt-1 text-[1.65rem] font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:mt-1.5 sm:text-4xl lg:text-[2.75rem]">
                   See how Tablory runs one live table.
                 </h2>
-                <p className="mt-3 text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
-                  Step through Table 4 from the first QR scan to the kitchen ticket and UPI
-                  settlement — watch both the guest&apos;s phone and your Tablory dashboard move
-                  together.
+                <p className="mt-2.5 text-[15px] leading-6 text-stone-600 sm:mt-3 sm:text-lg sm:leading-7">
+                  Follow Table 4 from the first QR scan to the kitchen ticket and UPI settlement.
                 </p>
               </div>
               <Link
                 href={DEMO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-stone-200 bg-white px-4 text-sm font-bold text-stone-900 transition-colors hover:border-[#E15A2B] hover:text-[#C94A1E]"
+                className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-white px-4 text-sm font-bold text-stone-900 transition-colors hover:border-[#E15A2B] hover:text-[#C94A1E] sm:min-h-11 sm:w-auto"
               >
                 Open full guest demo
                 <ArrowRight className="h-4 w-4" />
@@ -344,53 +345,53 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section id="product" className="scroll-mt-24 py-8 sm:py-10 lg:py-14">
+        <section id="product" className="scroll-mt-24 py-7 sm:py-10 lg:py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
-              <h2 className="text-3xl font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-5xl">
+              <h2 className="text-[1.65rem] font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-[2.75rem]">
                 Menus, orders, QR codes, and reports in one flow.
               </h2>
-              <p className="mt-3 text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
+              <p className="mt-2.5 text-[15px] leading-6 text-stone-600 sm:mt-3 sm:text-lg sm:leading-7">
                 Each feature removes a small daily friction: a price change, a repeated order
                 question, a missing status update, or a payment that needs checking.
               </p>
             </div>
 
-            <div id="features" className="scroll-mt-24 mt-6 sm:mt-8">
+            <div id="features" className="scroll-mt-24 mt-5 sm:mt-8">
               <div className="divide-y border-y border-stone-200">
                 {FEATURES.map((feature) => (
                   <div
                     key={feature.title}
-                    className="grid gap-2 py-5 sm:py-6 md:grid-cols-[140px_minmax(0,1fr)_minmax(0,1.15fr)] md:items-baseline md:gap-6 lg:grid-cols-[180px_minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-8"
+                    className="grid gap-1 py-3.5 sm:gap-2 sm:py-5 md:grid-cols-[140px_minmax(0,1fr)_minmax(0,1.15fr)] md:items-baseline md:gap-6 lg:grid-cols-[180px_minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-8"
                   >
-                    <p className="text-xs font-bold uppercase tracking-wider text-[#C94A1E]">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-[#C94A1E] sm:text-xs">
                       {feature.category}
                     </p>
-                    <h3 className="text-lg font-bold text-stone-950">{feature.title}</h3>
-                    <p className="text-base leading-7 text-stone-600">{feature.text}</p>
+                    <h3 className="text-base font-bold text-stone-950 sm:text-lg">{feature.title}</h3>
+                    <p className="text-sm leading-6 text-stone-600 sm:text-base sm:leading-7">{feature.text}</p>
                   </div>
                 ))}
               </div>
             </div>
 
-            <div className="mt-8 sm:mt-10">
-              <h3 className="text-2xl font-semibold leading-[1.2] tracking-[-0.03em] text-stone-950 sm:text-3xl">
+            <div className="mt-7 sm:mt-10">
+              <h3 className="text-xl font-semibold leading-[1.2] tracking-[-0.03em] text-stone-950 sm:text-3xl">
                 See the screens your team uses.
               </h3>
-              <p className="mt-2 max-w-2xl text-base leading-7 text-stone-600">
+              <p className="mt-1.5 max-w-2xl text-sm leading-6 text-stone-600 sm:mt-2 sm:text-base sm:leading-7">
                 Browse the dashboard, QR codes, menu, kitchen orders, guest menu, and analytics
                 views below.
               </p>
               <ProductShowcase qrDataUrl={qrDataUrl} />
             </div>
 
-            <div className="mt-8 border-t border-stone-200 pt-6 sm:mt-10 sm:pt-8">
-              <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="mt-7 border-t border-stone-200 pt-6 sm:mt-10 sm:pt-8">
+              <div className="flex flex-wrap items-end justify-between gap-3 sm:gap-4">
                 <div>
-                  <h3 className="text-2xl font-semibold leading-[1.2] tracking-[-0.03em] text-stone-950 sm:text-3xl">
+                  <h3 className="text-xl font-semibold leading-[1.2] tracking-[-0.03em] text-stone-950 sm:text-3xl">
                     Three menu styles. One set of QR codes.
                   </h3>
-                  <p className="mt-2 max-w-xl text-base leading-7 text-stone-600">
+                  <p className="mt-1.5 max-w-xl text-sm leading-6 text-stone-600 sm:mt-2 sm:text-base sm:leading-7">
                     Choose the look that suits your room. Changing the template does not mean
                     replacing the codes printed on your tables.
                   </p>
@@ -399,15 +400,15 @@ export default async function HomePage() {
                   href="/menu/spice-garden-demo"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center gap-1 text-sm font-bold text-[#C94A1E] hover:text-[#E15A2B]"
+                  className="inline-flex min-h-10 items-center gap-1 text-sm font-bold text-[#C94A1E] hover:text-[#E15A2B]"
                 >
                   View demo menu
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
-              <div className="mt-6">
+              <div className="mt-4 sm:mt-6">
                 <MenuTemplatePreviews />
-                <p className="mt-3 text-sm leading-6 text-stone-600">
+                <p className="mt-2.5 text-xs leading-5 text-stone-600 sm:mt-3 sm:text-sm sm:leading-6">
                   Previews use sample dishes; the link opens the guest menu demo.
                 </p>
               </div>
@@ -415,34 +416,34 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section className="border-y border-stone-200 bg-white py-8 sm:py-10 lg:py-14">
+        <section className="border-y border-stone-200 bg-white py-7 sm:py-10 lg:py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
-              <h2 className="text-3xl font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-5xl">
+              <h2 className="text-[1.65rem] font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-[2.75rem]">
                 Print once. Update the menu whenever you need.
               </h2>
-              <p className="mt-3 text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
+              <p className="mt-2.5 text-[15px] leading-6 text-stone-600 sm:mt-3 sm:text-lg sm:leading-7">
                 Generate a QR code for each table, download printable files, and place them where
                 guests can see them. When a price or dish changes, the printed card keeps working.
               </p>
             </div>
-            <div className="mt-6 sm:mt-8">
+            <div className="mt-5 sm:mt-8">
               <TableTentPreview demoUrl={DEMO_URL} qrDataUrl={qrDataUrl} />
             </div>
           </div>
         </section>
 
-        <section id="help" className="scroll-mt-24 py-8 sm:py-10 lg:py-14">
-          <div className="mx-auto grid max-w-7xl gap-6 px-4 sm:px-6 lg:grid-cols-[1.2fr_0.8fr] lg:gap-12 lg:px-8">
+        <section id="help" className="scroll-mt-24 py-7 sm:py-10 lg:py-14">
+          <div className="mx-auto grid max-w-7xl gap-5 px-4 sm:gap-6 sm:px-6 lg:grid-cols-[1.2fr_0.8fr] lg:gap-12 lg:px-8">
             <div>
-              <h2 className="text-3xl font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-5xl">
+              <h2 className="text-[1.65rem] font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-[2.75rem]">
                 Need help getting your restaurant online?
               </h2>
-              <p className="mt-3 max-w-xl text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
+              <p className="mt-2.5 max-w-xl text-[15px] leading-6 text-stone-600 sm:mt-3 sm:text-lg sm:leading-7">
                 Get help with your digital menu, table QR codes, and the first steps with Tablory,
                 whether setup is new for your team or you are switching tools.
               </p>
-              <div className="mt-5 flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+              <div className="mt-4 flex flex-col gap-2 sm:mt-5 sm:flex-row sm:items-center sm:gap-3">
                 <Button asChild className="h-11 rounded-lg px-5 font-bold">
                   <Link href="/contact">Request setup help</Link>
                 </Button>
@@ -451,16 +452,16 @@ export default async function HomePage() {
                 </Button>
               </div>
             </div>
-            <div className="rounded-lg border border-stone-200 bg-white p-5 sm:p-6">
-              <p className="text-sm font-bold uppercase tracking-wider text-stone-600">Contact details</p>
-              <p className="mt-4 text-base font-bold text-stone-900">Email support</p>
+            <div className="rounded-lg border border-stone-200 bg-white p-4 sm:p-6">
+              <p className="text-xs font-bold uppercase tracking-wider text-stone-600 sm:text-sm">Contact details</p>
+              <p className="mt-3 text-base font-bold text-stone-900 sm:mt-4">Email support</p>
               <a
                 href="mailto:tanujp09@gmail.com"
                 className="mt-1 inline-block break-all text-base font-semibold text-[#C94A1E] underline underline-offset-2"
               >
                 tanujp09@gmail.com
               </a>
-              <p className="mt-5 border-t border-stone-100 pt-4 text-sm leading-6 text-stone-600">
+              <p className="mt-4 border-t border-stone-100 pt-3.5 text-sm leading-6 text-stone-600 sm:mt-5 sm:pt-4">
                 Support hours: Monday–Saturday, 10:00 AM–7:00 PM IST. Typical response within 24
                 hours. Details are on the contact page.
               </p>
@@ -468,47 +469,47 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section id="pricing" className="scroll-mt-24 border-y border-stone-200 bg-white py-8 sm:py-10 lg:py-14">
+        <section id="pricing" className="scroll-mt-24 border-y border-stone-200 bg-white py-7 sm:py-10 lg:py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-2xl text-center">
-              <h2 className="text-3xl font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-5xl">
+            <div className="mx-auto max-w-2xl text-left sm:text-center">
+              <h2 className="text-[1.65rem] font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-[2.75rem]">
                 Simple monthly plans with no Tablory order commission.
               </h2>
-              <p className="mt-3 text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
+              <p className="mt-2.5 text-[15px] leading-6 text-stone-600 sm:mt-3 sm:text-lg sm:leading-7">
                 Start free for 14 days, then choose the plan that fits the number of tables and menu
                 items your restaurant needs.
               </p>
             </div>
 
-            <div className="mx-auto mt-6 grid max-w-5xl gap-5 sm:mt-8 md:grid-cols-3">
+            <div className="mx-auto mt-5 grid max-w-5xl gap-4 sm:mt-8 sm:gap-5 md:grid-cols-3">
               {PLANS.map((plan) => (
                 <div
                   key={plan.name}
                   className={
                     plan.featured
-                      ? "flex h-full flex-col rounded-lg border-2 border-[#E15A2B] bg-white p-5 sm:p-6"
-                      : "flex h-full flex-col rounded-lg border border-stone-200 bg-[#FAF8F5] p-5 sm:p-6"
+                      ? "flex h-full flex-col rounded-lg border-2 border-[#E15A2B] bg-white p-4 sm:p-6"
+                      : "flex h-full flex-col rounded-lg border border-stone-200 bg-[#FAF8F5] p-4 sm:p-6"
                   }
                 >
-                  <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-lg font-bold text-stone-950">{plan.name}</h3>
                     {plan.featured && (
-                      <span className="max-w-full text-xs font-bold uppercase leading-tight tracking-wide text-[#C94A1E]">
-                        Recommended for small restaurants
+                      <span className="text-[11px] font-bold uppercase leading-tight tracking-wide text-[#C94A1E] sm:text-xs">
+                        Most popular
                       </span>
                     )}
                   </div>
-                  <div className="mt-4 flex items-baseline gap-2">
-                    <span className="text-4xl font-extrabold text-stone-950 tabular-nums">
+                  <div className="mt-3 flex items-baseline gap-2 sm:mt-4">
+                    <span className="text-3xl font-extrabold text-stone-950 tabular-nums sm:text-4xl">
                       {plan.price}
                     </span>
                     <span className="text-sm text-stone-500">{plan.cadence}</span>
                   </div>
-                  <p className="mt-2 min-h-10 text-sm leading-6 text-stone-600">{plan.audience}</p>
-                  <ul className="mt-6 flex-1 space-y-3 border-t border-stone-200 pt-5">
+                  <p className="mt-1.5 text-sm leading-6 text-stone-600 sm:mt-2 sm:min-h-10">{plan.audience}</p>
+                  <ul className="mt-4 flex-1 space-y-2.5 border-t border-stone-200 pt-4 sm:mt-6 sm:space-y-3 sm:pt-5">
                     {plan.features.map((feature) => (
-                      <li key={feature} className="flex items-start gap-2 text-sm leading-6 text-stone-700">
-                        <Check className="mt-1 h-4 w-4 shrink-0 text-emerald-700" />
+                      <li key={feature} className="flex items-start gap-2 text-sm leading-5 text-stone-700 sm:leading-6">
+                        <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700 sm:mt-1" />
                         <span>{feature}</span>
                       </li>
                     ))}
@@ -516,7 +517,7 @@ export default async function HomePage() {
                   <Button
                     asChild
                     variant={plan.featured ? "brand" : "outline"}
-                    className="mt-7 h-11 w-full rounded-lg font-bold"
+                    className="mt-5 h-11 w-full rounded-lg font-bold sm:mt-7"
                   >
                     <Link href="/register">{plan.cta}</Link>
                   </Button>
@@ -524,7 +525,7 @@ export default async function HomePage() {
               ))}
             </div>
 
-            <p className="mx-auto mt-6 max-w-2xl text-center text-sm leading-6 text-stone-600">
+            <p className="mx-auto mt-5 max-w-2xl text-left text-xs leading-5 text-stone-600 sm:mt-6 sm:text-center sm:text-sm sm:leading-6">
               Plans cover one restaurant location. Subscriptions renew automatically unless cancelled
               before renewal. Annual options and refund terms are shown in checkout and the Refund
               Policy.
@@ -532,18 +533,18 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section id="faq" className="scroll-mt-24 py-8 sm:py-10 lg:py-14">
-          <div className="mx-auto grid max-w-7xl gap-6 px-4 sm:px-6 lg:grid-cols-[0.75fr_1.25fr] lg:items-start lg:gap-12 lg:px-8">
+        <section id="faq" className="scroll-mt-24 py-7 sm:py-10 lg:py-14">
+          <div className="mx-auto grid max-w-7xl gap-5 px-4 sm:gap-6 sm:px-6 lg:grid-cols-[0.75fr_1.25fr] lg:items-start lg:gap-12 lg:px-8">
             <div className="lg:sticky lg:top-24">
-              <h2 className="max-w-sm text-3xl font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-5xl">
+              <h2 className="max-w-sm text-[1.65rem] font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-[2.75rem]">
                 Common Tablory questions
               </h2>
-              <p className="mt-3 max-w-sm text-base leading-7 text-stone-600 sm:text-lg sm:leading-8">
+              <p className="mt-2.5 max-w-sm text-[15px] leading-6 text-stone-600 sm:mt-3 sm:text-lg sm:leading-7">
                 Answers about setup, menus, orders, payments, subscriptions, and support.
               </p>
               <Link
                 href="/contact"
-                className="mt-4 inline-flex items-center gap-1 text-sm font-bold text-[#C94A1E] hover:text-[#E15A2B]"
+                className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-[#C94A1E] hover:text-[#E15A2B] sm:mt-4"
               >
                 Still have a question? Contact support
                 <ArrowRight className="h-4 w-4" />
@@ -553,11 +554,11 @@ export default async function HomePage() {
             <div className="divide-y divide-stone-200 rounded-lg border border-stone-200 bg-white">
               {FAQ_ITEMS.map((item, index) => (
                 <details key={item.q} className="group px-4 sm:px-5" open={index === 0}>
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-3.5 text-left text-base font-bold leading-6 text-stone-900 transition-colors hover:text-[#C94A1E] [&::-webkit-details-marker]:hidden">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 py-3 text-left text-[15px] font-bold leading-5 text-stone-900 transition-colors hover:text-[#C94A1E] sm:gap-4 sm:py-3.5 sm:text-base sm:leading-6 [&::-webkit-details-marker]:hidden">
                     <span className="min-w-0">{item.q}</span>
                     <ChevronDown className="h-4 w-4 shrink-0 text-stone-400 transition-transform duration-200 group-open:rotate-180 group-open:text-[#C94A1E]" />
                   </summary>
-                  <p className="pb-4 text-sm leading-6 text-stone-600 sm:text-base sm:leading-7">
+                  <p className="pb-3.5 text-sm leading-6 text-stone-600 sm:pb-4 sm:text-base sm:leading-7">
                     {item.a}
                   </p>
                 </details>
@@ -567,18 +568,18 @@ export default async function HomePage() {
         </section>
 
         <section className="bg-stone-950 py-8 text-white sm:py-10 lg:py-14">
-          <div className="mx-auto max-w-4xl px-4 text-center sm:px-6 lg:px-8">
-            <h2 className="text-3xl font-semibold leading-[1.15] tracking-[-0.03em] text-balance sm:text-4xl lg:text-5xl">
+          <div className="mx-auto max-w-4xl px-4 text-left sm:px-6 sm:text-center lg:px-8">
+            <h2 className="text-[1.65rem] font-semibold leading-[1.15] tracking-[-0.03em] text-balance sm:text-4xl lg:text-[2.75rem]">
               Your restaurant. Your menu. More control.
             </h2>
-            <p className="mx-auto mt-3 max-w-2xl text-base leading-7 text-stone-300 sm:text-lg sm:leading-8">
+            <p className="mt-2.5 max-w-2xl text-[15px] leading-6 text-stone-300 sm:mx-auto sm:mt-3 sm:text-lg sm:leading-7">
               Give your guests an easier way to browse and order while keeping your restaurant
               operations in your hands.
             </p>
-            <div className="mt-5 flex justify-center sm:mt-6">
+            <div className="mt-5 flex sm:mt-6 sm:justify-center">
               <CtaPair final />
             </div>
-            <p className="mt-5 font-serif text-base italic text-stone-400 sm:text-lg">Every table has a story.</p>
+            <p className="mt-4 font-serif text-base italic text-stone-400 sm:mt-5 sm:text-lg">Every table has a story.</p>
           </div>
         </section>
       </main>

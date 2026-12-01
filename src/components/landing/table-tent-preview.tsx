@@ -22,7 +22,7 @@ export async function TableTentPreview({
 
   return (
     <div className="grid overflow-hidden rounded-lg border border-stone-200 bg-white lg:grid-cols-[minmax(0,1fr)_360px]">
-      <div className="relative min-h-72 lg:min-h-full">
+      <div className="relative min-h-52 sm:min-h-72 lg:min-h-full">
         <Image
           src={RESTAURANT_IMAGE}
           alt="Warmly lit restaurant dining tables"
@@ -30,20 +30,20 @@ export async function TableTentPreview({
           sizes="(max-width: 1024px) 100vw, 50vw"
           className="object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-stone-950/85 via-stone-950/10 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 p-6 text-white sm:p-8">
-          <p className="font-serif text-2xl font-semibold sm:text-3xl">
+        <div className="absolute inset-0 bg-gradient-to-t from-stone-950/85 via-stone-950/15 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 p-4 text-white sm:p-8">
+          <p className="font-serif text-xl font-semibold sm:text-3xl">
             A small card on the table.
             <br />
             A current menu in every hand.
           </p>
-          <p className="mt-2 max-w-md text-sm leading-6 text-stone-200 sm:text-base sm:leading-7">
+          <p className="mt-1.5 max-w-md text-xs leading-5 text-stone-200 sm:mt-2 sm:text-base sm:leading-7">
             Print one QR for each table. When your menu changes, the printed card keeps working.
           </p>
         </div>
       </div>
 
-      <div className="flex flex-col items-center justify-center gap-4 bg-[#FAF8F5] p-6 sm:p-8">
+      <div className="flex flex-col items-center justify-center gap-3 bg-[#FAF8F5] p-4 sm:gap-4 sm:p-8">
         <div className="aspect-[420/595] w-full max-w-[250px] rounded-lg border border-stone-200 bg-white p-4 shadow-[0_18px_40px_-34px_rgba(24,24,27,0.6)]">
           <div className="-mx-4 -mt-4 h-2 rounded-t-lg bg-[#E15A2B]" />
           <p className="mt-4 text-center text-xs font-bold text-stone-900">The Royal Tandoor</p>

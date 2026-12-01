@@ -24,7 +24,7 @@ export function MenuTemplatePreviews() {
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {TEMPLATES.map((template) => (
         <div key={template.id} className="min-w-0">
-          <div className="mb-2 flex items-baseline justify-between gap-2">
+          <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 sm:mb-2">
             <p className="text-xs font-bold text-stone-900">{template.name}</p>
             <p className="text-xs text-stone-500">{template.note}</p>
           </div>

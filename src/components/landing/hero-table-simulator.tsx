@@ -156,8 +156,8 @@ export function HeroTableSimulator({ qrDataUrl }: { qrDataUrl?: string }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl rounded-lg border border-stone-200 bg-white p-4 shadow-[0_12px_36px_-28px_rgba(24,24,27,0.55)] sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-3">
+    <div className="mx-auto w-full max-w-5xl rounded-lg border border-stone-200 bg-white p-3 shadow-[0_12px_36px_-28px_rgba(24,24,27,0.55)] sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-stone-200 pb-3">
         <div className="flex min-w-0 items-center gap-2.5">
           {qrDataUrl ? (
             <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-stone-200 bg-white p-0.5">
@@ -186,7 +186,7 @@ export function HeroTableSimulator({ qrDataUrl }: { qrDataUrl?: string }) {
         <div
           role="group"
           aria-label="Choose a demo table"
-          className="mobile-scroll flex max-w-full gap-1 rounded-lg bg-stone-100 p-1"
+          className="mobile-scroll grid w-full grid-cols-3 gap-1 rounded-lg bg-stone-100 p-1 sm:flex sm:w-auto"
         >
           {TABLES.map((table) => (
             <button
@@ -195,7 +195,7 @@ export function HeroTableSimulator({ qrDataUrl }: { qrDataUrl?: string }) {
               aria-pressed={selectedTable === table}
               onClick={() => setSelectedTable(table)}
               className={cn(
-                "min-h-11 shrink-0 rounded-md px-3 text-sm font-bold transition-colors sm:min-h-9",
+                "min-h-9 shrink-0 rounded-md px-2.5 text-xs font-bold transition-colors sm:px-3 sm:text-sm",
                 selectedTable === table
                   ? "bg-white text-stone-950 shadow-2xs"
                   : "text-stone-500 hover:text-stone-900"
@@ -207,9 +207,9 @@ export function HeroTableSimulator({ qrDataUrl }: { qrDataUrl?: string }) {
         </div>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)]">
+      <div className="mt-3 grid gap-3 sm:mt-4 sm:gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.9fr)]">
         <div ref={menuRef} className="min-w-0 rounded-lg border border-stone-200 bg-[#FAF8F5]">
-          <div className="flex items-start justify-between gap-3 border-b border-stone-200 px-4 py-3">
+          <div className="flex items-start justify-between gap-2 border-b border-stone-200 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
             <div className="min-w-0">
               <p className="truncate text-sm font-bold text-stone-900">The Royal Tandoor</p>
               <p className="truncate text-xs text-stone-500">Civil Lines, Meerut · sample menu</p>
@@ -223,7 +223,7 @@ export function HeroTableSimulator({ qrDataUrl }: { qrDataUrl?: string }) {
             {DEMO_ITEMS.map((item) => {
               const quantity = selectedCart[item.id] ?? 0;
               return (
-                <li key={item.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <li key={item.id} className="flex items-center justify-between gap-2.5 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span
@@ -290,12 +290,12 @@ export function HeroTableSimulator({ qrDataUrl }: { qrDataUrl?: string }) {
             })}
           </ul>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 bg-white px-4 py-3">
-            <div>
+          <div className="flex flex-col gap-2.5 border-t border-stone-200 bg-white px-3 py-2.5 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:px-4 sm:py-3">
+            <div className="flex items-baseline justify-between sm:block">
               <p className="text-xs font-bold uppercase tracking-[0.12em] text-stone-500">
                 Demo subtotal
               </p>
-              <p aria-live="polite" className="text-lg font-extrabold text-stone-950 tabular-nums">
+              <p aria-live="polite" className="text-base font-extrabold text-stone-950 tabular-nums sm:text-lg">
                 {formatCurrency(cartTotal, "INR")}
                 <span className="ml-1.5 text-xs font-medium text-stone-500">
                   {cartCount} {cartCount === 1 ? "item" : "items"}
@@ -306,7 +306,7 @@ export function HeroTableSimulator({ qrDataUrl }: { qrDataUrl?: string }) {
               type="button"
               onClick={placeDemoOrder}
               disabled={cartCount === 0}
-              className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-stone-950 px-4 text-sm font-bold text-white transition-colors hover:bg-stone-800 disabled:cursor-not-allowed disabled:opacity-40"
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-stone-950 px-4 text-sm font-bold text-white transition-colors hover:bg-stone-800 disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
             >
               <ShoppingBag className="h-4 w-4 text-amber-400" />
               Place {selectedTable} order
@@ -402,7 +402,7 @@ export function HeroTableSimulator({ qrDataUrl }: { qrDataUrl?: string }) {
               </button>
             </div>
           ) : (
-            <div className="flex min-h-64 flex-col items-center justify-center gap-2 p-6 text-center">
+            <div className="flex min-h-36 flex-col items-center justify-center gap-2 p-4 text-center sm:min-h-60 sm:p-6">
               <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-stone-100 text-stone-500">
                 <Bell className="h-5 w-5" />
               </span>

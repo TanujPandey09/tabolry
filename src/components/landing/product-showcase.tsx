@@ -39,25 +39,25 @@ function PreviewShell({
 }) {
   return (
     <div className="overflow-hidden rounded-lg border border-stone-200 bg-white">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 bg-stone-50 px-4 py-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 bg-stone-50 px-3 py-2.5 sm:px-4 sm:py-3">
         <div>
           <p className="text-sm font-bold text-stone-900">{title}</p>
           <p className="text-xs text-stone-500">{description}</p>
         </div>
-        <span className="rounded-md border border-stone-200 bg-white px-2 py-1 text-xs font-bold uppercase tracking-wider text-stone-500">
+        <span className="rounded-md border border-stone-200 bg-white px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-stone-500 sm:py-1 sm:text-xs">
           Sample data
         </span>
       </div>
-      <div className="p-4 sm:p-6">{children}</div>
+      <div className="p-3 sm:p-6">{children}</div>
     </div>
   );
 }
 
 function Metric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-white px-3 py-3">
-      <p className="text-xs font-bold uppercase tracking-wider text-stone-500">{label}</p>
-      <p className="mt-1 text-lg font-extrabold text-stone-950 tabular-nums">{value}</p>
+    <div className="bg-white px-2.5 py-2.5 sm:px-3 sm:py-3">
+      <p className="truncate text-[10px] font-bold uppercase tracking-wider text-stone-500 sm:text-xs">{label}</p>
+      <p className="mt-1 text-base font-extrabold text-stone-950 tabular-nums sm:text-lg">{value}</p>
     </div>
   );
 }

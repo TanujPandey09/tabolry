@@ -147,9 +147,68 @@ export function DinnerStoryWalkthrough({
   const currentChapter = CHAPTERS[activeStep];
 
   return (
-    <div className="mt-6 grid gap-5 lg:grid-cols-12 lg:items-stretch lg:gap-6">
-      {/* Left column: 4-Chapter Interactive Story Timeline */}
-      <div className="flex flex-col justify-between gap-3 lg:col-span-5">
+    <div className="mt-5 grid gap-4 sm:mt-6 lg:grid-cols-12 lg:items-stretch lg:gap-6">
+      {/* Mobile-only compact 4-step segmented selector + active chapter caption above the stage */}
+      <div className="space-y-2.5 lg:hidden">
+        <div
+          role="tablist"
+          aria-label="Dinner service story steps"
+          className="grid grid-cols-4 gap-1.5 rounded-xl border border-stone-200 bg-white p-1"
+        >
+          {CHAPTERS.map((chapter) => {
+            const isActive = activeStep === chapter.id;
+            const shortLabel =
+              chapter.id === 0
+                ? "Scan"
+                : chapter.id === 1
+                  ? "Order"
+                  : chapter.id === 2
+                    ? "Kitchen"
+                    : "Settle";
+            return (
+              <button
+                key={chapter.number}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => selectStep(chapter.id, true)}
+                className={cn(
+                  "flex min-h-10 flex-col items-center justify-center rounded-lg px-1 py-1 text-center transition-colors",
+                  isActive
+                    ? "bg-[#E15A2B] text-white"
+                    : "text-stone-600 hover:bg-stone-50 hover:text-stone-950"
+                )}
+              >
+                <span className="text-[10px] font-extrabold leading-none opacity-85 tabular-nums">
+                  {chapter.number}
+                </span>
+                <span className="mt-0.5 text-xs font-bold leading-tight">{shortLabel}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="rounded-xl border border-stone-200 bg-white p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-[#C94A1E]">
+              {currentChapter.number} · {currentChapter.time}
+            </span>
+            <button
+              type="button"
+              onClick={() => setAutoPlay((prev) => !prev)}
+              className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-[#FAF8F5] px-2 py-1 text-[11px] font-bold text-stone-700"
+            >
+              <RefreshCw className={cn("h-3 w-3", autoPlay && "animate-spin")} />
+              {autoPlay ? "Pause" : "Play"}
+            </button>
+          </div>
+          <h3 className="mt-1 text-base font-bold text-stone-950">{currentChapter.title}</h3>
+          <p className="mt-1 text-sm leading-5 text-stone-600">{currentChapter.summary}</p>
+        </div>
+      </div>
+
+      {/* Desktop Left column: 4-Chapter Interactive Story Timeline */}
+      <div className="hidden flex-col justify-between gap-3 lg:col-span-5 lg:flex">
         <div className="space-y-2.5">
           {CHAPTERS.map((chapter) => {
             const isActive = activeStep === chapter.id;
@@ -292,10 +351,10 @@ export function DinnerStoryWalkthrough({
         </div>
 
         {/* Split Interactive Canvas: Guest Experience vs Restaurant Tablory App */}
-        <div className="grid flex-1 gap-4 bg-[#FAF8F5] p-4 sm:p-5 md:grid-cols-2">
+        <div className="grid flex-1 gap-3 bg-[#FAF8F5] p-3 sm:gap-4 sm:p-5 md:grid-cols-2">
           {/* PANE A: GUEST VIEW */}
           <div className="flex flex-col rounded-xl border border-stone-200 bg-white">
-            <div className="flex items-center justify-between border-b border-stone-100 px-3.5 py-2.5">
+            <div className="flex items-center justify-between border-b border-stone-100 px-3 py-2.5 sm:px-3.5">
               <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
                 What your guest sees
               </span>
@@ -304,7 +363,7 @@ export function DinnerStoryWalkthrough({
               </span>
             </div>
 
-            <div className="flex flex-1 flex-col justify-between p-4">
+            <div className="flex flex-1 flex-col justify-between p-3 sm:p-4">
               {activeStep === 0 && (
                 <div className="flex flex-1 flex-col items-center justify-center text-center">
                   {/* Realistic Table 4 QR Stand with real scannable QR */}
@@ -637,7 +696,7 @@ export function DinnerStoryWalkthrough({
 
           {/* PANE B: YOUR RESTAURANT TABLORY APP */}
           <div className="flex flex-col rounded-xl border border-stone-200 bg-white">
-            <div className="flex items-center justify-between border-b border-stone-100 px-3.5 py-2.5">
+            <div className="flex items-center justify-between border-b border-stone-100 px-3 py-2.5 sm:px-3.5">
               <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
                 Your Tablory App
               </span>
@@ -647,7 +706,7 @@ export function DinnerStoryWalkthrough({
               </span>
             </div>
 
-            <div className="flex flex-1 flex-col justify-between p-4">
+            <div className="flex flex-1 flex-col justify-between p-3 sm:p-4">
               {activeStep === 0 && (
                 <div className="flex flex-1 flex-col justify-between">
                   <div>
