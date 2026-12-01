@@ -1,11 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import Script from "next/script";
 import { Plus_Jakarta_Sans, Playfair_Display } from "next/font/google";
 import { Toaster } from "sonner";
+import { MarketingAnalyticsProvider } from "@/components/analytics/marketing-analytics-provider";
 import { SmoothScroll } from "@/components/ui/smooth-scroll";
 import "./globals.css";
-
-const GTM_ID = "GTM-P7RLCQPZ";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ["latin"],
@@ -92,27 +90,11 @@ export default function RootLayout({
       className={`${plusJakartaSans.variable} ${playfairDisplay.variable}`}
     >
       <body className="min-h-screen bg-[#FAF8F5] text-[#18181B] antialiased">
-        <noscript>
-          <iframe
-            src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`}
-            height="0"
-            width="0"
-            style={{ display: "none", visibility: "hidden" }}
-          />
-        </noscript>
-        <Script id="gtm-init" strategy="beforeInteractive">
-          {`window.dataLayer = window.dataLayer || [];
-function gtag(){dataLayer.push(arguments);}
-gtag('js', new Date());`}
-        </Script>
-        <Script
-          id="gtm"
-          src={`https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`}
-          strategy="beforeInteractive"
-        />
-        <SmoothScroll />
-        {children}
-        <Toaster position="top-right" richColors closeButton />
+        <MarketingAnalyticsProvider>
+          <SmoothScroll />
+          {children}
+          <Toaster position="top-right" richColors closeButton />
+        </MarketingAnalyticsProvider>
       </body>
     </html>
   );

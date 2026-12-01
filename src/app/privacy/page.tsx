@@ -117,7 +117,25 @@ export default function PrivacyPolicyPage() {
             </section>
 
             <section>
-              <h2 className="text-base font-semibold text-stone-900">6. Contact Us</h2>
+              <h2 className="text-base font-semibold text-stone-900">
+                6. Marketing Analytics and Cookies
+              </h2>
+              <p className="mt-2">
+                On public marketing pages only, we may use Google Analytics (GA4) after you choose
+                &ldquo;Accept analytics&rdquo;. This helps us understand aggregate interest in our
+                website, pricing, and demos. We do not use it on guest QR menus, guest ordering,
+                checkout, or authenticated restaurant dashboards, and we never send customer,
+                order, payment, or restaurant dashboard data to analytics.
+              </p>
+              <p className="mt-2">
+                You can reject analytics or change your choice at any time using the{" "}
+                <span className="font-medium text-stone-800">Cookie preferences</span> link in the
+                website footer.
+              </p>
+            </section>
+
+            <section>
+              <h2 className="text-base font-semibold text-stone-900">7. Contact Us</h2>
               <p className="mt-2">
                 For privacy questions or data requests, reach us at{" "}
                 <a

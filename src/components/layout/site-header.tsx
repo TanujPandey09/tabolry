@@ -3,6 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { MARKETING_EVENTS, trackMarketingEvent } from "@/lib/analytics/marketing-events";
 import { Menu, X } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { TabloryLogo } from "@/components/ui/tablory-logo";
@@ -22,6 +23,15 @@ export function SiteHeader() {
   const firstMobileLinkRef = React.useRef<HTMLAnchorElement | null>(null);
   const isHome = pathname === "/";
   const sectionHref = (hash: string) => (isHome ? hash : `/${hash}`);
+
+  function trackDemoNavigation(hash: string) {
+    if (hash !== "#demo") return;
+    trackMarketingEvent(MARKETING_EVENTS.DEMO_CLICK, {
+      event_category: "marketing",
+      interaction: "demo_link",
+      placement: "header",
+    });
+  }
 
   React.useEffect(() => {
     setMobileMenuOpen(false);
@@ -56,6 +66,7 @@ export function SiteHeader() {
             <Link
               key={link.hash}
               href={sectionHref(link.hash)}
+              onClick={() => trackDemoNavigation(link.hash)}
               className="whitespace-nowrap text-sm font-semibold text-stone-600 transition-colors hover:text-stone-950"
             >
               {link.label}
@@ -97,7 +108,10 @@ export function SiteHeader() {
               key={link.hash}
               ref={index === 0 ? firstMobileLinkRef : undefined}
               href={sectionHref(link.hash)}
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={() => {
+                trackDemoNavigation(link.hash);
+                setMobileMenuOpen(false);
+              }}
               className="flex min-h-12 items-center rounded-lg px-2 text-sm font-semibold text-stone-700 hover:bg-stone-50 hover:text-stone-950"
             >
               {link.label}

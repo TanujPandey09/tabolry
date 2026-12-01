@@ -4,6 +4,10 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
+import {
+  MARKETING_EVENTS,
+  trackMarketingEvent,
+} from "@/lib/analytics/marketing-events";
 import { Loader2 } from "@/components/ui/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -56,6 +60,12 @@ export default function RegisterPage() {
         setLoading(false);
         return;
       }
+
+      trackMarketingEvent(
+        MARKETING_EVENTS.REGISTRATION_SUCCESS,
+        { event_category: "conversion", status: "success", method: "email" },
+        { dedupeKey: "registration_success" },
+      );
 
       setAuthStage({
         title: "Account Created!",

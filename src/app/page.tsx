@@ -1,5 +1,7 @@
 import Link from "next/link";
 import QRCode from "qrcode";
+import { PricingViewTracker } from "@/components/analytics/pricing-view-tracker";
+import { TrackedDemoLink } from "@/components/analytics/tracked-demo-link";
 import {
   ArrowRight,
   Check,
@@ -210,9 +212,14 @@ function CtaPair({ final }: { final?: boolean }) {
             : "h-12 rounded-lg px-5 font-semibold"
         }
       >
-        <Link href={DEMO_URL} target="_blank" rel="noopener noreferrer">
+        <TrackedDemoLink
+          href={DEMO_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          eventParams={{ placement: "hero" }}
+        >
           Try the ordering demo
-        </Link>
+        </TrackedDemoLink>
       </Button>
     </div>
   );
@@ -330,15 +337,16 @@ export default async function HomePage() {
                   Follow Table 4 from the first QR scan to the kitchen ticket and UPI settlement.
                 </p>
               </div>
-              <Link
+              <TrackedDemoLink
                 href={DEMO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
+                eventParams={{ placement: "how_it_works" }}
                 className="inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-white px-4 text-sm font-bold text-stone-900 transition-colors hover:border-[#E15A2B] hover:text-[#C94A1E] sm:min-h-11 sm:w-auto"
               >
                 Open full guest demo
                 <ArrowRight className="h-4 w-4" />
-              </Link>
+              </TrackedDemoLink>
             </div>
 
             <DinnerStoryWalkthrough qrDataUrl={qrDataUrl} demoUrl={DEMO_URL} />
@@ -396,15 +404,16 @@ export default async function HomePage() {
                     replacing the codes printed on your tables.
                   </p>
                 </div>
-                <Link
+                <TrackedDemoLink
                   href="/menu/spice-garden-demo"
                   target="_blank"
                   rel="noopener noreferrer"
+                  eventParams={{ placement: "menu_previews" }}
                   className="inline-flex min-h-10 items-center gap-1 text-sm font-bold text-[#C94A1E] hover:text-[#E15A2B]"
                 >
                   View demo menu
                   <ArrowRight className="h-4 w-4" />
-                </Link>
+                </TrackedDemoLink>
               </div>
               <div className="mt-4 sm:mt-6">
                 <MenuTemplatePreviews />
@@ -470,6 +479,7 @@ export default async function HomePage() {
         </section>
 
         <section id="pricing" className="scroll-mt-24 border-y border-stone-200 bg-white py-7 sm:py-10 lg:py-14">
+          <PricingViewTracker />
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-2xl text-left sm:text-center">
               <h2 className="text-[1.65rem] font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-[2.75rem]">

@@ -21,6 +21,7 @@
     "test:orders": "tsx --env-file=.env scripts/verify-order-flow.ts"
   },
   "dependencies": {
+    "@next/third-parties": "15.5.29",
     "@prisma/client": "^6.6.0",
     "@radix-ui/react-dialog": "^1.1.6",
     "@radix-ui/react-dropdown-menu": "^2.1.6",

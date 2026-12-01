@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MarketingConsentButton } from "@/components/analytics/marketing-consent-button";
 import { TabloryLogo } from "@/components/ui/tablory-logo";
 
 const PRODUCT_LINKS = [
@@ -85,6 +86,9 @@ export function SiteFooter() {
                   </Link>
                 </li>
               ))}
+              <li>
+                <MarketingConsentButton />
+              </li>
             </ul>
             <p className="mt-3 leading-relaxed">Mon–Sat · 10:00 AM–7:00 PM IST</p>
           </div>

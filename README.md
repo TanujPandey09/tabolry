@@ -46,6 +46,9 @@ Optional Production Storage (required on Vercel for persistent uploads):
 - **Cloudinary**: Set `STORAGE_PROVIDER="cloudinary"` plus `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
 - **Supabase Storage**: Set `STORAGE_PROVIDER="supabase"` plus `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_STORAGE_BUCKET`.
 
+Optional Production Marketing Analytics:
+- `NEXT_PUBLIC_GA_MEASUREMENT_ID`: Public GA4 measurement ID (for example, `G-7N9G253JSF`). Tracking is disabled outside production, until a visitor opts in, and on guest QR menus (`/menu/*`), checkout, and authenticated dashboards.
+
 ### 4. Database Setup & Migrations
 ```bash
 # Generate Prisma client
@@ -88,6 +91,7 @@ pnpm test:e2e
    - `NEXT_PUBLIC_APP_URL=https://your-domain.com`
    - `AUTH_TRUST_HOST=true`
    - `STORAGE_PROVIDER=cloudinary` (or `supabase`) + provider credentials
+   - `NEXT_PUBLIC_GA_MEASUREMENT_ID=G-7N9G253JSF` (optional; marketing analytics only)
 5. Run schema migration and seed against the production database:
    ```bash
    pnpm db:migrate:deploy
