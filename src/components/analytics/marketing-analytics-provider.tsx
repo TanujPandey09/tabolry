@@ -2,12 +2,14 @@
 
 import * as React from "react";
 import { usePathname } from "next/navigation";
-import { GoogleAnalytics } from "@next/third-parties/google";
+import { GoogleAnalytics, GoogleTagManager } from "@next/third-parties/google";
 import { MarketingConsentBanner } from "@/components/analytics/marketing-consent-banner";
 import {
   GA_MEASUREMENT_ID,
+  GTM_CONTAINER_ID,
+  isGaEnabled,
+  isGtmEnabled,
   isMarketingRoute,
-  isProductionTrackingEnabled,
 } from "@/lib/analytics/config";
 import {
   getMarketingConsent,
@@ -18,6 +20,7 @@ import {
   captureMarketingAttribution,
   clearMarketingAttribution,
   hasExistingGaScript,
+  hasExistingGtmScript,
   pushConsentCommand,
   syncGaDisableFlag,
 } from "@/lib/analytics/marketing-events";
@@ -31,8 +34,11 @@ export function MarketingAnalyticsProvider({
   const [consent, setConsent] = React.useState<MarketingConsent | null>(null);
   const [consentModeInitialized, setConsentModeInitialized] = React.useState(false);
   const [gaMounted, setGaMounted] = React.useState(false);
+  const [gtmMounted, setGtmMounted] = React.useState(false);
 
-  const trackingEnabled = isProductionTrackingEnabled();
+  const gaEnabled = isGaEnabled();
+  const gtmEnabled = isGtmEnabled();
+  const trackingEnabled = gaEnabled || gtmEnabled;
   const marketingRoute = isMarketingRoute(pathname);
   const shouldTrackMarketing = trackingEnabled && marketingRoute && consent === "granted";
 
@@ -46,17 +52,19 @@ export function MarketingAnalyticsProvider({
     });
   }, []);
 
-  // Synchronize Consent Mode v2, attribution storage, GA disable flag, and single GA4 script
+  // Synchronize Consent Mode v2, attribution storage, GA disable flag, and single GTM/GA4 scripts
   React.useEffect(() => {
     if (!trackingEnabled) return;
 
     if (consent !== "granted") {
       clearMarketingAttribution();
-    } else if (marketingRoute) {
+    } else if (marketingRoute && gaEnabled) {
       captureMarketingAttribution();
     }
 
-    syncGaDisableFlag(!shouldTrackMarketing);
+    if (gaEnabled) {
+      syncGaDisableFlag(!shouldTrackMarketing);
+    }
 
     if (shouldTrackMarketing) {
       if (!consentModeInitialized) {
@@ -66,7 +74,11 @@ export function MarketingAnalyticsProvider({
         pushConsentCommand("update", true);
       }
 
-      if (!gaMounted && !hasExistingGaScript(GA_MEASUREMENT_ID)) {
+      if (gtmEnabled && !gtmMounted && !hasExistingGtmScript(GTM_CONTAINER_ID)) {
+        setGtmMounted(true);
+      }
+
+      if (gaEnabled && !gaMounted && !hasExistingGaScript(GA_MEASUREMENT_ID)) {
         setGaMounted(true);
       }
       return;
@@ -75,18 +87,28 @@ export function MarketingAnalyticsProvider({
     if (consentModeInitialized) {
       pushConsentCommand("update", false);
     }
-  }, [consent, consentModeInitialized, gaMounted, marketingRoute, shouldTrackMarketing, trackingEnabled]);
+  }, [
+    consent,
+    consentModeInitialized,
+    gaEnabled,
+    gaMounted,
+    gtmEnabled,
+    gtmMounted,
+    marketingRoute,
+    shouldTrackMarketing,
+    trackingEnabled,
+  ]);
 
-  // Note: @next/third-parties/google <GoogleAnalytics> runs `gtag('config', gaId)`
-  // once when marketing tracking is active on public pages. Non-marketing routes
-  // (guest QR menus, ordering screens, dashboards) suppress page hits via `ga-disable-*`
-  // and Consent Mode `denied`.
+  // Note: @next/third-parties/google <GoogleTagManager> and <GoogleAnalytics> mount at most
+  // once on consented public marketing routes. Non-marketing routes (guest QR menus,
+  // ordering screens, dashboards) keep tracking disabled via `ga-disable-*` and Consent Mode `denied`.
 
   return (
     <>
       {children}
       {trackingEnabled && marketingRoute ? <MarketingConsentBanner /> : null}
-      {gaMounted ? <GoogleAnalytics gaId={GA_MEASUREMENT_ID} /> : null}
+      {gtmMounted && gtmEnabled ? <GoogleTagManager gtmId={GTM_CONTAINER_ID} /> : null}
+      {gaMounted && gaEnabled ? <GoogleAnalytics gaId={GA_MEASUREMENT_ID} /> : null}
     </>
   );
 }

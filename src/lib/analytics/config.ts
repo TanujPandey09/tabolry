@@ -2,6 +2,7 @@ export const GA_MEASUREMENT_ID = (process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? "
 export const GTM_CONTAINER_ID = (process.env.NEXT_PUBLIC_GTM_ID ?? "").trim();
 
 const GA_MEASUREMENT_ID_PATTERN = /^G-[A-Z0-9]+$/;
+const GTM_CONTAINER_ID_PATTERN = /^GTM-[A-Z0-9]+$/;
 
 const EXCLUDED_ROUTE_PREFIXES = [
   "/api",
@@ -45,11 +46,22 @@ export function normalizeMarketingPath(pathname: string | null | undefined) {
   return normalizePath(pathname);
 }
 
-export function isProductionTrackingEnabled() {
+export function isGaEnabled() {
   return (
     process.env.NODE_ENV === "production" &&
     GA_MEASUREMENT_ID_PATTERN.test(GA_MEASUREMENT_ID)
   );
+}
+
+export function isGtmEnabled() {
+  return (
+    process.env.NODE_ENV === "production" &&
+    GTM_CONTAINER_ID_PATTERN.test(GTM_CONTAINER_ID)
+  );
+}
+
+export function isProductionTrackingEnabled() {
+  return isGaEnabled() || isGtmEnabled();
 }
 
 export function isGuestMenuRoute(pathname: string | null | undefined) {

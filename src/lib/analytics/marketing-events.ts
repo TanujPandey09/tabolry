@@ -2,10 +2,11 @@
 
 import {
   GA_MEASUREMENT_ID,
+  GTM_CONTAINER_ID,
   isAcquisitionEventRoute,
   isConversionMilestoneRoute,
+  isGaEnabled,
   isMarketingRoute,
-  isProductionTrackingEnabled,
   normalizeMarketingPath,
 } from "@/lib/analytics/config";
 import { getMarketingConsent } from "@/lib/analytics/consent";
@@ -119,6 +120,14 @@ const CONVERSION_EVENTS: ReadonlySet<MarketingEventName> = new Set([
 
 let gaScriptLoadPromise: Promise<void> | null = null;
 
+export function hasExistingGtmScript(containerId: string = GTM_CONTAINER_ID): boolean {
+  if (typeof document === "undefined" || !containerId) return false;
+  return Boolean(
+    document.getElementById("_next-gtm") ||
+      document.querySelector(`script[src*="googletagmanager.com/gtm.js?id=${containerId}"]`),
+  );
+}
+
 export function hasExistingGaScript(measurementId: string = GA_MEASUREMENT_ID): boolean {
   if (typeof document === "undefined" || !measurementId) return false;
   return Boolean(
@@ -183,7 +192,7 @@ export function clearMarketingAttribution() {
 
 export function captureMarketingAttribution() {
   if (typeof window === "undefined") return;
-  if (!isProductionTrackingEnabled()) return;
+  if (!isGaEnabled()) return;
   if (!isMarketingRoute(window.location.pathname)) return;
   if (getMarketingConsent() !== "granted") return;
 
@@ -275,7 +284,7 @@ function getSanitizedReferrer(): string | undefined {
 }
 
 function canTrackEvent(event: MarketingEventName) {
-  if (!isProductionTrackingEnabled()) return false;
+  if (!isGaEnabled()) return false;
   if (typeof window === "undefined") return false;
   if (getMarketingConsent() !== "granted") return false;
 
