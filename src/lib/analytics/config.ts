@@ -1,4 +1,5 @@
 export const GA_MEASUREMENT_ID = (process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? "").trim();
+export const GTM_CONTAINER_ID = (process.env.NEXT_PUBLIC_GTM_ID ?? "").trim();
 
 const GA_MEASUREMENT_ID_PATTERN = /^G-[A-Z0-9]+$/;
 
@@ -28,6 +29,13 @@ const INCLUDED_ROUTES = [
   "/refund-policy",
 ] as const;
 
+// Authenticated SaaS owner acquisition milestones allowed to emit explicit
+// conversion events (without automatic page_view or guest telemetry).
+const CONVERSION_MILESTONE_ROUTES = [
+  "/onboarding",
+  "/dashboard/settings",
+] as const;
+
 function normalizePath(pathname: string | null | undefined) {
   const cleanPath = (pathname ?? "/").split("?")[0] || "/";
   return cleanPath.length > 1 ? cleanPath.replace(/\/+$/, "") : cleanPath;
@@ -44,6 +52,11 @@ export function isProductionTrackingEnabled() {
   );
 }
 
+export function isGuestMenuRoute(pathname: string | null | undefined) {
+  const path = normalizePath(pathname);
+  return path === "/menu" || path.startsWith("/menu/");
+}
+
 export function isMarketingRoute(pathname: string | null | undefined) {
   const path = normalizePath(pathname);
 
@@ -56,4 +69,14 @@ export function isMarketingRoute(pathname: string | null | undefined) {
   }
 
   return (INCLUDED_ROUTES as readonly string[]).includes(path);
+}
+
+export function isConversionMilestoneRoute(pathname: string | null | undefined) {
+  const path = normalizePath(pathname);
+  if (isGuestMenuRoute(path)) return false;
+  return (CONVERSION_MILESTONE_ROUTES as readonly string[]).includes(path);
+}
+
+export function isAcquisitionEventRoute(pathname: string | null | undefined) {
+  return isMarketingRoute(pathname) || isConversionMilestoneRoute(pathname);
 }

@@ -15,17 +15,12 @@ import {
   type MarketingConsent,
 } from "@/lib/analytics/consent";
 import {
+  captureMarketingAttribution,
+  clearMarketingAttribution,
+  hasExistingGaScript,
   pushConsentCommand,
   syncGaDisableFlag,
 } from "@/lib/analytics/marketing-events";
-
-function hasExistingGaScript(measurementId: string): boolean {
-  if (typeof document === "undefined") return false;
-  return Boolean(
-    document.getElementById("_next-ga") ||
-      document.querySelector(`script[src*="googletagmanager.com/gtag/js?id=${measurementId}"]`),
-  );
-}
 
 export function MarketingAnalyticsProvider({
   children,
@@ -39,7 +34,7 @@ export function MarketingAnalyticsProvider({
 
   const trackingEnabled = isProductionTrackingEnabled();
   const marketingRoute = isMarketingRoute(pathname);
-  const shouldTrack = trackingEnabled && marketingRoute && consent === "granted";
+  const shouldTrackMarketing = trackingEnabled && marketingRoute && consent === "granted";
 
   React.useEffect(() => {
     setConsent(getMarketingConsent());
@@ -51,13 +46,19 @@ export function MarketingAnalyticsProvider({
     });
   }, []);
 
-  // Synchronize Consent Mode v2, GA disable kill-switch, and script injection
+  // Synchronize Consent Mode v2, attribution storage, GA disable flag, and single GA4 script
   React.useEffect(() => {
     if (!trackingEnabled) return;
 
-    syncGaDisableFlag(!shouldTrack);
+    if (consent !== "granted") {
+      clearMarketingAttribution();
+    } else if (marketingRoute) {
+      captureMarketingAttribution();
+    }
 
-    if (shouldTrack) {
+    syncGaDisableFlag(!shouldTrackMarketing);
+
+    if (shouldTrackMarketing) {
       if (!consentModeInitialized) {
         pushConsentCommand("default", true);
         setConsentModeInitialized(true);
@@ -74,12 +75,12 @@ export function MarketingAnalyticsProvider({
     if (consentModeInitialized) {
       pushConsentCommand("update", false);
     }
-  }, [consentModeInitialized, gaMounted, shouldTrack, trackingEnabled]);
+  }, [consent, consentModeInitialized, gaMounted, marketingRoute, shouldTrackMarketing, trackingEnabled]);
 
   // Note: @next/third-parties/google <GoogleAnalytics> runs `gtag('config', gaId)`
-  // which automatically sends the initial `page_view` AND enables GA4 Enhanced Measurement
-  // SPA `history.pushState` page_views without duplicates. Non-marketing routes and
-  // rejected consent disable hits immediately via `ga-disable-*` and Consent Mode `denied`.
+  // once when marketing tracking is active on public pages. Non-marketing routes
+  // (guest QR menus, ordering screens, dashboards) suppress page hits via `ga-disable-*`
+  // and Consent Mode `denied`.
 
   return (
     <>

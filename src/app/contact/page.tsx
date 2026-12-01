@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { TrackedTrialLink } from "@/components/analytics/tracked-trial-link";
 import { Clock, Globe, Mail, Building2 } from "@/components/ui/icons";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
@@ -108,12 +109,13 @@ export default function ContactPage() {
               >
                 Sign In
               </Link>
-              <Link
+              <TrackedTrialLink
                 href="/register"
+                eventParams={{ placement: "contact_cta" }}
                 className="rounded-lg bg-stone-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-stone-800"
               >
                 Start Free Trial
-              </Link>
+              </TrackedTrialLink>
             </div>
           </div>
         </div>

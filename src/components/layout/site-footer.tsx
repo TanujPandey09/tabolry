@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { MarketingConsentButton } from "@/components/analytics/marketing-consent-button";
+import { TrackedDemoLink } from "@/components/analytics/tracked-demo-link";
+import { TrackedTrialLink } from "@/components/analytics/tracked-trial-link";
 import { TabloryLogo } from "@/components/ui/tablory-logo";
 
 const PRODUCT_LINKS = [
@@ -44,9 +46,19 @@ export function SiteFooter() {
             <ul className="mt-3 space-y-2">
               {PRODUCT_LINKS.map((link) => (
                 <li key={link.label}>
-                  <Link href={link.href} className="hover:text-stone-900">
-                    {link.label}
-                  </Link>
+                  {link.href === "/#demo" ? (
+                    <TrackedDemoLink
+                      href={link.href}
+                      eventParams={{ placement: "footer_demo" }}
+                      className="hover:text-stone-900"
+                    >
+                      {link.label}
+                    </TrackedDemoLink>
+                  ) : (
+                    <Link href={link.href} className="hover:text-stone-900">
+                      {link.label}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>
@@ -57,14 +69,29 @@ export function SiteFooter() {
             <ul className="mt-3 space-y-2">
               {SUPPORT_LINKS.map((link) => (
                 <li key={link.label}>
-                  <Link
-                    href={link.href}
-                    target={link.external ? "_blank" : undefined}
-                    rel={link.external ? "noopener noreferrer" : undefined}
-                    className="hover:text-stone-900"
-                  >
-                    {link.label}
-                  </Link>
+                  {link.href === "/register" ? (
+                    <TrackedTrialLink
+                      href={link.href}
+                      eventParams={{ placement: "footer" }}
+                      className="hover:text-stone-900"
+                    >
+                      {link.label}
+                    </TrackedTrialLink>
+                  ) : link.external ? (
+                    <TrackedDemoLink
+                      href={link.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      eventParams={{ placement: "footer_menu" }}
+                      className="hover:text-stone-900"
+                    >
+                      {link.label}
+                    </TrackedDemoLink>
+                  ) : (
+                    <Link href={link.href} className="hover:text-stone-900">
+                      {link.label}
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>

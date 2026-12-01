@@ -2,6 +2,7 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import { PricingViewTracker } from "@/components/analytics/pricing-view-tracker";
 import { TrackedDemoLink } from "@/components/analytics/tracked-demo-link";
+import { TrackedTrialLink } from "@/components/analytics/tracked-trial-link";
 import {
   ArrowRight,
   Check,
@@ -197,10 +198,13 @@ function CtaPair({ final }: { final?: boolean }) {
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
       <Button size="lg" variant="brand" asChild className="h-12 rounded-lg px-5 font-bold">
-        <Link href="/register">
+        <TrackedTrialLink
+          href="/register"
+          eventParams={{ placement: final ? "final_cta" : "hero" }}
+        >
           Start your 14-day free trial
           <ArrowRight className="h-4 w-4" />
-        </Link>
+        </TrackedTrialLink>
       </Button>
       <Button
         size="lg"
@@ -216,7 +220,7 @@ function CtaPair({ final }: { final?: boolean }) {
           href={DEMO_URL}
           target="_blank"
           rel="noopener noreferrer"
-          eventParams={{ placement: "hero" }}
+          eventParams={{ placement: final ? "final_cta" : "hero" }}
         >
           Try the ordering demo
         </TrackedDemoLink>
@@ -251,12 +255,13 @@ export default async function HomePage() {
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-x-2 gap-y-0.5 px-3 py-1.5 text-center text-xs sm:px-4 sm:py-2 sm:text-sm">
           <span className="sm:hidden">14-day free trial · Zero commission.</span>
           <span className="hidden sm:inline">14-day free trial. Set up your digital menu and table QR codes.</span>
-          <Link
+          <TrackedTrialLink
             href="/register"
+            eventParams={{ placement: "top_banner" }}
             className="font-bold text-amber-300 underline underline-offset-2 hover:text-amber-200"
           >
             Start free trial
-          </Link>
+          </TrackedTrialLink>
         </div>
       </div>
 
@@ -529,7 +534,12 @@ export default async function HomePage() {
                     variant={plan.featured ? "brand" : "outline"}
                     className="mt-5 h-11 w-full rounded-lg font-bold sm:mt-7"
                   >
-                    <Link href="/register">{plan.cta}</Link>
+                    <TrackedTrialLink
+                      href="/register"
+                      eventParams={{ placement: "pricing_card", plan_name: plan.name }}
+                    >
+                      {plan.cta}
+                    </TrackedTrialLink>
                   </Button>
                 </div>
               ))}

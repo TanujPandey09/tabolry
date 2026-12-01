@@ -4,6 +4,10 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
+  MARKETING_EVENTS,
+  trackMarketingEventAsync,
+} from "@/lib/analytics/marketing-events";
+import {
   Check,
   Plus,
   Trash2,
@@ -90,6 +94,7 @@ export default function OnboardingPage() {
 
   // Step 1: Restaurant fields
   const [restaurantId, setRestaurantId] = React.useState<string | null>(null);
+  const [wasOnboardingCompleted, setWasOnboardingCompleted] = React.useState(false);
   const [name, setName] = React.useState("");
   const [slug, setSlug] = React.useState("");
   const [slugEdited, setSlugEdited] = React.useState(false);
@@ -134,6 +139,7 @@ export default function OnboardingPage() {
           const data = await res.json();
           const r = data.restaurant;
           setRestaurantId(r.id);
+          setWasOnboardingCompleted(Boolean(r.onboardingCompleted));
           setName(r.name);
           setSlug(r.slug);
           setSlugEdited(true);
@@ -217,6 +223,7 @@ export default function OnboardingPage() {
 
     setSaving(true);
     try {
+      const isNewRestaurantTrial = !restaurantId;
       const normalizedPhone = validateAndNormalizeIndianPhone(parsed.data.phone).normalized || parsed.data.phone;
       const payload = {
         name: parsed.data.name,
@@ -248,6 +255,29 @@ export default function OnboardingPage() {
       setSlug(data.restaurant.slug);
       setStepError(null);
       setFieldErrors({});
+      if (
+        isNewRestaurantTrial &&
+        data?.restaurant?.id &&
+        data?.restaurant?.subscription?.status === "TRIALING"
+      ) {
+        await trackMarketingEventAsync(
+          MARKETING_EVENTS.TRIAL_START,
+          {
+            event_category: "conversion",
+            status: "active",
+            plan_id: data.restaurant.subscription.planId,
+            plan_name: data.restaurant.subscription.plan?.name || "Free Trial",
+            billing_cycle: "TRIAL",
+            currency: data.restaurant.currency || "INR",
+            value: 0,
+          },
+          {
+            dedupeKey: `restaurant:${data.restaurant.id}`,
+            scope: "local",
+            timeoutMs: 350,
+          },
+        );
+      }
       toast.success("Restaurant profile saved!", {
         description: "Now let's organize your menu categories.",
       });
@@ -403,6 +433,24 @@ export default function OnboardingPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to publish menu");
+      if (!wasOnboardingCompleted) {
+        await trackMarketingEventAsync(
+          MARKETING_EVENTS.ONBOARDING_COMPLETE,
+          {
+            event_category: "conversion",
+            status: "published",
+            item_count: items.length,
+            table_count: tables.length,
+            currency,
+          },
+          {
+            dedupeKey: `restaurant:${restaurantId || slug || "onboarding"}`,
+            scope: "local",
+            timeoutMs: 400,
+          },
+        );
+        setWasOnboardingCompleted(true);
+      }
       toast.success("Your digital menu is now live!");
       router.push("/dashboard");
       router.refresh();

@@ -3,10 +3,9 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { signIn } from "next-auth/react";
 import {
   MARKETING_EVENTS,
-  trackMarketingEvent,
+  trackMarketingEventAsync,
 } from "@/lib/analytics/marketing-events";
 import { Loader2 } from "@/components/ui/icons";
 import { toast } from "sonner";
@@ -61,10 +60,15 @@ export default function RegisterPage() {
         return;
       }
 
-      trackMarketingEvent(
-        MARKETING_EVENTS.REGISTRATION_SUCCESS,
+      const createdUserId = typeof data?.user?.id === "string" ? data.user.id : "";
+      await trackMarketingEventAsync(
+        MARKETING_EVENTS.SIGN_UP,
         { event_category: "conversion", status: "success", method: "email" },
-        { dedupeKey: "registration_success" },
+        {
+          dedupeKey: createdUserId ? `user:${createdUserId}` : "registration_confirmed",
+          scope: "local",
+          timeoutMs: 400,
+        },
       );
 
       setAuthStage({

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Image from "next/image";
-import Link from "next/link";
+import { TrackedDemoLink } from "@/components/analytics/tracked-demo-link";
 import {
   ArrowRight,
   Bell,
@@ -408,15 +408,16 @@ export function DinnerStoryWalkthrough({
                   </div>
 
                   <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
-                    <Link
+                    <TrackedDemoLink
                       href={demoUrl}
                       target="_blank"
                       rel="noopener noreferrer"
+                      eventParams={{ placement: "dinner_story_walkthrough" }}
                       className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-[#FAF8F5] px-2.5 py-1.5 text-xs font-bold text-stone-800 transition-colors hover:border-[#E15A2B] hover:text-[#C94A1E]"
                     >
                       Open guest menu
                       <ExternalLink className="h-3 w-3" />
-                    </Link>
+                    </TrackedDemoLink>
                     <button
                       type="button"
                       onClick={() => selectStep(1)}

@@ -12,6 +12,7 @@ import {
   ShoppingBag,
   Utensils,
 } from "@/components/ui/icons";
+import { MARKETING_EVENTS, trackMarketingEvent } from "@/lib/analytics/marketing-events";
 import { cn, formatCurrency } from "@/lib/utils";
 
 const TABLES = ["Table 1", "Table 4", "Table 9"] as const;
@@ -131,6 +132,19 @@ export function HeroTableSimulator({ qrDataUrl }: { qrDataUrl?: string }) {
     setOrders((previous) => [...previous, order]);
     setCartsByTable((previous) => ({ ...previous, [selectedTable]: {} }));
     setFeedback(`${id} (round ${round}) recorded for ${selectedTable} in this demo. Kitchen preview updated.`);
+
+    trackMarketingEvent(
+      MARKETING_EVENTS.DEMO_ORDER_PLACED,
+      {
+        event_category: "engagement",
+        interaction: "table_simulator",
+        placement: "hero_simulator",
+        item_count: cartCount,
+        value: cartTotal,
+        currency: "INR",
+      },
+      { dedupeKey: id },
+    );
 
     timersRef.current.push(
       setTimeout(() => {

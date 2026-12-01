@@ -33,6 +33,14 @@ export function SiteHeader() {
     });
   }
 
+  function trackTrialNavigation(placement: string) {
+    trackMarketingEvent(MARKETING_EVENTS.TRIAL_CLICK, {
+      event_category: "marketing",
+      interaction: "trial_cta",
+      placement,
+    });
+  }
+
   React.useEffect(() => {
     setMobileMenuOpen(false);
   }, [pathname]);
@@ -79,7 +87,7 @@ export function SiteHeader() {
             <Link href="/login">Sign In</Link>
           </Button>
           <Button size="sm" asChild className="h-10 rounded-lg px-3 font-bold sm:h-9 sm:px-4">
-            <Link href="/register">
+            <Link href="/register" onClick={() => trackTrialNavigation("header_desktop")}>
               <span className="sm:hidden">Start trial</span>
               <span className="hidden sm:inline">Start free trial</span>
             </Link>
@@ -124,7 +132,13 @@ export function SiteHeader() {
               </Link>
             </Button>
             <Button variant="brand" asChild className="h-11 w-full rounded-lg text-sm font-bold">
-              <Link href="/register" onClick={() => setMobileMenuOpen(false)}>
+              <Link
+                href="/register"
+                onClick={() => {
+                  trackTrialNavigation("header_mobile");
+                  setMobileMenuOpen(false);
+                }}
+              >
                 Start Free Trial
               </Link>
             </Button>

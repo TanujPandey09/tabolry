@@ -12,8 +12,22 @@ import { Badge } from "@/components/ui/badge";
 import { SettingsSkeleton, ErrorState } from "@/components/ui/states";
 import { formatCurrency, getTrialDaysRemaining, cn } from "@/lib/utils";
 import { fetchCachedJson, getCachedData } from "@/lib/client-cache";
+import {
+  MARKETING_EVENTS,
+  trackMarketingEventAsync,
+} from "@/lib/analytics/marketing-events";
 
 const SETTINGS_BILLING_URL = "/api/restaurants/current?include=billing";
+const PENDING_LS_PURCHASE_KEY = "tablory_pending_ls_purchase_v1";
+
+type PendingLsPurchase = {
+  token: string;
+  planId: string;
+  planName: string;
+  billingCycle: "MONTHLY" | "YEARLY";
+  value: number;
+  currency: string;
+};
 
 declare global {
   interface Window {
@@ -157,24 +171,58 @@ export default function SettingsPage() {
         }>(SETTINGS_BILLING_URL, { force: true }),
       ]);
       apply(accJson, restJson);
+      return restJson.restaurant?.subscription || null;
     } catch (err) {
       if (!hasCache) {
         setError(err instanceof Error ? err.message : "Failed to load settings");
       }
+      return null;
     } finally {
       setLoading(false);
     }
   }, []);
 
   React.useEffect(() => {
-    load();
-    if (typeof window !== "undefined") {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get("payment") === "success") {
-        toast.success("Payment received! Your Tablory subscription is now active.");
-        window.history.replaceState({}, "", "/dashboard/settings");
+    const search = typeof window !== "undefined" ? window.location.search : "";
+    const params = new URLSearchParams(search);
+    const isPaymentSuccessReturn = params.get("payment") === "success";
+
+    void load().then((liveSub) => {
+      if (!isPaymentSuccessReturn || typeof window === "undefined") return;
+
+      toast.success("Payment received! Your Tablory subscription is now active.");
+      window.history.replaceState({}, "", "/dashboard/settings");
+
+      if (liveSub?.status === "ACTIVE") {
+        try {
+          const raw = window.sessionStorage.getItem(PENDING_LS_PURCHASE_KEY);
+          if (raw) {
+            window.sessionStorage.removeItem(PENDING_LS_PURCHASE_KEY);
+            const pending = JSON.parse(raw) as Partial<PendingLsPurchase>;
+            if (pending.token && pending.planId && pending.planName) {
+              void trackMarketingEventAsync(
+                MARKETING_EVENTS.PURCHASE,
+                {
+                  event_category: "conversion",
+                  status: "confirmed",
+                  transaction_id: pending.token,
+                  plan_id: pending.planId,
+                  plan_name: pending.planName,
+                  billing_cycle: pending.billingCycle,
+                  payment_provider: "lemonsqueezy",
+                  currency: pending.currency || "USD",
+                  value: pending.value,
+                },
+                {
+                  dedupeKey: `ls:${pending.token}`,
+                  scope: "local",
+                },
+              );
+            }
+          }
+        } catch {}
       }
-    }
+    });
   }, [load]);
 
   async function handleCheckout(plan: Plan) {
@@ -225,6 +273,28 @@ export default function SettingsPage() {
               if (!verifyRes.ok) {
                 throw new Error(verifyJson.error || "Payment verification failed");
               }
+              if (verifyJson.success && !verifyJson.alreadyProcessed) {
+                const paidAmount =
+                  billingView === "YEARLY" ? plan.yearlyPrice : plan.monthlyPrice;
+                void trackMarketingEventAsync(
+                  MARKETING_EVENTS.PURCHASE,
+                  {
+                    event_category: "conversion",
+                    status: "confirmed",
+                    transaction_id: response.razorpay_payment_id,
+                    plan_id: plan.id,
+                    plan_name: plan.name,
+                    billing_cycle: billingView,
+                    payment_provider: "razorpay",
+                    currency: plan.currency || "INR",
+                    value: paidAmount,
+                  },
+                  {
+                    dedupeKey: `rzp:${response.razorpay_payment_id}`,
+                    scope: "local",
+                  },
+                );
+              }
               toast.success(`${plan.name} plan activated!`);
               await load();
             } catch (err) {
@@ -251,6 +321,17 @@ export default function SettingsPage() {
       if (!res.ok || !data.checkoutUrl) {
         throw new Error(data.error || "Failed to start Lemon Squeezy checkout");
       }
+      try {
+        const lsPending: PendingLsPurchase = {
+          token: `ls_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
+          planId: plan.id,
+          planName: plan.name,
+          billingCycle: billingView,
+          value: billingView === "YEARLY" ? plan.yearlyPrice : plan.monthlyPrice,
+          currency: plan.currency || "INR",
+        };
+        window.sessionStorage.setItem(PENDING_LS_PURCHASE_KEY, JSON.stringify(lsPending));
+      } catch {}
       window.location.href = data.checkoutUrl;
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Checkout failed");
