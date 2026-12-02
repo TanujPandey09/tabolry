@@ -7,6 +7,8 @@ import { MarketingConsentBanner } from "@/components/analytics/marketing-consent
 import {
   GA_MEASUREMENT_ID,
   GTM_CONTAINER_ID,
+  isClarityEnabled,
+  isClarityMarketingRoute,
   isGaEnabled,
   isGtmEnabled,
   isMarketingRoute,
@@ -24,6 +26,7 @@ import {
   pushConsentCommand,
   syncGaDisableFlag,
 } from "@/lib/analytics/marketing-events";
+import { initializeClarity, revokeAndStopClarity } from "@/lib/analytics/clarity";
 
 export function MarketingAnalyticsProvider({
   children,
@@ -38,9 +41,12 @@ export function MarketingAnalyticsProvider({
 
   const gaEnabled = isGaEnabled();
   const gtmEnabled = isGtmEnabled();
-  const trackingEnabled = gaEnabled || gtmEnabled;
+  const clarityEnabled = isClarityEnabled();
+  const trackingEnabled = gaEnabled || gtmEnabled || clarityEnabled;
   const marketingRoute = isMarketingRoute(pathname);
+  const clarityRoute = isClarityMarketingRoute(pathname);
   const shouldTrackMarketing = trackingEnabled && marketingRoute && consent === "granted";
+  const shouldTrackClarity = clarityEnabled && clarityRoute && consent === "granted";
 
   React.useEffect(() => {
     setConsent(getMarketingConsent());
@@ -98,6 +104,20 @@ export function MarketingAnalyticsProvider({
     shouldTrackMarketing,
     trackingEnabled,
   ]);
+
+  // Microsoft Clarity: initialize only after explicit analytics consent on public
+  // marketing pages. Stop on consent revocation/rejection and on client-side
+  // navigation to private routes (dashboard, login, register, onboarding, menus,
+  // payments). Never initializes before consent or after revocation.
+  React.useEffect(() => {
+    if (!clarityEnabled) return;
+
+    if (shouldTrackClarity) {
+      initializeClarity();
+    } else {
+      revokeAndStopClarity();
+    }
+  }, [clarityEnabled, shouldTrackClarity]);
 
   // Note: @next/third-parties/google <GoogleTagManager> and <GoogleAnalytics> mount at most
   // once on consented public marketing routes. Non-marketing routes (guest QR menus,

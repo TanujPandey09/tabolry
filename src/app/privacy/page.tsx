@@ -121,11 +121,13 @@ export default function PrivacyPolicyPage() {
                 6. Marketing Analytics and Cookies
               </h2>
               <p className="mt-2">
-                On public marketing pages only, we may use Google Analytics (GA4) after you choose
-                &ldquo;Accept analytics&rdquo;. This helps us understand aggregate interest in our
-                website, pricing, and demos. We do not use it on guest QR menus, guest ordering,
-                checkout, or authenticated restaurant dashboards, and we never send customer,
-                order, payment, or restaurant dashboard data to analytics.
+                On public marketing pages only, we may use Google Analytics (GA4) and Microsoft
+                Clarity after you choose &ldquo;Accept analytics&rdquo;. This helps us understand
+                aggregate interest in our website, pricing, and demos. We do not use it on guest QR
+                menus, guest ordering, checkout, login, registration, onboarding, or authenticated
+                restaurant dashboards, and we never send customer, order, payment, or restaurant
+                dashboard data to analytics. Microsoft Clarity session recording masks sensitive
+                content and does not transmit personally identifiable information.
               </p>
               <p className="mt-2">
                 You can reject analytics or change your choice at any time using the{" "}

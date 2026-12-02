@@ -1,8 +1,10 @@
 export const GA_MEASUREMENT_ID = (process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? "").trim();
 export const GTM_CONTAINER_ID = (process.env.NEXT_PUBLIC_GTM_ID ?? "").trim();
+export const CLARITY_PROJECT_ID = (process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID ?? "").trim();
 
 const GA_MEASUREMENT_ID_PATTERN = /^G-[A-Z0-9]+$/;
 const GTM_CONTAINER_ID_PATTERN = /^GTM-[A-Z0-9]+$/;
+const CLARITY_PROJECT_ID_PATTERN = /^[A-Za-z0-9]{6,32}$/;
 
 const EXCLUDED_ROUTE_PREFIXES = [
   "/api",
@@ -14,6 +16,9 @@ const EXCLUDED_ROUTE_PREFIXES = [
   "/verify-email",
   "/menu",
   "/onboarding",
+  "/checkout",
+  "/pay",
+  "/payment",
   "/_next",
 ] as const;
 
@@ -25,6 +30,19 @@ const INCLUDED_ROUTES = [
   "/pricing",
   "/product",
   "/register",
+  "/privacy",
+  "/terms",
+  "/refund-policy",
+] as const;
+
+// Microsoft Clarity session recording must exclude auth/registration forms too.
+const CLARITY_INCLUDED_ROUTES = [
+  "/",
+  "/contact",
+  "/demo",
+  "/features",
+  "/pricing",
+  "/product",
   "/privacy",
   "/terms",
   "/refund-policy",
@@ -60,8 +78,15 @@ export function isGtmEnabled() {
   );
 }
 
+export function isClarityEnabled() {
+  return (
+    process.env.NODE_ENV === "production" &&
+    CLARITY_PROJECT_ID_PATTERN.test(CLARITY_PROJECT_ID)
+  );
+}
+
 export function isProductionTrackingEnabled() {
-  return isGaEnabled() || isGtmEnabled();
+  return isGaEnabled() || isGtmEnabled() || isClarityEnabled();
 }
 
 export function isGuestMenuRoute(pathname: string | null | undefined) {
@@ -81,6 +106,20 @@ export function isMarketingRoute(pathname: string | null | undefined) {
   }
 
   return (INCLUDED_ROUTES as readonly string[]).includes(path);
+}
+
+export function isClarityMarketingRoute(pathname: string | null | undefined) {
+  const path = normalizePath(pathname);
+
+  if (
+    EXCLUDED_ROUTE_PREFIXES.some(
+      (prefix) => path === prefix || path.startsWith(`${prefix}/`),
+    )
+  ) {
+    return false;
+  }
+
+  return (CLARITY_INCLUDED_ROUTES as readonly string[]).includes(path);
 }
 
 export function isConversionMilestoneRoute(pathname: string | null | undefined) {
