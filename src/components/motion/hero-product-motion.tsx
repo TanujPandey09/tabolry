@@ -9,7 +9,6 @@ import {
   Clock,
   Minus,
   Plus,
-  QrCode,
   RefreshCw,
   Table2,
   Utensils,
@@ -39,7 +38,7 @@ const panelTransition: React.CSSProperties = {
   transition: `opacity ${MOTION.ui}ms ${MOTION.ease}, transform ${MOTION.ui}ms ${MOTION.ease}`,
 };
 
-function useAnimatedNumber(value: number, enabled: boolean, duration = MOTION.ui) {
+function useAnimatedNumber(value: number, enabled: boolean, duration: number = MOTION.ui) {
   const [display, setDisplay] = React.useState(value);
   const displayRef = React.useRef(value);
 

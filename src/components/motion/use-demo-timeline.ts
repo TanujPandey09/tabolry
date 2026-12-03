@@ -8,17 +8,17 @@ export interface DemoTimelineStep {
   duration: number;
 }
 
-interface UseDemoTimelineOptions {
-  steps: readonly DemoTimelineStep[];
+interface UseDemoTimelineOptions<T extends DemoTimelineStep> {
+  steps: readonly T[];
   autoPlay?: boolean;
   reducedMotionFallbackStepId?: string;
 }
 
-export function useDemoTimeline({
+export function useDemoTimeline<T extends DemoTimelineStep>({
   steps,
   autoPlay = true,
   reducedMotionFallbackStepId,
-}: UseDemoTimelineOptions) {
+}: UseDemoTimelineOptions<T>) {
   const total = steps.length
     ? steps[steps.length - 1].start + steps[steps.length - 1].duration
     : 0;

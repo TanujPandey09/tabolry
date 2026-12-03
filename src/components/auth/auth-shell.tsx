@@ -33,7 +33,15 @@ export function AuthShell({
           className="object-cover object-center"
         />
 
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/35" />
+        {/* <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-black/35" /> */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0
+             bg-gradient-to-t
+             from-black/80
+             via-black/5
+             to-black/15"
+        />
 
         {/* Logo */}
         <div className="absolute left-10 top-10 z-20 xl:left-14 xl:top-12">
