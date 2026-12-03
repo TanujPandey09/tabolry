@@ -9,9 +9,9 @@ import { Button } from "@/components/ui/button";
 import { TabloryLogo } from "@/components/ui/tablory-logo";
 
 const NAV_LINKS = [
-  { hash: "#product", label: "Product" },
-  { hash: "#demo", label: "Try the demo" },
-  { hash: "#how-it-works", label: "How It Works" },
+  { hash: "#capabilities", label: "Product" },
+  { hash: "#workflow", label: "How It Works" },
+  { hash: "#templates", label: "Templates" },
   { hash: "#pricing", label: "Pricing" },
   { hash: "#faq", label: "FAQ" },
 ];
@@ -59,8 +59,8 @@ export function SiteHeader() {
   }, [mobileMenuOpen]);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-stone-200 bg-white">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-3 px-3 sm:h-16 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-50 border-b border-stone-200/85 bg-[#FAF8F5]/95 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-[1280px] items-center gap-4 px-4 sm:px-6 lg:px-8">
         <Link href="/" aria-label="Tablory home" className="flex shrink-0 items-center">
           <TabloryLogo size="sm" className="sm:hidden" />
           <TabloryLogo className="hidden sm:inline-flex" />

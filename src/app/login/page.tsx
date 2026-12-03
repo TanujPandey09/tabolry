@@ -4,14 +4,13 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { signIn } from "next-auth/react";
-import { Loader2 } from "@/components/ui/icons";
+import { CheckCircle2, Loader2 } from "@/components/ui/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { TabloryLogo } from "@/components/ui/tablory-logo";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { AuthTransitionOverlay } from "@/components/ui/auth-loader";
 
 function LoginFormInner() {
@@ -29,8 +28,8 @@ function LoginFormInner() {
 
   React.useEffect(() => {
     if (isVerified) {
-      toast.success("Email verified successfully!", {
-        description: "Please enter your password to start restaurant setup.",
+      toast.success("Email verified successfully", {
+        description: "Enter your password to open your restaurant workspace.",
       });
     }
   }, [isVerified]);
@@ -61,18 +60,17 @@ function LoginFormInner() {
       }
 
       setAuthStage({
-        title: "Welcome back!",
+        title: "Welcome back",
         description: "Opening your Tablory workspace...",
       });
 
-      // Fetch session once to route super admins to /admin and owners to /dashboard
       const sessionRes = await fetch("/api/auth/session", { cache: "no-store" });
       const session = await sessionRes.json();
 
       if (session?.user?.role === "SUPER_ADMIN") {
         setAuthStage({
-          title: "Welcome back!",
-          description: "Launching Super Admin console...",
+          title: "Welcome back",
+          description: "Launching the Super Admin console...",
         });
         router.replace("/admin");
       } else {
@@ -88,102 +86,102 @@ function LoginFormInner() {
   }
 
   return (
-    <div className="relative flex min-h-[100dvh] flex-col items-center justify-center bg-[#FAF8F5] px-4 py-8 sm:py-12">
+    <>
       <AuthTransitionOverlay
         open={loading}
         title={authStage.title}
         description={authStage.description}
       />
-      <Link href="/" className="mb-6 flex items-center">
-        <TabloryLogo size="lg" />
-      </Link>
 
-      <Card className="w-full max-w-md rounded-2xl border border-stone-200/90 bg-white shadow-sm p-1 sm:p-2">
-        <CardHeader className="space-y-1">
-          <CardTitle className="text-xl">Sign in to your account</CardTitle>
-          <CardDescription>
-            Manage your restaurant&apos;s digital menu and table QR codes
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {isVerified && (
-              <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800 flex items-center gap-2">
-                <span className="font-semibold">✓ Email verified!</span> Sign in below to launch your restaurant onboarding.
-              </div>
-            )}
-
-            {error && (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
-                {error}
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <Label htmlFor="email">Email address</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="owner@restaurant.in"
-                autoComplete="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="password">Password</Label>
-                <Link
-                  href="/forgot-password"
-                  className="text-xs font-semibold text-brand hover:underline"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-              <PasswordInput
-                id="password"
-                placeholder="Enter your password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
-
-            <Button
-              type="submit"
-              className="w-full bg-[#E15A2B] hover:bg-[#d04f22] text-white font-semibold py-2.5 cursor-pointer"
-              disabled={loading}
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Signing in...
-                </>
-              ) : (
-                "Sign in"
-              )}
-            </Button>
-          </form>
-
-          <div className="mt-6 text-center text-sm text-stone-500">
-            Don&apos;t have an account?{" "}
-            <Link
-              href="/register"
-              className="font-semibold text-brand hover:underline"
-            >
-              Start 14-day free trial
-            </Link>
+      <AuthShell
+        title="Welcome back."
+        description="Sign in to your restaurant workspace."
+        footer={
+          <div className="space-y-3 text-center">
+            <p className="text-sm text-stone-600">
+              New to Tablory?{" "}
+              <Link href="/register" className="font-semibold text-[#C94A1E] hover:underline">
+                Start your 14-day free trial
+              </Link>
+            </p>
+            <p className="text-xs text-stone-500">
+              Invited staff can sign in with the email added by their restaurant owner.
+            </p>
           </div>
-        </CardContent>
-      </Card>
+        }
+      >
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {isVerified && (
+            <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-800">
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+              <p>
+                <span className="font-semibold">Email verified.</span> Sign in below to continue
+                restaurant setup.
+              </p>
+            </div>
+          )}
 
-      <p className="mt-8 text-center text-xs text-stone-400">
-        &copy; {new Date().getFullYear()} Tablory &middot; Restaurant Management Platform
-      </p>
-    </div>
+          {error && (
+            <div
+              role="alert"
+              className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700"
+            >
+              {error}
+            </div>
+          )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="email">Email address</Label>
+            <Input
+              id="email"
+              type="email"
+              placeholder="owner@restaurant.in"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="h-11 bg-white"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label htmlFor="password">Password</Label>
+              <Link
+                href="/forgot-password"
+                className="text-xs font-semibold text-brand hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
+            <PasswordInput
+              id="password"
+              placeholder="Enter your password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="h-11 bg-white"
+            />
+          </div>
+
+          <Button
+            type="submit"
+            className="h-11 w-full bg-brand text-white hover:bg-brand-hover"
+            disabled={loading}
+          >
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Signing in...
+              </>
+            ) : (
+              "Sign in"
+            )}
+          </Button>
+        </form>
+      </AuthShell>
+    </>
   );
 }
 
@@ -192,7 +190,7 @@ export default function LoginPage() {
     <React.Suspense
       fallback={
         <div className="flex min-h-[100dvh] items-center justify-center bg-[#FAF8F5]">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-stone-300 border-t-[#E15A2B]" />
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-stone-300 border-t-brand" />
         </div>
       }
     >

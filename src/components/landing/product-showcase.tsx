@@ -16,9 +16,6 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
-const COVER_IMAGE =
-  "https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=1200&q=80";
-
 const TABS = [
   { value: "dashboard", label: "Dashboard", icon: LayoutDashboard },
   { value: "qr", label: "QR codes", icon: QrCode },
@@ -276,9 +273,12 @@ function GuestMenuPreview() {
   return (
     <PreviewShell title="Guest mobile menu" description="Opens in a phone browser after scanning">
       <div className="mx-auto w-full max-w-[280px] overflow-hidden rounded-xl border border-stone-300 bg-white shadow-[0_18px_40px_-34px_rgba(24,24,27,0.7)]">
-        <div className="relative h-28">
-          <Image src={COVER_IMAGE} alt="Restaurant dining room used in the Tablory demo" fill sizes="280px" className="object-cover" />
-          <div className="absolute inset-0 bg-gradient-to-t from-stone-950/75 to-transparent" />
+        <div className="relative h-28 overflow-hidden bg-stone-950">
+          <div className="absolute inset-0 bg-[radial-gradient(circle_at_18%_18%,rgba(225,90,43,0.55),transparent_46%),radial-gradient(circle_at_88%_8%,rgba(251,191,36,0.26),transparent_42%),linear-gradient(135deg,#1c1917_0%,#292524_62%,#0c0a09_100%)]" />
+          <div className="absolute inset-0 opacity-20 [background-image:linear-gradient(rgba(255,255,255,0.08)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.08)_1px,transparent_1px)] [background-size:28px_28px]" />
+          <div className="absolute -bottom-12 left-5 h-28 w-28 rounded-full border border-white/10 bg-white/5" />
+          <div className="absolute -bottom-16 right-8 h-36 w-36 rounded-full border border-white/10 bg-white/5" />
+          <div className="absolute inset-0 bg-gradient-to-t from-stone-950/90 to-transparent" />
           <div className="absolute inset-x-0 bottom-2 flex items-end justify-between px-3 text-white">
             <div>
               <p className="text-xs font-bold">The Royal Tandoor</p>

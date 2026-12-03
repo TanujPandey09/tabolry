@@ -13,8 +13,10 @@ export function PricingCalculator() {
   const [orders, setOrders] = React.useState(500);
 
   const estimate = calculatePayPerUseEstimate(tables, orders);
-  const standardPrice = BILLING_CONFIG.standard.monthlyPrice;
-  const standardCheaper = standardPrice < estimate.total;
+  const standardMonthly = BILLING_CONFIG.standard.monthlyPrice;
+  const paygPreTax = estimate.billableSubtotal;
+  const standardCheaper = standardMonthly < paygPreTax;
+  const samePrice = standardMonthly === paygPreTax;
 
   return (
     <div className="mx-auto max-w-5xl overflow-hidden rounded-xl border border-stone-200 bg-[#FAF8F5]">
@@ -54,7 +56,7 @@ export function PricingCalculator() {
               }
               className="mt-3 h-2 w-full cursor-pointer accent-[#E15A2B]"
             />
-            <div className="mt-1 flex justify-between text-[11px] text-stone-400">
+            <div className="mt-1 flex justify-between text-[11px] text-stone-500">
               <span>1 table</span>
               <span>60 tables</span>
             </div>
@@ -84,7 +86,7 @@ export function PricingCalculator() {
               }
               className="mt-3 h-2 w-full cursor-pointer accent-[#E15A2B]"
             />
-            <div className="mt-1 flex justify-between text-[11px] text-stone-400">
+            <div className="mt-1 flex justify-between text-[11px] text-stone-500">
               <span>0 orders</span>
               <span>3,000 orders</span>
             </div>
@@ -108,8 +110,7 @@ export function PricingCalculator() {
             <span className="pb-1 text-xs text-stone-500">/ month</span>
           </div>
           <p className="mt-1 text-[11px] text-stone-500">
-            Includes {estimate.taxPercent}% tax. Final bill varies with actual
-            usage.
+            Includes {estimate.taxPercent}% GST. The comparison below uses pre-tax amounts.
           </p>
 
           <dl className="mt-4 space-y-2 border-t border-stone-100 pt-4 text-xs">
@@ -143,21 +144,33 @@ export function PricingCalculator() {
           </dl>
 
           <div className="mt-4 rounded-lg bg-stone-50 p-3 text-xs leading-5 text-stone-600">
-            {standardCheaper ? (
+            {samePrice ? (
+              <>
+                At this usage, the Standard subscription and Pay Per Use both cost{" "}
+                <strong className="text-stone-900">
+                  {formatCurrency(standardMonthly)}
+                </strong>{" "}
+                before tax.
+              </>
+            ) : standardCheaper ? (
               <>
                 The Standard subscription at{" "}
                 <strong className="text-stone-900">
-                  {formatCurrency(standardPrice)}
+                  {formatCurrency(standardMonthly)}
                 </strong>{" "}
-                per month is cheaper for this usage.
+                per month is cheaper than{" "}
+                <strong className="text-stone-900">{formatCurrency(paygPreTax)}</strong> of
+                Pay Per Use billing before tax.
               </>
             ) : (
               <>
-                Pay Per Use is cheaper than the Standard subscription at{" "}
+                Pay Per Use costs{" "}
+                <strong className="text-stone-900">{formatCurrency(paygPreTax)}</strong> before
+                tax, less than the{" "}
                 <strong className="text-stone-900">
-                  {formatCurrency(standardPrice)}
+                  {formatCurrency(standardMonthly)}
                 </strong>{" "}
-                per month for this usage.
+                Standard subscription for this usage.
               </>
             )}
           </div>

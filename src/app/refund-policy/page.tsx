@@ -1,107 +1,169 @@
 import type { Metadata } from "next";
-import { SiteHeader } from "@/components/layout/site-header";
-import { SiteFooter } from "@/components/layout/site-footer";
+import Link from "next/link";
+import { LegalPageShell, LegalSection } from "@/components/legal/legal-page-shell";
+import { BILLING_CONFIG } from "@/lib/billing-config";
+import { formatCurrency } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Refund & Cancellation Policy",
   description:
-    "Clear refund, free trial, and subscription cancellation terms for Tablory restaurant SaaS plans.",
+    "Refund, free trial, cancellation, and billing review terms for Tablory restaurant SaaS plans.",
   alternates: { canonical: "/refund-policy" },
 };
 
+const SECTIONS = [
+  { id: "trial", title: "Free trial" },
+  { id: "cancellation", title: "Cancellation" },
+  { id: "eligibility", title: "Refund eligibility" },
+  { id: "not-refundable", title: "Non-refundable cases" },
+  { id: "guest-orders", title: "Guest food orders" },
+  { id: "request", title: "How to request" },
+  { id: "processing", title: "Processing time" },
+  { id: "contact", title: "Contact" },
+] as const;
+
+const standardMonthly = formatCurrency(BILLING_CONFIG.standard.monthlyPrice);
+const standardYearly = formatCurrency(BILLING_CONFIG.standard.yearlyPrice);
+
 export default function RefundPolicyPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-stone-900 antialiased">
-      <SiteHeader />
+    <LegalPageShell
+      eyebrow="Billing & support"
+      title="Refund & Cancellation Policy"
+      summary="Clear rules for the free trial, subscription cancellation, billing errors, and refund reviews for Tablory restaurant plans."
+      updated="December 2026"
+      sections={[...SECTIONS]}
+    >
+      <LegalSection id="trial" title="1. Free trial">
+        <p>
+          Every new Tablory restaurant account starts with a{" "}
+          <strong className="font-semibold text-stone-900">
+            {BILLING_CONFIG.trialDays}-day free trial
+          </strong>{" "}
+          and no upfront payment. You can test the digital menu, QR code generator, table ordering,
+          and kitchen display before choosing a paid plan.
+        </p>
+        <p>
+          If you do not choose a paid plan before the trial ends, the account may be limited or
+          paused instead of being charged automatically.
+        </p>
+      </LegalSection>
 
-      <main className="flex-1 mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
-        <div className="rounded-2xl border border-stone-200/90 bg-white p-6 shadow-sm sm:p-10">
-          <div className="border-b border-stone-100 pb-6">
-            <span className="inline-block rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-brand">
-              Billing &amp; Support
-            </span>
-            <h1 className="mt-3 text-3xl font-bold tracking-tight text-stone-900 sm:text-4xl">
-              Refund &amp; Cancellation Policy
-            </h1>
-            <p className="mt-2 text-sm text-stone-500">
-              Last updated: November 2026 &middot; Operated by NovaStack Studio (Tablory)
-            </p>
-          </div>
+      <LegalSection id="cancellation" title="2. Cancellation">
+        <p>
+          You may cancel a Standard subscription ({standardMonthly} per month or {standardYearly} per
+          year, before GST) at any time before the next renewal date. After cancellation, the plan
+          remains active until the end of the current paid period and will not renew again.
+        </p>
+        <p>
+          Pay Per Use accounts can stop using the service at any time. Charges already incurred for
+          the current billing month remain payable, including the applicable monthly minimum.
+        </p>
+      </LegalSection>
 
-          <div className="mt-8 space-y-7 text-sm leading-relaxed text-stone-600">
-            <section>
-              <h2 className="text-base font-semibold text-stone-900">1. 14-Day Free Trial</h2>
-              <p className="mt-2">
-                Every new Tablory restaurant account begins with a{" "}
-                <strong className="text-stone-800">14-day free trial</strong> with no upfront
-                payment required. You can test the digital menu, QR code generator, and live Kitchen
-                Display System before choosing a paid plan.
-              </p>
-            </section>
+      <LegalSection id="eligibility" title="3. Refund eligibility">
+        <p>
+          We review refund requests in good faith. A refund may be approved when:
+        </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            You were charged in error after a valid cancellation request was confirmed before renewal.
+          </li>
+          <li>
+            A duplicate charge occurred for the same plan or billing period.
+          </li>
+          <li>
+            A technical issue on our side prevented access to a paid feature and our team could not
+            resolve it within a reasonable period.
+          </li>
+          <li>
+            Applicable consumer law requires a refund.
+          </li>
+        </ul>
+        <p>
+          Requests for a new subscription charge should normally be sent within{" "}
+          <strong className="font-semibold text-stone-900">7 calendar days</strong> of the charge
+          date so we can investigate promptly.
+        </p>
+      </LegalSection>
 
-            <section>
-              <h2 className="text-base font-semibold text-stone-900">
-                2. Subscription Cancellation
-              </h2>
-              <p className="mt-2">
-                You may cancel your Standard monthly (₹499/mo or ₹4,990/year) subscription at any
-                time prior to your next renewal date. Upon cancellation, your plan remains active
-                until the end of the current paid billing period and will not be charged again.
-                Pay Per Use accounts can stop usage at any time; charges already incurred for the
-                current billing month remain payable.
-              </p>
-            </section>
+      <LegalSection id="not-refundable" title="4. Non-refundable cases">
+        <p>Refunds are generally not available for:</p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>Change of mind after a paid billing period has started and the service was available.</li>
+          <li>Unused time remaining after a voluntary cancellation.</li>
+          <li>Pay Per Use charges for active tables or completed orders already incurred.</li>
+          <li>Failures caused by the restaurant&rsquo;s devices, internet, browser settings, or third-party payment apps.</li>
+          <li>Accounts suspended for breach of the Terms &amp; Conditions.</li>
+        </ul>
+        <p>
+          This does not override rights that cannot be excluded under applicable law.
+        </p>
+      </LegalSection>
 
-            <section>
-              <h2 className="text-base font-semibold text-stone-900">
-                3. 7-Day Refund Eligibility
-              </h2>
-              <p className="mt-2">
-                If you are billed for a new subscription (monthly or annual) and experience a
-                technical issue that our team cannot resolve, or if you were charged in error after
-                requesting cancellation, you may request a full refund within{" "}
-                <strong className="text-stone-800">7 calendar days</strong> of the charge date.
-              </p>
-              <p className="mt-2">
-                Approved refunds are processed back to the original payment method within{" "}
-                <strong className="text-stone-800">5&ndash;7 business days</strong>, depending on
-                your bank or card issuer.
-              </p>
-            </section>
+      <LegalSection id="guest-orders" title="5. Guest food orders">
+        <p>
+          Tablory is software for restaurants. Food and beverage payments made by dine-in guests
+          directly to a restaurant, whether by cash, card, or the restaurant&rsquo;s own UPI ID, are
+          handled solely by that restaurant.
+        </p>
+        <p>
+          Guests seeking a refund for a food order should contact the restaurant directly. Tablory
+          cannot reverse or refund a restaurant&rsquo;s guest payment.
+        </p>
+      </LegalSection>
 
-            <section>
-              <h2 className="text-base font-semibold text-stone-900">
-                4. Dine-In Guest Food Orders
-              </h2>
-              <p className="mt-2">
-                Tablory is a software platform for restaurants. Any food or beverage payments made by
-                dine-in guests directly to a restaurant (via cash, card, or the restaurant&rsquo;s
-                own UPI ID) are handled solely by that restaurant. Guests seeking refunds for food
-                orders should contact the restaurant directly.
-              </p>
-            </section>
+      <LegalSection id="request" title="6. How to request a refund or cancellation">
+        <p>
+          Email{" "}
+          <a
+            href="mailto:tanujp09@gmail.com?subject=Refund%20or%20cancellation%20request"
+            className="font-semibold text-brand underline underline-offset-2"
+          >
+            tanujp09@gmail.com
+          </a>{" "}
+          with:
+        </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>The restaurant name and registered account email.</li>
+          <li>The payment receipt, invoice number, or transaction ID.</li>
+          <li>The charge date and amount.</li>
+          <li>A short description of the issue or the reason for cancellation.</li>
+        </ul>
+        <p>
+          We may ask for additional information to verify account ownership or investigate the
+          charge. Please do not send full card numbers, UPI PINs, or passwords.
+        </p>
+      </LegalSection>
 
-            <section>
-              <h2 className="text-base font-semibold text-stone-900">
-                5. How to Request a Refund or Cancellation
-              </h2>
-              <p className="mt-2">
-                Email{" "}
-                <a
-                  href="mailto:tanujp09@gmail.com"
-                  className="font-medium text-brand underline underline-offset-2"
-                >
-                  tanujp09@gmail.com
-                </a>{" "}
-                with your registered restaurant email address and payment receipt or transaction ID.
-                We respond within 24&ndash;48 business hours.
-              </p>
-            </section>
-          </div>
-        </div>
-      </main>
+      <LegalSection id="processing" title="7. Processing time">
+        <p>
+          We aim to review complete requests within 24&ndash;48 business hours. Approved refunds are
+          sent back to the original payment method within 5&ndash;7 business days, depending on the
+          bank, card issuer, or payment provider.
+        </p>
+        <p>
+          Payment provider timelines can vary. If a refund is approved but not visible after the
+          stated period, contact us with the transaction reference and we will help trace it.
+        </p>
+      </LegalSection>
 
-      <SiteFooter />
-    </div>
+      <LegalSection id="contact" title="8. Contact">
+        <p>
+          For billing questions, email{" "}
+          <a
+            href="mailto:tanujp09@gmail.com?subject=Billing%20question"
+            className="font-semibold text-brand underline underline-offset-2"
+          >
+            tanujp09@gmail.com
+          </a>{" "}
+          or use the{" "}
+          <Link href="/contact" className="font-semibold text-brand underline underline-offset-2">
+            Contact page
+          </Link>
+          . Billing and refund requests are handled by NovaStack Studio.
+        </p>
+      </LegalSection>
+    </LegalPageShell>
   );
 }

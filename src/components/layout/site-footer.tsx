@@ -21,6 +21,7 @@ const SUPPORT_LINKS = [
 
 const LEGAL_LINKS = [
   { href: "/privacy", label: "Privacy Policy" },
+  { href: "/cookies", label: "Cookie Policy" },
   { href: "/terms", label: "Terms and Conditions" },
   { href: "/refund-policy", label: "Refund Policy" },
 ];

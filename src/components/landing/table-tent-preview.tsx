@@ -1,8 +1,7 @@
 import Image from "next/image";
 import QRCode from "qrcode";
 
-const RESTAURANT_IMAGE =
-  "https://images.unsplash.com/photo-1552566626-52f8b828add9?auto=format&fit=crop&w=1400&q=80";
+const RESTAURANT_IMAGE = "/assets/landing/table-tent-scene.svg";
 
 export async function TableTentPreview({
   demoUrl,
@@ -25,9 +24,10 @@ export async function TableTentPreview({
       <div className="relative min-h-52 sm:min-h-72 lg:min-h-full">
         <Image
           src={RESTAURANT_IMAGE}
-          alt="Warmly lit restaurant dining tables"
+          alt="Illustration of a warmly lit restaurant dining room with table QR cards"
           fill
           sizes="(max-width: 1024px) 100vw, 50vw"
+          unoptimized
           className="object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-stone-950/85 via-stone-950/15 to-transparent" />

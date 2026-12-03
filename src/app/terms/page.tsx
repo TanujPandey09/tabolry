@@ -1,136 +1,248 @@
 import type { Metadata } from "next";
-import { SiteHeader } from "@/components/layout/site-header";
-import { SiteFooter } from "@/components/layout/site-footer";
+import Link from "next/link";
+import { LegalPageShell, LegalSection } from "@/components/legal/legal-page-shell";
+import { BILLING_CONFIG } from "@/lib/billing-config";
+import { formatCurrency } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Terms & Conditions",
   description:
-    "Terms of Service governing the use of Tablory QR menu, table ordering, and kitchen display SaaS subscriptions.",
+    "Terms of Service for Tablory QR menus, table ordering, kitchen display, and restaurant SaaS subscriptions.",
   alternates: { canonical: "/terms" },
 };
 
+const SECTIONS = [
+  { id: "acceptance", title: "Acceptance" },
+  { id: "service", title: "The service" },
+  { id: "accounts", title: "Accounts" },
+  { id: "trial-billing", title: "Trial & billing" },
+  { id: "restaurant", title: "Restaurant duties" },
+  { id: "acceptable-use", title: "Acceptable use" },
+  { id: "payments", title: "Guest payments" },
+  { id: "availability", title: "Availability" },
+  { id: "ip", title: "Intellectual property" },
+  { id: "termination", title: "Termination" },
+  { id: "liability", title: "Liability" },
+  { id: "law", title: "Governing law" },
+  { id: "contact", title: "Contact" },
+] as const;
+
+const standardMonthly = formatCurrency(BILLING_CONFIG.standard.monthlyPrice);
+const standardYearly = formatCurrency(BILLING_CONFIG.standard.yearlyPrice);
+const paygTable = formatCurrency(BILLING_CONFIG.payPerUse.tableRate);
+const paygOrder = formatCurrency(BILLING_CONFIG.payPerUse.orderRate);
+const paygMinimum = formatCurrency(BILLING_CONFIG.payPerUse.minimumMonthly);
+
 export default function TermsPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-stone-900 antialiased">
-      <SiteHeader />
+    <LegalPageShell
+      eyebrow="Legal & compliance"
+      title="Terms & Conditions"
+      summary="These terms govern access to Tablory and the restaurant workspace used to publish menus, receive table orders, and manage kitchen service."
+      updated="December 2026"
+      sections={[...SECTIONS]}
+    >
+      <LegalSection id="acceptance" title="1. Acceptance">
+        <p>
+          By registering for or using Tablory at{" "}
+          <strong className="font-semibold text-stone-900">www.tablory.online</strong>, you agree to
+          these Terms &amp; Conditions and our{" "}
+          <Link href="/privacy" className="font-semibold text-brand underline underline-offset-2">
+            Privacy Policy
+          </Link>
+          . If you use Tablory for a restaurant, cafe, or other business, you confirm that you are
+          authorised to accept these terms for that business.
+        </p>
+        <p>
+          Tablory is operated by NovaStack Studio. If you do not agree to these terms, do not use the
+          service.
+        </p>
+      </LegalSection>
 
-      <main className="flex-1 mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
-        <div className="rounded-2xl border border-stone-200/90 bg-white p-6 shadow-sm sm:p-10">
-          <div className="border-b border-stone-100 pb-6">
-            <span className="inline-block rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-brand">
-              Legal &amp; Compliance
-            </span>
-            <h1 className="mt-3 text-3xl font-bold tracking-tight text-stone-900 sm:text-4xl">
-              Terms &amp; Conditions
-            </h1>
-            <p className="mt-2 text-sm text-stone-500">
-              Last updated: November 2026 &middot; Operated by NovaStack Studio (Tablory)
-            </p>
-          </div>
+      <LegalSection id="service" title="2. The service">
+        <p>
+          Tablory provides cloud software for digital QR menus, dine-in table ordering, kitchen
+          display, table QR management, and related restaurant workflows. Tablory is a software
+          provider only. We do not prepare, sell, deliver, or take responsibility for food or
+          beverages.
+        </p>
+        <p>
+          Features may evolve as we improve the product. Material reductions to a paid feature set
+          will be handled reasonably and communicated through the dashboard or email.
+        </p>
+      </LegalSection>
 
-          <div className="mt-8 space-y-7 text-sm leading-relaxed text-stone-600">
-            <section>
-              <h2 className="text-base font-semibold text-stone-900">1. Acceptance of Terms</h2>
-              <p className="mt-2">
-                By registering for or using Tablory (
-                <span className="font-medium text-stone-800">tablory.online</span>), operated by{" "}
-                <span className="font-medium text-stone-800">NovaStack Studio</span>, you agree to be
-                bound by these Terms &amp; Conditions. If you are using Tablory on behalf of a
-                restaurant or hospitality business, you represent that you are authorized to bind
-                that business to these terms.
-              </p>
-            </section>
+      <LegalSection id="accounts" title="3. Accounts">
+        <p>
+          You must provide accurate account and restaurant information, keep your login credentials
+          secure, and limit dashboard access to authorised staff. You are responsible for activity
+          performed under your account.
+        </p>
+        <p>
+          You must be legally able to operate the restaurant business you register and must comply
+          with applicable food-safety, licensing, tax, and consumer-protection rules.
+        </p>
+      </LegalSection>
 
-            <section>
-              <h2 className="text-base font-semibold text-stone-900">2. Service Description</h2>
-              <p className="mt-2">
-                Tablory provides cloud software for creating QR table menus, receiving dine-in table
-                orders, and managing order preparation via a real-time Kitchen Display System (KDS).
-                Tablory is a software provider only and does not prepare, sell, or deliver food or
-                beverages.
-              </p>
-            </section>
+      <LegalSection id="trial-billing" title="4. Trial & billing">
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <strong className="font-semibold text-stone-900">Free trial:</strong> new restaurants
+            receive a {BILLING_CONFIG.trialDays}-day free trial. No credit card is required to start.
+          </li>
+          <li>
+            <strong className="font-semibold text-stone-900">Standard plan:</strong>{" "}
+            {standardMonthly} per month or {standardYearly} per year, before applicable GST. The plan
+            includes {BILLING_CONFIG.standard.includedTables} active tables and{" "}
+            {BILLING_CONFIG.standard.includedCompletedOrders} completed digital orders per billing
+            period, subject to the limits shown in the dashboard.
+          </li>
+          <li>
+            <strong className="font-semibold text-stone-900">Pay Per Use:</strong> {paygTable} per
+            active table per month plus {paygOrder} per completed digital order, with a{" "}
+            {paygMinimum} minimum monthly bill before tax. Menus, QR codes, and menu items are not
+            charged separately.
+          </li>
+          <li>
+            <strong className="font-semibold text-stone-900">Taxes:</strong> prices are shown in INR
+            before GST. Applicable GST, currently {BILLING_CONFIG.payPerUse.taxPercent}%, is added at
+            checkout or invoiced as required by law.
+          </li>
+          <li>
+            <strong className="font-semibold text-stone-900">Renewals:</strong> subscriptions renew
+            automatically at the end of each billing cycle unless cancelled before renewal. Pay Per
+            Use invoices are issued monthly and are due by the date shown on the invoice.
+          </li>
+        </ul>
+        <p>
+          Cancellation and refund eligibility are described in the{" "}
+          <Link
+            href="/refund-policy"
+            className="font-semibold text-brand underline underline-offset-2"
+          >
+            Refund &amp; Cancellation Policy
+          </Link>
+          .
+        </p>
+      </LegalSection>
 
-            <section>
-              <h2 className="text-base font-semibold text-stone-900">
-                3. Subscriptions, Free Trial &amp; Pricing
-              </h2>
-              <ul className="mt-2 list-disc space-y-1.5 pl-5">
-                <li>
-                  <strong className="text-stone-800">14-Day Free Trial:</strong> New restaurants
-                  receive a 14-day free trial to evaluate the platform before upgrading to a paid
-                  subscription.
-                </li>
-                <li>
-                  <strong className="text-stone-800">Standard:</strong> ₹499/month (or ₹4,990/year),
-                  or the equivalent USD/local rate displayed at checkout. Included usage and plan
-                  limits are shown in the dashboard.
-                </li>
-                <li>
-                  <strong className="text-stone-800">Pay Per Use:</strong> ₹29 per active table per
-                  month plus ₹1 per completed digital order, with a ₹99 minimum monthly bill after
-                  the trial. Menus, QR codes, and menu items are free. Applicable taxes are added.
-                </li>
-                <li>
-                  <strong className="text-stone-800">Renewals:</strong> Subscriptions renew
-                  automatically at the end of each billing cycle unless cancelled prior to renewal.
-                  Pay Per Use invoices are generated monthly and are due by the date shown on the
-                  invoice.
-                </li>
-              </ul>
-            </section>
+      <LegalSection id="restaurant" title="5. Restaurant responsibilities">
+        <p>
+          Each restaurant is solely responsible for the accuracy of menu prices, descriptions,
+          allergen and dietary labels, uploaded images, taxes, availability, table numbering, and
+          any direct UPI ID used to receive guest payments.
+        </p>
+        <p>
+          You must have the rights to use every image, logo, menu description, and trademark you
+          upload. You must keep menu content lawful, accurate, and not misleading.
+        </p>
+      </LegalSection>
 
-            <section>
-              <h2 className="text-base font-semibold text-stone-900">
-                4. Restaurant Responsibilities
-              </h2>
-              <p className="mt-2">
-                Each restaurant merchant is solely responsible for the accuracy of its menu prices,
-                allergen/dietary labels, uploaded dish photos, applicable GST/taxes, food safety
-                compliance, and any direct UPI IDs configured for receiving dine-in payments from
-                guests.
-              </p>
-            </section>
+      <LegalSection id="acceptable-use" title="6. Acceptable use">
+        <p>You agree not to:</p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>Upload unlawful, infringing, deceptive, or harmful content.</li>
+          <li>Impersonate another restaurant, brand, or person.</li>
+          <li>Attempt to bypass authentication, tenant isolation, rate limits, or security controls.</li>
+          <li>Reverse engineer, scrape, overload, or disrupt the service.</li>
+          <li>Use Tablory to send spam or to collect guest data for unrelated marketing.</li>
+        </ul>
+        <p>
+          We may suspend or limit accounts that create security, legal, or service-integrity risks.
+        </p>
+      </LegalSection>
 
-            <section>
-              <h2 className="text-base font-semibold text-stone-900">5. Acceptable Use</h2>
-              <p className="mt-2">
-                You agree not to upload unlawful content, impersonate another business, attempt to
-                disrupt or reverse-engineer the platform, or bypass authentication and multi-tenant
-                isolation boundaries. We reserve the right to suspend accounts violating these terms.
-              </p>
-            </section>
+      <LegalSection id="payments" title="7. Guest payments">
+        <p>
+          Tablory does not hold guest funds. When a restaurant enables direct UPI or another payment
+          method, the restaurant receives and manages those funds. Payment disputes, chargebacks,
+          food refunds, and customer service for guest orders are the restaurant&rsquo;s
+          responsibility.
+        </p>
+        <p>
+          Subscription charges are separate from guest payments and are processed by our payment
+          providers.
+        </p>
+      </LegalSection>
 
-            <section>
-              <h2 className="text-base font-semibold text-stone-900">
-                6. Limitation of Liability &amp; Governing Law
-              </h2>
-              <p className="mt-2">
-                To the maximum extent permitted by law, Tablory and NovaStack Studio shall not be
-                liable for indirect, incidental, or consequential damages, including lost restaurant
-                revenue. These terms are governed by the laws of India, with disputes subject to
-                competent courts in India.
-              </p>
-            </section>
+      <LegalSection id="availability" title="8. Availability & support">
+        <p>
+          We work to keep Tablory available and reliable, but the service may be interrupted by
+          maintenance, network failures, third-party outages, or events outside our reasonable
+          control. We do not guarantee uninterrupted or error-free operation.
+        </p>
+        <p>
+          Support is available Monday&ndash;Saturday, 10:00 AM&ndash;7:00 PM IST, usually within one
+          business day. Billing reviews may take 24&ndash;48 hours.
+        </p>
+      </LegalSection>
 
-            <section>
-              <h2 className="text-base font-semibold text-stone-900">7. Contact</h2>
-              <p className="mt-2">
-                Questions about these terms may be sent to{" "}
-                <a
-                  href="mailto:tanujp09@gmail.com"
-                  className="font-medium text-brand underline underline-offset-2"
-                >
-                  tanujp09@gmail.com
-                </a>
-                .
-              </p>
-            </section>
-          </div>
-        </div>
-      </main>
+      <LegalSection id="ip" title="9. Intellectual property">
+        <p>
+          Tablory, its software, design, and branding are owned by NovaStack Studio and its
+          licensors. These terms do not transfer ownership of the service to you.
+        </p>
+        <p>
+          You retain ownership of your restaurant content. You grant us a limited licence to host,
+          process, display, and transmit that content solely to provide the service.
+        </p>
+      </LegalSection>
 
-      <SiteFooter />
-    </div>
+      <LegalSection id="termination" title="10. Termination">
+        <p>
+          You may stop using Tablory at any time and may cancel a paid plan before the next renewal.
+          We may suspend or terminate access for material breach, non-payment, unlawful use, or
+          security risk.
+        </p>
+        <p>
+          On termination, access to the dashboard and public menus may end. We may retain certain
+          records as described in the Privacy Policy and as required by law.
+        </p>
+      </LegalSection>
+
+      <LegalSection id="liability" title="11. Disclaimers & liability">
+        <p>
+          To the maximum extent permitted by law, Tablory and NovaStack Studio are not liable for
+          indirect, incidental, special, consequential, or punitive damages, or for lost revenue,
+          lost orders, lost data, or business interruption.
+        </p>
+        <p>
+          To the extent liability cannot be excluded, our aggregate liability for a claim relating to
+          the service is limited to the amount you paid to Tablory for the service in the three
+          months before the event giving rise to the claim.
+        </p>
+        <p>
+          Nothing in these terms limits liability that cannot legally be limited.
+        </p>
+      </LegalSection>
+
+      <LegalSection id="law" title="12. Governing law">
+        <p>
+          These terms are governed by the laws of India. Subject to applicable law, disputes will be
+          handled by the competent courts in India.
+        </p>
+        <p>
+          If any provision is found unenforceable, the remaining provisions will continue in effect.
+          Our failure to enforce a provision is not a waiver.
+        </p>
+      </LegalSection>
+
+      <LegalSection id="contact" title="13. Contact">
+        <p>
+          Questions about these terms can be sent to{" "}
+          <a
+            href="mailto:tanujp09@gmail.com?subject=Terms%20question"
+            className="font-semibold text-brand underline underline-offset-2"
+          >
+            tanujp09@gmail.com
+          </a>{" "}
+          or through our{" "}
+          <Link href="/contact" className="font-semibold text-brand underline underline-offset-2">
+            Contact page
+          </Link>
+          .
+        </p>
+      </LegalSection>
+    </LegalPageShell>
   );
 }

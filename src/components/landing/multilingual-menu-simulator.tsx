@@ -358,7 +358,7 @@ export function MultilingualMenuSimulator() {
                         <button
                           type="button"
                           onClick={() => addItem(dish.id, activeVar.id)}
-                          className="mt-2 inline-flex items-center justify-center rounded-lg border border-[#E15A2B] bg-white px-3 py-1 text-xs font-bold text-[#C94A1E] hover:bg-[#E15A2B] hover:text-white transition cursor-pointer"
+                          className="mt-2 inline-flex min-h-9 items-center justify-center rounded-lg border border-[#E15A2B] bg-white px-3 text-xs font-bold text-[#C94A1E] hover:bg-[#E15A2B] hover:text-white transition cursor-pointer"
                         >
                           {lineQty > 0 ? `Added (${lineQty})` : "+ Add"}
                         </button>

@@ -31,6 +31,7 @@ const INCLUDED_ROUTES = [
   "/product",
   "/register",
   "/privacy",
+  "/cookies",
   "/terms",
   "/refund-policy",
 ] as const;
@@ -44,6 +45,7 @@ const CLARITY_INCLUDED_ROUTES = [
   "/pricing",
   "/product",
   "/privacy",
+  "/cookies",
   "/terms",
   "/refund-policy",
 ] as const;

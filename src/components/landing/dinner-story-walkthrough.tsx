@@ -196,13 +196,13 @@ export function DinnerStoryWalkthrough({
             <button
               type="button"
               onClick={() => setAutoPlay((prev) => !prev)}
-              className="inline-flex items-center gap-1 rounded-md border border-stone-200 bg-[#FAF8F5] px-2 py-1 text-[11px] font-bold text-stone-700"
+              className="inline-flex min-h-8 items-center gap-1 rounded-md border border-stone-200 bg-[#FAF8F5] px-2.5 text-[11px] font-bold text-stone-700"
             >
               <RefreshCw className={cn("h-3 w-3", autoPlay && "animate-spin")} />
               {autoPlay ? "Pause" : "Play"}
             </button>
           </div>
-          <h3 className="mt-1 text-base font-bold text-stone-950">{currentChapter.title}</h3>
+          <p className="mt-1 text-base font-bold text-stone-950">{currentChapter.title}</p>
           <p className="mt-1 text-sm leading-5 text-stone-600">{currentChapter.summary}</p>
         </div>
       </div>
@@ -335,14 +335,14 @@ export function DinnerStoryWalkthrough({
               onClick={() =>
                 selectStep((((activeStep + CHAPTERS.length - 1) % CHAPTERS.length) as StoryStepId))
               }
-              className="rounded-md border border-stone-700 px-2.5 py-1 text-xs font-semibold text-stone-200 transition-colors hover:bg-white/10"
+              className="inline-flex min-h-9 items-center rounded-md border border-stone-700 px-3 text-xs font-semibold text-stone-200 transition-colors hover:bg-white/10"
             >
               Prev
             </button>
             <button
               type="button"
               onClick={() => selectStep((((activeStep + 1) % CHAPTERS.length) as StoryStepId))}
-              className="inline-flex items-center gap-1 rounded-md bg-[#E15A2B] px-2.5 py-1 text-xs font-bold text-white transition-colors hover:bg-[#C94A1E]"
+              className="inline-flex min-h-9 items-center gap-1 rounded-md bg-[#E15A2B] px-3 text-xs font-bold text-white transition-colors hover:bg-[#C94A1E]"
             >
               Next
               <ArrowRight className="h-3 w-3" />

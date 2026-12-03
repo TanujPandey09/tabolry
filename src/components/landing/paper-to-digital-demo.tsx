@@ -1,114 +1,106 @@
 "use client";
 
 import * as React from "react";
-import { ArrowRight, Check, Sparkles } from "@/components/ui/icons";
+import { ArrowRight, Check } from "@/components/ui/icons";
 
 const SAMPLE_ROWS = [
   {
-    rawHindi: "पनीर बटर मसाला ........ हाफ ₹180 / फुल ₹310",
     nameEn: "Paneer Butter Masala",
     nameHi: "पनीर बटर मसाला",
     category: "Main Course",
-    diet: "VEG",
     variants: "Half ₹180 · Full ₹310",
   },
   {
-    rawHindi: "तंदूरी रोटी (बटर) .................. ₹35",
+    nameEn: "Dal Makhani",
+    nameHi: "दाल मखनी",
+    category: "Main Course",
+    variants: "Full ₹280",
+  },
+  {
     nameEn: "Butter Tandoori Roti",
     nameHi: "बटर तंदूरी रोटी",
     category: "Breads",
-    diet: "VEG",
-    variants: "Single ₹35",
+    variants: "₹35",
   },
   {
-    rawHindi: "वेज हक्का नूडल्स ..... हाफ ₹130 / फुल ₹220",
     nameEn: "Veg Hakka Noodles",
     nameHi: "वेज हक्का नूडल्स",
     category: "Chinese",
-    diet: "VEG",
-    variants: "Half ₹130 · Full ₹220",
+    variants: "Full ₹220",
   },
 ];
 
 export function PaperToDigitalDemo() {
-  const [showOriginalScript, setShowOriginalScript] = React.useState(false);
+  const [showHindi, setShowHindi] = React.useState(false);
 
   return (
-    <div className="grid gap-5 lg:grid-cols-11 lg:items-center">
-      {/* Paper Menu Card */}
-      <div className="rounded-xl border border-stone-300 bg-[#FBF6EC] p-5 shadow-2xs lg:col-span-5">
-        <div className="flex items-center justify-between border-b border-stone-300/80 pb-2.5">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-stone-600">
-            Printed Paper Menu Photo / PDF
-          </span>
-          <span className="rounded bg-stone-200/80 px-2 py-0.5 text-[10px] font-semibold text-stone-700">
-            Hindi / Regional
-          </span>
+    <div className="grid gap-6 lg:grid-cols-11 lg:items-center">
+      {/* Left: Authentic Printed Indian Restaurant Menu Photograph */}
+      <div className="overflow-hidden rounded-2xl border border-stone-200 bg-stone-100 lg:col-span-5">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/assets/landing/printed-indian-menu.jpg"
+          alt="Printed Indian restaurant paper menu card on a wooden dining table"
+          className="aspect-[4/3] w-full object-cover"
+        />
+        <div className="border-t border-stone-200 bg-[#FAF8F5] px-4 py-3 text-xs text-stone-600">
+          Your existing printed menu card or PDF — Hindi, Bengali, Gujarati, Marathi, Tamil, Urdu,
+          or English.
         </div>
-        <div className="mt-4 space-y-3 font-serif text-sm text-stone-800">
-          {SAMPLE_ROWS.map((row) => (
-            <div
-              key={row.nameEn}
-              className="rounded-lg border border-dashed border-stone-300 bg-white/70 px-3 py-2"
-            >
-              {row.rawHindi}
-            </div>
-          ))}
-        </div>
-        <p className="mt-4 text-xs text-stone-600">
-          Upload a clear photo or PDF of your existing printed menu in Hindi, Bengali, Gujarati,
-          Marathi, Tamil, Telugu, Urdu, or English.
-        </p>
       </div>
 
-      {/* Center Arrow */}
+      {/* Center Transition Arrow */}
       <div className="flex justify-center lg:col-span-1">
-        <div className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-stone-200 bg-white text-[#E15A2B] shadow-2xs">
+        <div className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-stone-200 bg-white text-[#E15A2B]">
           <ArrowRight className="h-4 w-4 rotate-90 lg:rotate-0" />
         </div>
       </div>
 
-      {/* Structured Digital Menu Output */}
-      <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-2xs lg:col-span-5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-2.5">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#C94A1E]">
-            <Sparkles className="h-3.5 w-3.5" />
-            Structured Digital Menu (Review Before Publish)
+      {/* Right: Structured Digital Menu Ready for Review & Publish */}
+      <div className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6 lg:col-span-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-200 pb-3">
+          <span className="text-xs font-bold text-[#18181B]">
+            Ready-to-publish digital menu
           </span>
           <button
             type="button"
-            onClick={() => setShowOriginalScript((v) => !v)}
-            className="rounded-md border border-stone-200 bg-stone-50 px-2 py-0.5 text-[11px] font-semibold text-stone-700 hover:bg-stone-100 cursor-pointer"
+            onClick={() => setShowHindi((v) => !v)}
+            className="rounded-lg border border-stone-200 bg-[#FAF8F5] px-2.5 py-1 text-[11px] font-bold text-stone-700 hover:bg-stone-100 cursor-pointer"
           >
-            {showOriginalScript ? "Show English" : "Show हिन्दी"}
+            {showHindi ? "Switch to English" : "Switch to हिन्दी"}
           </button>
         </div>
 
-        <div className="mt-3.5 space-y-2.5">
+        <div className="mt-3.5 divide-y divide-stone-100">
           {SAMPLE_ROWS.map((row) => (
             <div
               key={row.nameEn}
-              className="flex items-center justify-between gap-3 rounded-lg border border-stone-200/80 bg-[#FAF8F5] px-3 py-2.5"
+              className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
             >
               <div className="min-w-0">
-                <p className="text-sm font-bold text-stone-950 truncate">
-                  {showOriginalScript ? row.nameHi : row.nameEn}
-                </p>
-                <p className="text-[11px] text-stone-600">
+                <div className="flex items-center gap-1.5">
+                  <span className="inline-flex h-3 w-3 shrink-0 items-center justify-center rounded-[2px] border border-emerald-600">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
+                  </span>
+                  <p className="truncate text-sm font-bold text-[#18181B]">
+                    {showHindi ? row.nameHi : row.nameEn}
+                  </p>
+                </div>
+                <p className="mt-0.5 text-xs text-stone-500 tabular-nums">
                   {row.category} · {row.variants}
                 </p>
               </div>
-              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-800 shrink-0">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
                 <Check className="h-3 w-3" />
-                Ready
+                Verified
               </span>
             </div>
           ))}
         </div>
 
-        <p className="mt-3.5 text-xs text-stone-600">
-          Every extracted dish, price, portion, and dietary marker is shown in a review checklist so
-          you verify and publish only accurate items.
+        <p className="mt-4 border-t border-stone-100 pt-3 text-xs text-stone-600">
+          Review every dish, price, portion, and dietary indicator before publishing to your table
+          QR codes.
         </p>
       </div>
     </div>

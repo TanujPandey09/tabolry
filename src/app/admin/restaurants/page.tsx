@@ -215,7 +215,7 @@ export default function AdminRestaurantsPage() {
       </div>
 
       {/* Flipkart-Style Sticky Search & Status Filter Strip */}
-      <div className="sticky top-[57px] lg:static z-20 -mx-4 px-4 py-2.5 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-stone-200/80 lg:mx-0 lg:px-0 lg:py-0 lg:bg-transparent lg:border-0 space-y-2.5">
+      <div className="sticky top-[var(--dashboard-mobile-header-height)] lg:static z-20 -mx-4 px-4 py-2.5 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-stone-200/80 lg:mx-0 lg:px-0 lg:py-0 lg:bg-transparent lg:border-0 space-y-2.5">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
           <Input

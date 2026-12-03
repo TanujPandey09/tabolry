@@ -7,6 +7,7 @@ const PUBLIC_SMOOTH_SCROLL_PATHS = new Set([
   "/",
   "/contact",
   "/privacy",
+  "/cookies",
   "/terms",
   "/refund-policy",
 ]);

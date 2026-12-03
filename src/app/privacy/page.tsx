@@ -1,163 +1,209 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { SiteHeader } from "@/components/layout/site-header";
-import { SiteFooter } from "@/components/layout/site-footer";
+import { LegalPageShell, LegalSection } from "@/components/legal/legal-page-shell";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
   description:
-    "How Tablory collects, stores, and protects restaurant and guest data across our QR dining and kitchen display platform.",
+    "How Tablory collects, stores, and protects restaurant account, guest order, and website data.",
   alternates: { canonical: "/privacy" },
 };
 
+const SECTIONS = [
+  { id: "overview", title: "Overview" },
+  { id: "data-we-collect", title: "Data we collect" },
+  { id: "how-we-use-data", title: "How we use data" },
+  { id: "cookies", title: "Cookies & analytics" },
+  { id: "sharing", title: "Sharing & processors" },
+  { id: "retention", title: "Retention & deletion" },
+  { id: "security", title: "Security" },
+  { id: "rights", title: "Your rights" },
+  { id: "changes", title: "Policy changes" },
+  { id: "contact", title: "Contact" },
+] as const;
+
 export default function PrivacyPolicyPage() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#FAF8F5] text-stone-900 antialiased">
-      <SiteHeader />
+    <LegalPageShell
+      eyebrow="Legal & compliance"
+      title="Privacy Policy"
+      summary="This policy explains what Tablory collects, why we collect it, how it is protected, and the choices available to restaurant owners and their guests."
+      updated="December 2026"
+      sections={[...SECTIONS]}
+    >
+      <LegalSection id="overview" title="1. Overview">
+        <p>
+          Tablory is a QR menu, table ordering, and kitchen display product operated by NovaStack
+          Studio at <strong className="font-semibold text-stone-900">www.tablory.online</strong>. For
+          restaurant account data, we act as the data controller. For guest order data submitted
+          through a restaurant&rsquo;s menu, the restaurant is the primary controller and Tablory
+          processes that data on the restaurant&rsquo;s behalf.
+        </p>
+        <p>
+          This policy applies to our website, restaurant dashboard, public guest menus, and related
+          support channels. It does not cover a restaurant&rsquo;s own privacy practices, payment
+          apps, or third-party services that a restaurant chooses to use.
+        </p>
+      </LegalSection>
 
-      <main className="flex-1 mx-auto w-full max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
-        <div className="rounded-2xl border border-stone-200/90 bg-white p-6 shadow-sm sm:p-10">
-          <div className="border-b border-stone-100 pb-6">
-            <span className="inline-block rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-brand">
-              Legal &amp; Compliance
-            </span>
-            <h1 className="mt-3 text-3xl font-bold tracking-tight text-stone-900 sm:text-4xl">
-              Privacy Policy
-            </h1>
-            <p className="mt-2 text-sm text-stone-500">
-              Last updated: November 2026 &middot; Operated by NovaStack Studio (Tablory)
-            </p>
-          </div>
+      <LegalSection id="data-we-collect" title="2. Data we collect">
+        <p>We collect only the information needed to operate the service:</p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>
+            <strong className="font-semibold text-stone-900">Account data:</strong> name, business
+            email, encrypted password hash, restaurant name, city, phone number, and billing
+            preferences.
+          </li>
+          <li>
+            <strong className="font-semibold text-stone-900">Menu data:</strong> categories, dish
+            names, descriptions, prices, images, availability, table numbers, and QR settings.
+          </li>
+          <li>
+            <strong className="font-semibold text-stone-900">Guest order data:</strong> selected
+            dishes, table number, optional guest name or note, order status, timestamps, and order
+            totals. Guest data is used to fulfil the restaurant&rsquo;s order.
+          </li>
+          <li>
+            <strong className="font-semibold text-stone-900">Billing data:</strong> plan, invoices,
+            payment status, and transaction references. Card numbers and UPI PINs are handled by
+            payment processors; Tablory does not store them.
+          </li>
+          <li>
+            <strong className="font-semibold text-stone-900">Technical data:</strong> session
+            cookies, security logs, browser errors, and limited device information needed to keep
+            the service secure and reliable.
+          </li>
+        </ul>
+        <p>
+          Please do not add sensitive personal data about guests to free-text fields unless your
+          restaurant genuinely needs it to fulfil an order.
+        </p>
+      </LegalSection>
 
-          <div className="mt-8 space-y-7 text-sm leading-relaxed text-stone-600">
-            <section>
-              <h2 className="text-base font-semibold text-stone-900">1. Overview</h2>
-              <p className="mt-2">
-                Tablory (&ldquo;we&rdquo;, &ldquo;our&rdquo;, or &ldquo;us&rdquo;), an independent
-                SaaS product built and operated by{" "}
-                <span className="font-medium text-stone-800">NovaStack Studio</span>, provides QR
-                digital menus, table ordering, and live Kitchen Display System (KDS) software for
-                restaurants, cafes, and hospitality venues at{" "}
-                <span className="font-medium text-stone-800">tablory.online</span>. This Privacy
-                Policy explains what information we collect, how we use it, and your rights.
-              </p>
-            </section>
+      <LegalSection id="how-we-use-data" title="3. How we use data">
+        <ul className="list-disc space-y-2 pl-5">
+          <li>Provision and operate menus, QR codes, live orders, and the kitchen display.</li>
+          <li>Authenticate restaurant owners, staff, and administrators.</li>
+          <li>Send transactional email such as verification, password reset, receipts, and service notices.</li>
+          <li>Process subscriptions, usage billing, invoices, and refund requests.</li>
+          <li>Prevent fraud, abuse, unauthorized access, and service disruption.</li>
+          <li>Provide support and investigate reported technical issues.</li>
+          <li>Understand aggregate interest in public marketing pages, only with consent.</li>
+        </ul>
+        <p>
+          We do not sell restaurant or guest data. We do not use guest order data for advertising,
+          and we do not send dashboard, checkout, or guest-menu data to marketing analytics.
+        </p>
+      </LegalSection>
 
-            <section>
-              <h2 className="text-base font-semibold text-stone-900">2. Information We Collect</h2>
-              <ul className="mt-2 list-disc space-y-1.5 pl-5">
-                <li>
-                  <strong className="text-stone-800">Restaurant Owner Accounts:</strong> Name,
-                  business email address, encrypted password hash, restaurant name, city, phone
-                  number, menu items, dish images, table configuration, and optional UPI ID for
-                  direct guest payments.
-                </li>
-                <li>
-                  <strong className="text-stone-800">Dine-In Guest Orders:</strong> When a guest
-                  scans a table QR code and places an order, we process the selected menu items,
-                  table number, optional guest note/name, and order timestamps so the restaurant
-                  kitchen can fulfill the order.
-                </li>
-                <li>
-                  <strong className="text-stone-800">Authentication &amp; Security Data:</strong>{" "}
-                  Session cookies (HTTP-only JWT tokens) required to keep restaurant owners and
-                  staff securely signed in.
-                </li>
-                <li>
-                  <strong className="text-stone-800">Payment &amp; Billing Information:</strong>{" "}
-                  Subscription payments are processed securely through third-party payment
-                  processors (such as Razorpay or Lemon Squeezy). We do not store raw credit/debit
-                  card numbers or UPI PINs on Tablory servers.
-                </li>
-              </ul>
-            </section>
+      <LegalSection id="cookies" title="4. Cookies & analytics">
+        <p>
+          We use strictly necessary cookies to keep restaurant owners signed in and to protect
+          authenticated sessions. These cookies are required for the service to work.
+        </p>
+        <p>
+          On public marketing pages only, we may use Google Analytics 4 and Microsoft Clarity after
+          you choose &ldquo;Accept analytics&rdquo;. These tools help us understand which pages and
+          demos help restaurants evaluate Tablory. We do not run them on guest QR menus, login,
+          registration, onboarding, checkout, or authenticated dashboards. Microsoft Clarity masks
+          sensitive content and does not intentionally transmit personally identifiable information.
+        </p>
+        <p>
+          You can reject analytics or change your choice at any time using the Cookie preferences
+          link in the footer. Read the full{" "}
+          <Link href="/cookies" className="font-semibold text-brand underline underline-offset-2">
+            Cookie Policy
+          </Link>
+          .
+        </p>
+      </LegalSection>
 
-            <section>
-              <h2 className="text-base font-semibold text-stone-900">
-                3. How We Use Your Information
-              </h2>
-              <ul className="mt-2 list-disc space-y-1.5 pl-5">
-                <li>To provision and operate your restaurant menu, QR codes, and live KDS board.</li>
-                <li>
-                  To send essential transactional emails (account verification, password resets,
-                  billing receipts, and service notices) via Resend.
-                </li>
-                <li>To prevent fraud, unauthorized access, and service abuse.</li>
-                <li>To provide customer support when you contact us.</li>
-              </ul>
-            </section>
+      <LegalSection id="sharing" title="5. Sharing & processors">
+        <p>
+          We share data only with service providers that help us run Tablory, under appropriate
+          confidentiality and data-protection terms. These may include:
+        </p>
+        <ul className="list-disc space-y-2 pl-5">
+          <li>Cloud hosting, PostgreSQL database, and file storage providers.</li>
+          <li>Email delivery providers for verification, password reset, and receipts.</li>
+          <li>Payment processors such as Razorpay or Lemon Squeezy for subscriptions.</li>
+          <li>Error monitoring, security, and infrastructure providers.</li>
+          <li>Professional advisers or authorities when required by applicable law.</li>
+        </ul>
+        <p>
+          A restaurant&rsquo;s guests should contact that restaurant first for questions about an
+          order placed through its menu.
+        </p>
+      </LegalSection>
 
-            <section>
-              <h2 className="text-base font-semibold text-stone-900">
-                4. Data Storage &amp; Subprocessors
-              </h2>
-              <p className="mt-2">
-                Application data and uploaded dish photography are stored securely on managed cloud
-                infrastructure (PostgreSQL and Supabase Storage) with encrypted transport (HTTPS/TLS).
-                We never sell or rent restaurant or diner data to third-party advertisers.
-              </p>
-            </section>
+      <LegalSection id="retention" title="6. Retention & deletion">
+        <p>
+          We retain account and menu data while the account is active and for a reasonable period
+          afterwards to meet legal, tax, security, and dispute-resolution obligations. Guest order
+          data is retained according to the restaurant&rsquo;s settings and our operational needs.
+        </p>
+        <p>
+          You may request export or deletion of your restaurant account data by emailing{" "}
+          <a
+            href="mailto:tanujp09@gmail.com?subject=Privacy%20data%20request"
+            className="font-semibold text-brand underline underline-offset-2"
+          >
+            tanujp09@gmail.com
+          </a>
+          . We may need to verify account ownership before completing a request. Some records may
+          be retained where law requires it.
+        </p>
+      </LegalSection>
 
-            <section>
-              <h2 className="text-base font-semibold text-stone-900">
-                5. Data Retention &amp; Deletion
-              </h2>
-              <p className="mt-2">
-                We retain your account and menu data for as long as your Tablory account remains
-                active. You may request export or permanent deletion of your restaurant account and
-                associated data at any time by emailing{" "}
-                <a
-                  href="mailto:tanujp09@gmail.com"
-                  className="font-medium text-brand underline underline-offset-2"
-                >
-                  tanujp09@gmail.com
-                </a>
-                .
-              </p>
-            </section>
+      <LegalSection id="security" title="7. Security">
+        <p>
+          We use HTTPS/TLS in transit, access controls, tenant isolation, password hashing, and
+          managed infrastructure security. No internet service can guarantee absolute security, so
+          restaurant owners should use strong unique passwords, limit staff access, and contact us
+          promptly if they suspect unauthorized access.
+        </p>
+      </LegalSection>
 
-            <section>
-              <h2 className="text-base font-semibold text-stone-900">
-                6. Marketing Analytics and Cookies
-              </h2>
-              <p className="mt-2">
-                On public marketing pages only, we may use Google Analytics (GA4) and Microsoft
-                Clarity after you choose &ldquo;Accept analytics&rdquo;. This helps us understand
-                aggregate interest in our website, pricing, and demos. We do not use it on guest QR
-                menus, guest ordering, checkout, login, registration, onboarding, or authenticated
-                restaurant dashboards, and we never send customer, order, payment, or restaurant
-                dashboard data to analytics. Microsoft Clarity session recording masks sensitive
-                content and does not transmit personally identifiable information.
-              </p>
-              <p className="mt-2">
-                You can reject analytics or change your choice at any time using the{" "}
-                <span className="font-medium text-stone-800">Cookie preferences</span> link in the
-                website footer.
-              </p>
-            </section>
+      <LegalSection id="rights" title="8. Your rights">
+        <p>
+          Depending on your location and applicable law, you may have the right to access, correct,
+          delete, restrict, or object to certain processing, and to request a portable copy of your
+          data. To exercise a right, email{" "}
+          <a
+            href="mailto:tanujp09@gmail.com?subject=Privacy%20rights%20request"
+            className="font-semibold text-brand underline underline-offset-2"
+          >
+            tanujp09@gmail.com
+          </a>
+          . We will respond within a reasonable period and may ask for information to verify the
+          request.
+        </p>
+      </LegalSection>
 
-            <section>
-              <h2 className="text-base font-semibold text-stone-900">7. Contact Us</h2>
-              <p className="mt-2">
-                For privacy questions or data requests, reach us at{" "}
-                <a
-                  href="mailto:tanujp09@gmail.com"
-                  className="font-medium text-brand underline underline-offset-2"
-                >
-                  tanujp09@gmail.com
-                </a>{" "}
-                or visit our{" "}
-                <Link href="/contact" className="font-medium text-brand underline underline-offset-2">
-                  Contact page
-                </Link>
-                .
-              </p>
-            </section>
-          </div>
-        </div>
-      </main>
+      <LegalSection id="changes" title="9. Policy changes">
+        <p>
+          We may update this policy as the product or legal requirements change. The updated date at
+          the top of this page shows the latest version. Material changes will be communicated
+          through the dashboard, email, or a prominent notice where appropriate.
+        </p>
+      </LegalSection>
 
-      <SiteFooter />
-    </div>
+      <LegalSection id="contact" title="10. Contact">
+        <p>
+          Privacy questions and data requests can be sent to{" "}
+          <a
+            href="mailto:tanujp09@gmail.com?subject=Privacy%20question"
+            className="font-semibold text-brand underline underline-offset-2"
+          >
+            tanujp09@gmail.com
+          </a>{" "}
+          or through our{" "}
+          <Link href="/contact" className="font-semibold text-brand underline underline-offset-2">
+            Contact page
+          </Link>
+          . Tablory is operated by NovaStack Studio.
+        </p>
+      </LegalSection>
+    </LegalPageShell>
   );
 }

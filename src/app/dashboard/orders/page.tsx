@@ -588,7 +588,7 @@ export default function DashboardOrdersPage() {
       </div>
 
       {/* Sticky Fixed Horizontal Status + Channel Filter Bar with Exact Live Counts */}
-      <div className="sticky top-[57px] lg:static z-20 -mx-4 px-4 py-2.5 bg-[#FAF8F5]/95 backdrop-blur-md border-y border-stone-200/80 lg:mx-0 lg:px-0 lg:py-0 lg:pb-3 lg:bg-transparent lg:border-t-0 lg:border-b space-y-2">
+      <div className="sticky top-[var(--dashboard-mobile-header-height)] lg:static z-20 -mx-4 px-4 py-2.5 bg-[#FAF8F5]/95 backdrop-blur-md border-y border-stone-200/80 lg:mx-0 lg:px-0 lg:py-0 lg:pb-3 lg:bg-transparent lg:border-t-0 lg:border-b space-y-2">
         <div className="overflow-x-auto scrollbar-none">
           <div className="inline-flex min-w-max gap-2">
             {[
@@ -1032,9 +1032,9 @@ function OrderCard({
     >
       <div>
         {/* Top Bar: Order Number, Table & Time */}
-        <div className="flex items-center justify-between border-b border-stale-100 pb-2 mb-2">
+        <div className="flex items-center justify-between border-b border-stone-100 pb-2 mb-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-extrabold text-stale-900 text-sm">{order.orderNumber}</span>
+            <span className="font-extrabold text-stone-900 text-sm">{order.orderNumber}</span>
             {order.orderType === "ROOM_DELIVERY" ? (
               <span className="rounded-md bg-purple-100 px-2 py-0.5 text-xs font-bold text-purple-800 flex items-center gap-1">
                 🏠 Delivery
@@ -1048,7 +1048,7 @@ function OrderCard({
                 Table {order.table.tableNumber}
               </span>
             ) : (
-              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-stale-600">
+              <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-stone-600">
                 Counter
               </span>
             )}
@@ -1068,7 +1068,7 @@ function OrderCard({
             <div className="font-semibold flex items-center gap-1">
               📍 <span>Delivery Location:</span>
             </div>
-            <p className="mt-0.5 text-stale-800 font-medium">
+            <p className="mt-0.5 text-stone-800 font-medium">
               {order.deliveryAddress}
             </p>
             {order.deliveryLandmark && (
@@ -1086,16 +1086,16 @@ function OrderCard({
 
         {/* Customer Info if present */}
         {(order.customerName || order.customerPhone) && (
-          <div className="mt-2 flex items-center gap-2 text-xs text-stale-600">
+          <div className="mt-2 flex items-center gap-2 text-xs text-stone-600">
             {order.customerName && (
               <span className="flex items-center gap-1 font-medium">
-                <User className="h-3 w-3 text-stale-400" />
+                <User className="h-3 w-3 text-stone-400" />
                 {order.customerName}
               </span>
             )}
             {order.customerPhone && (
               <span className="flex items-center gap-1">
-                <Phone className="h-3 w-3 text-stale-400" />
+                <Phone className="h-3 w-3 text-stone-400" />
                 {order.customerPhone}
               </span>
             )}
@@ -1103,16 +1103,16 @@ function OrderCard({
         )}
 
         {/* Items List */}
-        <div className="mt-2 space-y-1 divide-y divide-stale-50">
+        <div className="mt-2 space-y-1 divide-y divide-stone-50">
           {order.items.map((item) => {
             const addons = parseAddonSnapshots(item.addonsSnapshot);
             return (
               <div key={item.id} className="flex items-start justify-between pt-1 text-xs">
                 <div className="min-w-0 pr-2">
-                  <span className="font-semibold text-stale-900">
+                  <span className="font-semibold text-stone-900">
                     {item.quantity}x
                   </span>{" "}
-                  <span className="text-stale-800 font-medium">{item.name}</span>
+                  <span className="text-stone-800 font-medium">{item.name}</span>
                   {item.variantLabel && (
                     <span className="ml-1 inline-block rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-bold text-stone-700">
                       {item.variantLabel}
@@ -1129,7 +1129,7 @@ function OrderCard({
                     </p>
                   )}
                 </div>
-                <span className="shrink-0 font-medium text-stale-700">
+                <span className="shrink-0 font-medium text-stone-700">
                   {formatCurrency(item.subtotal, "INR")}
                 </span>
               </div>
@@ -1146,13 +1146,13 @@ function OrderCard({
       </div>
 
       {/* Footer: Price, Payment and Status Actions */}
-      <div className="mt-3 border-t border-stale-100 pt-2">
+      <div className="mt-3 border-t border-stone-100 pt-2">
         <div className="flex items-center justify-between mb-2">
           <div>
-            <span className="text-[10px] uppercase tracking-wider text-stale-400 font-medium">
+            <span className="text-[10px] uppercase tracking-wider text-stone-400 font-medium">
               Total
             </span>
-            <p className="text-sm font-extrabold text-stale-900">
+            <p className="text-sm font-extrabold text-stone-900">
               {formatCurrency(order.totalAmount, "INR")}
             </p>
           </div>

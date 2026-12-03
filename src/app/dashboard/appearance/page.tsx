@@ -211,7 +211,7 @@ export default function AppearancePage() {
       </div>
 
       {/* Mobile Sticky Segmented Tab Bar: Customize | Live Preview */}
-      <div className="sticky top-[57px] z-20 -mx-4 px-4 py-2.5 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-stone-200/80 lg:hidden">
+      <div className="sticky top-[var(--dashboard-mobile-header-height)] z-20 -mx-4 px-4 py-2.5 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-stone-200/80 lg:hidden">
         <div className="grid grid-cols-2 rounded-xl border border-stone-200 bg-white p-1 text-xs font-bold">
           <button
             type="button"

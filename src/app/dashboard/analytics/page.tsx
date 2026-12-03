@@ -96,7 +96,7 @@ export default function AnalyticsPage() {
         </div>
 
         {/* Sticky Mobile Period Selector */}
-        <div className="sticky top-[57px] lg:static z-20 -mx-4 px-4 py-2 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-stone-200/80 lg:mx-0 lg:px-0 lg:py-0 lg:bg-transparent lg:border-0">
+        <div className="sticky top-[var(--dashboard-mobile-header-height)] lg:static z-20 -mx-4 px-4 py-2 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-stone-200/80 lg:mx-0 lg:px-0 lg:py-0 lg:bg-transparent lg:border-0">
           <div className="grid grid-cols-3 lg:inline-flex rounded-xl border border-stone-200 bg-white p-1 text-xs font-bold">
             {([7, 14, 30] as const).map((d) => (
               <button

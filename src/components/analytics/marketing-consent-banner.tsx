@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import {
   getMarketingConsent,
   setMarketingConsent,
@@ -35,7 +36,11 @@ export function MarketingConsentBanner() {
           <p className="mt-1 text-xs leading-relaxed text-stone-600 sm:text-sm">
             With your permission, we use privacy-conscious analytics on public marketing pages to
             understand which pages and demos help restaurants evaluate Tablory. We never send
-            customer, order, payment, or restaurant dashboard data.
+            customer, order, payment, or restaurant dashboard data.{" "}
+            <Link href="/cookies" className="font-semibold text-brand underline underline-offset-2">
+              Read the Cookie Policy
+            </Link>
+            .
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap gap-2">

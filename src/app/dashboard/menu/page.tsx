@@ -363,7 +363,7 @@ export default function MenuManagementPage() {
       </div>
 
       {/* Flipkart-Style Fixed Sticky Search & Filter Bar (Mobile/Tablet) + Single-Row Toolbar (Desktop) */}
-      <div className="sticky top-[57px] lg:static z-20 -mx-4 px-4 py-2.5 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-stone-200/80 sm:mx-0 sm:px-0 lg:py-0 lg:bg-transparent lg:border-0 space-y-2.5 lg:space-y-0 lg:flex lg:items-center lg:justify-between lg:gap-3">
+      <div className="sticky top-[var(--dashboard-mobile-header-height)] lg:static z-20 -mx-4 px-4 py-2.5 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-stone-200/80 sm:mx-0 sm:px-0 lg:py-0 lg:bg-transparent lg:border-0 space-y-2.5 lg:space-y-0 lg:flex lg:items-center lg:justify-between lg:gap-3">
         <div className="flex items-center gap-2 lg:flex-1 lg:max-w-md">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />

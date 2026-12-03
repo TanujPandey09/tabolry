@@ -5,6 +5,7 @@ interface TabloryLogoProps {
   size?: "sm" | "md" | "lg";
   showWordmark?: boolean;
   showBadge?: boolean;
+  tone?: "default" | "inverted";
   className?: string;
 }
 
@@ -12,6 +13,7 @@ export function TabloryLogo({
   size = "md",
   showWordmark = true,
   showBadge = false,
+  tone = "default",
   className,
 }: TabloryLogoProps) {
   const boxSize =
@@ -37,11 +39,24 @@ export function TabloryLogo({
 
       {showWordmark && (
         <div className="flex items-center gap-2">
-          <span className={cn("font-extrabold tracking-tight text-stone-950 leading-none", textSize)}>
+          <span
+            className={cn(
+              "font-extrabold leading-none tracking-tight",
+              tone === "inverted" ? "text-white" : "text-stone-950",
+              textSize
+            )}
+          >
             Tabl<span className="text-brand">ory</span>
           </span>
           {showBadge && (
-            <span className="hidden sm:inline-flex items-center rounded-md border border-stone-200 bg-stone-100 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-stone-600">
+            <span
+              className={cn(
+                "hidden items-center rounded-md border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider sm:inline-flex",
+                tone === "inverted"
+                  ? "border-white/15 bg-white/10 text-stone-300"
+                  : "border-stone-200 bg-stone-100 text-stone-600"
+              )}
+            >
               Hospitality OS
             </span>
           )}

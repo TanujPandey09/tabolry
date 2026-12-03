@@ -8,8 +8,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { TabloryLogo } from "@/components/ui/tablory-logo";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { AuthBrandLoader, AuthTransitionOverlay } from "@/components/ui/auth-loader";
 
 function ResetPasswordForm() {
@@ -73,15 +72,12 @@ function ResetPasswordForm() {
 
   if (done) {
     return (
-      <div className="space-y-4 py-4 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-emerald-600">
-          <CheckCircle2 className="h-6 w-6" />
+      <div className="space-y-4">
+        <div className="flex items-start gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-3 text-sm text-emerald-800">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+          <p>Password reset complete. Redirecting you to sign in...</p>
         </div>
-        <div className="space-y-1">
-          <p className="text-sm font-bold text-stone-900">Password reset complete</p>
-          <p className="text-xs text-stone-500">Redirecting you to sign in...</p>
-        </div>
-        <Button className="w-full" asChild>
+        <Button variant="brand" className="h-11 w-full rounded-xl font-bold" asChild>
           <Link href="/login">Go to Sign In</Link>
         </Button>
       </div>
@@ -96,51 +92,61 @@ function ResetPasswordForm() {
         description="Encrypting and saving your new credentials..."
       />
       <form onSubmit={handleSubmit} className="space-y-4">
-      {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
-          {error}
-        </div>
-      )}
-
-      <div className="space-y-1.5">
-        <Label htmlFor="password">New password</Label>
-        <PasswordInput
-          id="password"
-          placeholder="Minimum 8 characters"
-          autoComplete="new-password"
-          required
-          minLength={8}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-      </div>
-
-      <div className="space-y-1.5">
-        <Label htmlFor="confirmPassword">Confirm new password</Label>
-        <PasswordInput
-          id="confirmPassword"
-          placeholder="Re-enter new password"
-          autoComplete="new-password"
-          required
-          minLength={8}
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-        />
-      </div>
-
-      <Button type="submit" className="w-full h-11 rounded-xl font-bold" disabled={loading}>
-        {loading ? (
-          <>
-            <Loader2 className="h-4 w-4 animate-spin" />
-            <span>Updating Password...</span>
-          </>
-        ) : (
-          <>
-            <KeyRound className="h-4 w-4" />
-            <span>Update Password</span>
-          </>
+        {error && (
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+          >
+            {error}
+          </div>
         )}
-      </Button>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="password">New password</Label>
+          <PasswordInput
+            id="password"
+            placeholder="Minimum 8 characters"
+            autoComplete="new-password"
+            required
+            minLength={8}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="h-11 rounded-xl border-stone-300 bg-white"
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="confirmPassword">Confirm new password</Label>
+          <PasswordInput
+            id="confirmPassword"
+            placeholder="Re-enter new password"
+            autoComplete="new-password"
+            required
+            minLength={8}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            className="h-11 rounded-xl border-stone-300 bg-white"
+          />
+        </div>
+
+        <Button
+          type="submit"
+          variant="brand"
+          className="h-11 w-full rounded-xl font-bold"
+          disabled={loading}
+        >
+          {loading ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              <span>Updating Password...</span>
+            </>
+          ) : (
+            <>
+              <KeyRound className="h-4 w-4" />
+              <span>Update Password</span>
+            </>
+          )}
+        </Button>
       </form>
     </>
   );
@@ -148,32 +154,29 @@ function ResetPasswordForm() {
 
 export default function ResetPasswordPage() {
   return (
-    <div className="relative flex min-h-screen flex-col items-center justify-center bg-[#FAF8F5] px-4 py-12">
-      <div className="absolute top-1/4 h-72 w-72 rounded-full bg-gradient-to-tr from-brand/10 to-amber-500/10 blur-3xl pointer-events-none" />
-
-      <Link href="/" className="mb-6 flex items-center z-10">
-        <TabloryLogo size="lg" />
-      </Link>
-
-      <Card className="w-full max-w-md rounded-3xl border border-stone-200/80 bg-white shadow-xl shadow-stone-200/40 z-10 p-1 sm:p-2">
-        <CardHeader className="space-y-1">
-          <CardTitle className="text-xl">Choose a new password</CardTitle>
-          <CardDescription>Enter a strong password for your Tablory account</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <React.Suspense
-            fallback={
-              <AuthBrandLoader
-                compact
-                title="Verifying reset link"
-                description="Preparing secure password reset..."
-              />
-            }
-          >
-            <ResetPasswordForm />
-          </React.Suspense>
-        </CardContent>
-      </Card>
-    </div>
+    <AuthShell
+      title="Choose a new password."
+      description="Enter a strong password for your Tablory account."
+      footer={
+        <p className="text-center text-sm text-stone-600">
+          Back to{" "}
+          <Link href="/login" className="font-semibold text-[#C94A1E] hover:underline">
+            Sign in
+          </Link>
+        </p>
+      }
+    >
+      <React.Suspense
+        fallback={
+          <AuthBrandLoader
+            compact
+            title="Verifying reset link"
+            description="Preparing secure password reset..."
+          />
+        }
+      >
+        <ResetPasswordForm />
+      </React.Suspense>
+    </AuthShell>
   );
 }
