@@ -268,9 +268,12 @@ export default function TablesAndQrPage() {
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-sm font-extrabold text-stone-900 truncate">
-                  General Menu QR
+                  Online Delivery &amp; Takeaway QR
                 </p>
-                <p className="font-mono text-[11px] text-stone-500 truncate">
+                <p className="text-[11px] text-stone-600">
+                  For Hostels, PGs, Home Delivery, Takeaway Counters &amp; WhatsApp (separate from table QR codes)
+                </p>
+                <p className="font-mono text-[11px] text-stone-500 truncate mt-0.5">
                   /menu/{data.restaurant.slug}
                 </p>
               </div>
@@ -299,7 +302,13 @@ export default function TablesAndQrPage() {
                 onClick={() => copyLink(data.generalQr.url)}
               >
                 <Copy className="h-3.5 w-3.5" />
-                Copy
+                Copy Link
+              </Button>
+              <Button size="sm" variant="ghost" asChild className="h-8 px-2.5 text-xs rounded-lg">
+                <a href={data.generalQr.url} target="_blank" rel="noopener noreferrer">
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Open
+                </a>
               </Button>
             </div>
           </div>

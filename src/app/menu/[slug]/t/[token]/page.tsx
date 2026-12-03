@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { recordQrScan } from "@/lib/qr-scan";
-import { isSubscriptionLive } from "@/lib/trial-guard";
+import { getRestaurantAccess } from "@/lib/entitlements";
 import { getCachedPublicMenu } from "@/lib/menu-cache";
 import { PublicMenuView } from "@/components/menu/public-menu-view";
 
@@ -62,7 +62,7 @@ export default async function PublicTableMenuPage({
     !menuData ||
     menuData.restaurant.status !== "ACTIVE" ||
     !menuData.restaurant.isPublished ||
-    !isSubscriptionLive(menuData.restaurant.subscription)
+    !getRestaurantAccess(menuData.restaurant).allowed
   ) {
     notFound();
   }

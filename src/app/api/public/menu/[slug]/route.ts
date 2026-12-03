@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { handleApiError, ApiError } from "@/lib/tenant";
 import { getClientIp } from "@/lib/rate-limit";
 import { recordQrScan } from "@/lib/qr-scan";
-import { isSubscriptionLive } from "@/lib/trial-guard";
+import { getRestaurantAccess } from "@/lib/entitlements";
 import { getCachedPublicMenu } from "@/lib/menu-cache";
 
 export async function GET(
@@ -20,27 +20,27 @@ export async function GET(
       getCachedPublicMenu(slug),
       token
         ? prisma.qRCode.findFirst({
-            where: {
-              token,
-              type: "TABLE",
-              isActive: true,
-              restaurant: { slug },
+          where: {
+            token,
+            type: "TABLE",
+            isActive: true,
+            restaurant: { slug },
+          },
+          include: {
+            table: {
+              select: { id: true, tableNumber: true, label: true, isActive: true },
             },
-            include: {
-              table: {
-                select: { id: true, tableNumber: true, label: true, isActive: true },
-              },
-            },
-          })
+          },
+        })
         : Promise.resolve(null),
     ]);
 
-    // Strictly block suspended, inactive, unpublished, or expired-subscription restaurants
+    // Strictly block suspended, inactive, unpublished, or billing-blocked restaurants
     if (
       !menuData ||
       menuData.restaurant.status !== "ACTIVE" ||
       !menuData.restaurant.isPublished ||
-      !isSubscriptionLive(menuData.restaurant.subscription)
+      !getRestaurantAccess(menuData.restaurant).allowed
     ) {
       throw new ApiError(404, "This restaurant menu is not currently available.", "MENU_UNAVAILABLE");
     }
@@ -99,8 +99,14 @@ export async function GET(
           city: restaurant.city,
           state: restaurant.state,
           currency: restaurant.currency,
+          defaultMenuLanguage: restaurant.defaultMenuLanguage,
+          availableLanguages: restaurant.availableLanguages,
           primaryColor: restaurant.primaryColor,
           template: restaurant.template,
+          menuMode: restaurant.menuMode,
+          isDineInEnabled: restaurant.isDineInEnabled,
+          isTakeawayEnabled: restaurant.isTakeawayEnabled,
+          isDeliveryEnabled: restaurant.isDeliveryEnabled,
         },
         table: tableInfo,
         categories,

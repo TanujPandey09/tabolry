@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireRestaurantContext, handleApiError, ApiError } from "@/lib/tenant";
+import {
+  recordCompletedOrderUsage,
+  recordRefundUsage,
+} from "@/lib/pay-per-use-billing";
 import { updateOrderStatusSchema } from "@/lib/validations/order";
+import { recalculateTableSessionTotals } from "@/lib/table-session";
 
 export const dynamic = "force-dynamic";
 
@@ -68,13 +73,39 @@ export async function PATCH(
       );
     }
 
-    const updated = await prisma.order.update({
-      where: { id },
-      data: parsed.data,
-      include: {
-        table: { select: { id: true, tableNumber: true, label: true } },
-        items: true,
-      },
+    const updated = await prisma.$transaction(async (tx) => {
+      const order = await tx.order.update({
+        where: { id },
+        data: parsed.data,
+        include: {
+          table: { select: { id: true, tableNumber: true, label: true } },
+          items: true,
+        },
+      });
+
+      await recordCompletedOrderUsage({
+        restaurant: ctx.restaurant,
+        order,
+        db: tx,
+      });
+
+      if (
+        order.paymentStatus === "REFUNDED" &&
+        existing.paymentStatus !== "REFUNDED"
+      ) {
+        await recordRefundUsage({
+          restaurant: ctx.restaurant,
+          orderId: order.id,
+          db: tx,
+        });
+      }
+
+      // Keep TableSession running bill accurate when an order is cancelled or updated
+      if (order.sessionId) {
+        await recalculateTableSessionTotals(tx, order.sessionId);
+      }
+
+      return order;
     });
 
     return NextResponse.json({

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { validateUpiIdFormat } from "@/lib/upi";
 import { validateAndNormalizeIndianPhone } from "@/lib/phone";
+import { menuItemVariantSchema, modifierGroupSchema } from "@/lib/menu-variants";
 
 export const registerSchema = z.object({
   name: z.string().trim().min(2, "Name must be at least 2 characters").max(80),
@@ -98,7 +99,16 @@ export const createRestaurantSchema = z.object({
 });
 
 export const updateRestaurantSchema = createRestaurantSchema.partial().extend({
+  timezone: z.string().trim().min(2).max(60).optional(),
   template: z.enum(["MODERN", "CLASSIC", "MINIMAL"]).optional(),
+  menuMode: z.enum(["VIEW_ONLY", "ORDERING"]).optional(),
+  isDineInEnabled: z.boolean().optional(),
+  isTakeawayEnabled: z.boolean().optional(),
+  isDeliveryEnabled: z.boolean().optional(),
+  deliveryFee: z.coerce.number().min(0).max(5000).optional(),
+  minDeliveryAmount: z.coerce.number().min(0).max(50000).optional(),
+  deliveryAreas: z.string().trim().max(300).optional().nullable(),
+  estimatedPrepTimeMin: z.coerce.number().int().min(5).max(180).optional(),
   isPublished: z.boolean().optional(),
   onboardingCompleted: z.boolean().optional(),
   onboardingStep: z.number().int().min(1).max(5).optional(),
@@ -106,11 +116,39 @@ export const updateRestaurantSchema = createRestaurantSchema.partial().extend({
   coverImageUrl: safeImageUrlSchema.optional().nullable(),
 });
 
+export const menuTranslationSchema = z.object({
+  languageCode: z
+    .string()
+    .trim()
+    .min(2)
+    .max(12)
+    .regex(/^[a-zA-Z]{2,3}(-[a-zA-Z]{2})?$/, "Invalid language code"),
+  name: z.string().trim().min(1).max(140),
+  description: z.string().trim().max(500).optional().nullable(),
+});
+
+const optionalTimeSchema = z
+  .string()
+  .trim()
+  .refine(
+    (v) => v === "" || /^([01]\d|2[0-3]):([0-5]\d)$/.test(v),
+    "Time must be in HH:MM 24-hour format (e.g. 07:00)"
+  )
+  .optional()
+  .nullable();
+
 export const createCategorySchema = z.object({
   name: z.string().trim().min(1, "Category name is required").max(80),
   description: z.string().trim().max(250).optional().nullable(),
+  menuSection: z
+    .enum(["ALL_DAY", "BREAKFAST", "LUNCH", "DINNER", "DRINKS", "SPECIALS"])
+    .optional()
+    .nullable(),
+  availableFrom: optionalTimeSchema,
+  availableUntil: optionalTimeSchema,
   displayOrder: z.number().int().min(0).optional(),
   isActive: z.boolean().optional(),
+  translations: z.array(menuTranslationSchema).max(5).optional(),
 });
 
 export const updateCategorySchema = createCategorySchema.partial();
@@ -130,10 +168,18 @@ export const createMenuItemSchema = z.object({
     .max(4, "Maximum 4 additional photos allowed")
     .optional(),
   price: z.coerce.number().min(0, "Price must be 0 or greater").max(999999),
+  servingSize: z.string().trim().max(40).optional().nullable(),
+  variants: z.array(menuItemVariantSchema).max(12).optional(),
+  modifierGroups: z.array(modifierGroupSchema).max(8).optional(),
   categoryId: z.string().min(1).optional().nullable(),
-  dietaryType: z.enum(["VEG", "NON_VEG", "EGG"]).default("VEG"),
+  dietaryType: z.enum(["VEG", "NON_VEG", "EGG", "UNKNOWN"]).default("VEG"),
+  tags: z
+    .array(z.enum(["BESTSELLER", "CHEFS_SPECIAL", "SPICY", "JAIN"]))
+    .max(4)
+    .optional(),
   isAvailable: z.boolean().default(true),
   displayOrder: z.number().int().min(0).optional(),
+  translations: z.array(menuTranslationSchema).max(5).optional(),
 });
 
 export const updateMenuItemSchema = createMenuItemSchema.partial();

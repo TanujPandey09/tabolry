@@ -9,6 +9,7 @@ import {
 import { createTableSchema } from "@/lib/validators";
 import { generateSecureToken, getAppBaseUrl } from "@/lib/utils";
 import { buildMenuUrl, generateQrDataUrl } from "@/lib/qr";
+import { getEffectiveBillingModel } from "@/lib/entitlements";
 
 export async function GET(request: Request) {
   try {
@@ -124,17 +125,19 @@ export async function POST(request: Request) {
     const baseUrl = getAppBaseUrl(request.url);
     const body = await request.json();
 
-    // Respect plan table limits
-    const maxTables = ctx.restaurant.subscription?.plan?.maxTables ?? 50;
-    const currentCount = await prisma.restaurantTable.count({
-      where: { restaurantId: ctx.restaurant.id },
-    });
-    if (currentCount >= maxTables) {
-      throw new ApiError(
-        403,
-        `Your current plan supports up to ${maxTables} tables. Contact support to upgrade.`,
-        "PLAN_LIMIT_REACHED"
-      );
+    // Pay-per-use tables are billed per active table, not capped by a plan.
+    if (getEffectiveBillingModel(ctx.restaurant) !== "PAY_PER_USE") {
+      const maxTables = ctx.restaurant.subscription?.plan?.maxTables ?? 50;
+      const currentCount = await prisma.restaurantTable.count({
+        where: { restaurantId: ctx.restaurant.id },
+      });
+      if (currentCount >= maxTables) {
+        throw new ApiError(
+          403,
+          `Your current plan supports up to ${maxTables} tables. Contact support to upgrade.`,
+          "PLAN_LIMIT_REACHED"
+        );
+      }
     }
 
     const data = createTableSchema.parse(body);

@@ -13,11 +13,11 @@ Local Indian restaurants frequently reprint paper menus due to ingredient price 
 ## 2. Product Vision & Business Model
 MenuQR enables any restaurant owner to go live with a branded, mobile-first QR digital menu in under 5 minutes:
 - **Pilot GTM**: Onboard 5–10 local restaurants in Meerut on a **14-day Free Trial**.
-- **Experimental Launch Pricing (INR)**:
+- **Launch Pricing (INR)**:
   - **Free Trial**: ₹0 for 14 days (1 restaurant, full menu & QR features)
-  - **Starter**: ₹199/month or ₹1,990/year (1 restaurant, up to 15 tables, basic customization)
-  - **Growth**: ₹399/month or ₹3,990/year (1 restaurant, up to 50 tables, all 3 templates, real scan analytics, bulk PDF exports)
-- **Payment Strategy (MVP)**: No online payment gateway in v1. Super Admins manually manage pilot subscriptions and trial periods to validate willingness to pay before adding Razorpay/Stripe in v1.1.
+  - **Standard**: ₹499/month or ₹4,990/year (1 restaurant, 10 active tables, 500 completed digital orders, unlimited menus/items/QRs, advanced analytics)
+  - **Pay Per Use**: ₹29 per active table/month plus ₹1 per completed digital order, with a ₹99 monthly minimum after trial; menus/items/QRs are free. Taxes are separate.
+- **Payment Strategy**: Razorpay checkout and webhooks handle subscriptions and pay-per-use invoices. Pay Per Use usage is aggregated monthly and invoices are idempotent.
 
 ## 3. Target Personas & User Roles
 
@@ -65,11 +65,8 @@ MenuQR enables any restaurant owner to go live with a branded, mobile-first QR d
 - **No Fake Metrics**: Analytics strictly report real `QRScanEvent` database rows (0 scans displays clean empty state).
 
 ## 6. Strictly Out of Scope for MVP v1
-- Online food ordering & checkout
-- Payment gateway processing (Razorpay/UPI/Cards)
 - Delivery tracking & rider management
-- Kitchen Display System (KDS) & Waiter/POS integration
-- Inventory/recipe stock management
+- POS/inventory integration
 - AI menu translation & AI recommendations
 - WhatsApp ordering integration
 
@@ -77,4 +74,4 @@ MenuQR enables any restaurant owner to go live with a branded, mobile-first QR d
 - Onboard **5–10 local restaurants** within 30 days.
 - **≥ 80%** of onboarded restaurants publish their menu and print table QR codes within 48 hours.
 - **≥ 500** real customer QR scans across pilot venues in the first 14 days.
-- Convert **≥ 3 pilot restaurants** to Starter (₹199/mo) or Growth (₹399/mo) post-trial.
+- Convert **≥ 3 pilot restaurants** to Standard (₹499/mo) or Pay Per Use post-trial.

@@ -14,6 +14,7 @@ import {
   AlertTriangle,
   ShoppingBag,
   ChevronRight,
+  Receipt,
 } from "@/components/ui/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -32,12 +33,19 @@ interface DashboardData {
     status: "ACTIVE" | "SUSPENDED" | "INACTIVE";
     isPublished: boolean;
     currency: string;
+    billingModel?: "SUBSCRIPTION" | "PAY_PER_USE";
     subscription?: {
       status: string;
       trialEndsAt: string | null;
       billingCycle: string;
       plan: { name: string; code: string };
     } | null;
+    payPerUseInvoices?: {
+      id: string;
+      status: string;
+      totalAmount: number | string;
+      periodEnd: string;
+    }[];
   };
   stats: {
     categoriesCount: number;
@@ -110,6 +118,10 @@ export default function DashboardOverviewPage() {
 
   const { restaurant, stats } = data;
   const sub = restaurant.subscription;
+  const isPayPerUse = restaurant.billingModel === "PAY_PER_USE";
+  const unpaidInvoices = (restaurant.payPerUseInvoices || []).filter(
+    (invoice) => invoice.status === "PENDING" || invoice.status === "OVERDUE"
+  );
   const trialDaysLeft = getTrialDaysRemaining(sub?.trialEndsAt);
   const activeOrders = stats.activeOrdersCount ?? 0;
 
@@ -243,20 +255,37 @@ export default function DashboardOverviewPage() {
           </div>
 
           <Link
-            href="/dashboard/settings"
+            href="/dashboard/billing"
             className="flex items-center justify-between gap-3 px-4 py-3.5 lg:px-5 hover:bg-stone-50/70 active:bg-stone-50 transition-colors"
           >
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="text-xs font-bold text-stone-900 truncate">
-                  {sub?.plan?.name || "14-Day Free Trial"}
+                  {isPayPerUse
+                    ? "Pay Per Use"
+                    : sub?.plan?.name || "14-Day Free Trial"}
                 </span>
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#E15A2B]">
-                  {sub?.status || "TRIALING"}
+                  {isPayPerUse ? "PAY PER USE" : sub?.status || "TRIALING"}
                 </span>
               </div>
               <p className="flex items-center gap-1 text-[11px] text-stone-500 truncate mt-0.5">
-                {sub?.status === "TRIALING" ? (
+                {isPayPerUse ? (
+                  <>
+                    {unpaidInvoices.length > 0 ? (
+                      <Receipt className="h-3 w-3 text-amber-600 shrink-0" />
+                    ) : (
+                      <CheckCircle2 className="h-3 w-3 text-emerald-600 shrink-0" />
+                    )}
+                    <span>
+                      {unpaidInvoices.length > 0
+                        ? `${unpaidInvoices.length} invoice${
+                            unpaidInvoices.length === 1 ? "" : "s"
+                          } awaiting payment`
+                        : "Usage-based billing · No monthly commitment"}
+                    </span>
+                  </>
+                ) : sub?.status === "TRIALING" ? (
                   <>
                     <Clock className="h-3 w-3 text-[#E15A2B] shrink-0" />
                     <span>{trialDaysLeft} {trialDaysLeft === 1 ? "day" : "days"} remaining</span>
@@ -269,7 +298,7 @@ export default function DashboardOverviewPage() {
                 ) : (
                   <>
                     <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />
-                    <span>Upgrade in Settings</span>
+                    <span>Choose a plan to continue</span>
                   </>
                 )}
               </p>

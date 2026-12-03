@@ -585,9 +585,25 @@ export function DietaryIndicator({
   type,
   showLabel = false,
 }: {
-  type: "VEG" | "NON_VEG" | "EGG";
+  type: "VEG" | "NON_VEG" | "EGG" | "UNKNOWN";
   showLabel?: boolean;
 }) {
+  if (type === "UNKNOWN") {
+    return (
+      <span
+        className="inline-flex items-center gap-1.5"
+        title="Dietary preference not specified"
+      >
+        <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] border border-stone-400 bg-white text-[10px] font-bold leading-none text-stone-500">
+          ?
+        </span>
+        {showLabel && (
+          <span className="text-xs font-medium text-stone-500">Not specified</span>
+        )}
+      </span>
+    );
+  }
+
   const config =
     type === "VEG"
       ? { border: "border-emerald-600", dot: "bg-emerald-600", label: "Veg" }

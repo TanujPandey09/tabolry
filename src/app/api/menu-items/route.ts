@@ -8,6 +8,8 @@ import {
 } from "@/lib/tenant";
 import { createMenuItemSchema } from "@/lib/validators";
 import { revalidateMenuCache } from "@/lib/menu-cache";
+import { getEffectiveBillingModel } from "@/lib/entitlements";
+import { parseMenuItemVariants, parseModifierGroups } from "@/lib/menu-variants";
 import type { Prisma } from "@prisma/client";
 
 export async function GET(request: Request) {
@@ -34,8 +36,8 @@ export async function GET(request: Request) {
     } else if (categoryId && categoryId !== "ALL") {
       where.categoryId = categoryId;
     }
-    if (dietaryType && ["VEG", "NON_VEG", "EGG"].includes(dietaryType)) {
-      where.dietaryType = dietaryType as "VEG" | "NON_VEG" | "EGG";
+    if (dietaryType && ["VEG", "NON_VEG", "EGG", "UNKNOWN"].includes(dietaryType)) {
+      where.dietaryType = dietaryType as "VEG" | "NON_VEG" | "EGG" | "UNKNOWN";
     }
     if (availability === "available") {
       where.isAvailable = true;
@@ -55,6 +57,8 @@ export async function GET(request: Request) {
       items: items.map((item) => ({
         ...item,
         price: Number(item.price),
+        variants: parseMenuItemVariants(item.variants),
+        modifierGroups: parseModifierGroups(item.modifierGroups),
       })),
     });
   } catch (error) {
@@ -69,17 +73,19 @@ export async function POST(request: Request) {
     const body = await request.json();
     const data = createMenuItemSchema.parse(body);
 
-    // Enforce subscription plan menu item limit
-    const maxMenuItems = ctx.restaurant.subscription?.plan?.maxMenuItems ?? 150;
-    const currentItemCount = await prisma.menuItem.count({
-      where: { restaurantId: ctx.restaurant.id },
-    });
-    if (currentItemCount >= maxMenuItems) {
-      throw new ApiError(
-        403,
-        `Your current plan supports up to ${maxMenuItems} menu items. Upgrade your plan to add more dishes.`,
-        "PLAN_LIMIT_REACHED"
-      );
+    // Pay-per-use includes unlimited menu items. Subscription plans keep their caps.
+    if (getEffectiveBillingModel(ctx.restaurant) !== "PAY_PER_USE") {
+      const maxMenuItems = ctx.restaurant.subscription?.plan?.maxMenuItems ?? 150;
+      const currentItemCount = await prisma.menuItem.count({
+        where: { restaurantId: ctx.restaurant.id },
+      });
+      if (currentItemCount >= maxMenuItems) {
+        throw new ApiError(
+          403,
+          `Your current plan supports up to ${maxMenuItems} menu items. Upgrade your plan to add more dishes.`,
+          "PLAN_LIMIT_REACHED"
+        );
+      }
     }
 
     // Strictly verify category ownership to prevent cross-tenant linking
@@ -100,6 +106,14 @@ export async function POST(request: Request) {
       _max: { displayOrder: true },
     });
 
+    const translations = (data.translations ?? [])
+      .filter((t) => t.name.trim().length > 0)
+      .map((t) => ({
+        languageCode: t.languageCode.trim(),
+        name: t.name.trim(),
+        description: t.description?.trim() || null,
+      }));
+
     const item = await prisma.menuItem.create({
       data: {
         restaurantId: ctx.restaurant.id,
@@ -109,18 +123,51 @@ export async function POST(request: Request) {
         imageUrl: data.imageUrl || null,
         galleryImages: data.galleryImages ?? [],
         price: data.price,
+        servingSize: data.servingSize || null,
+        variants: (data.variants ?? []) as unknown as Prisma.InputJsonValue,
+        modifierGroups: (data.modifierGroups ?? []) as unknown as Prisma.InputJsonValue,
         dietaryType: data.dietaryType,
+        tags: data.tags ?? [],
         isAvailable: data.isAvailable,
         displayOrder: data.displayOrder ?? (maxOrder._max.displayOrder ?? 0) + 1,
+        ...(translations.length > 0 && {
+          translations: { create: translations },
+        }),
       },
       include: {
         category: { select: { id: true, name: true } },
+        translations: { select: { languageCode: true, name: true, description: true } },
       },
     });
 
+    if (translations.length > 0) {
+      const currentRest = await prisma.restaurant.findUnique({
+        where: { id: ctx.restaurant.id },
+        select: { defaultMenuLanguage: true, publishedLanguages: true },
+      });
+      const mergedLanguages = Array.from(
+        new Set([
+          currentRest?.defaultMenuLanguage || "en-IN",
+          ...(currentRest?.publishedLanguages ?? []),
+          ...translations.map((t) => t.languageCode),
+        ])
+      );
+      await prisma.restaurant.update({
+        where: { id: ctx.restaurant.id },
+        data: { publishedLanguages: mergedLanguages },
+      });
+    }
+
     revalidateMenuCache(ctx.restaurant.slug);
     return NextResponse.json(
-      { item: { ...item, price: Number(item.price) } },
+      {
+        item: {
+          ...item,
+          price: Number(item.price),
+          variants: parseMenuItemVariants(item.variants),
+          modifierGroups: parseModifierGroups(item.modifierGroups),
+        },
+      },
       { status: 201 }
     );
   } catch (error) {

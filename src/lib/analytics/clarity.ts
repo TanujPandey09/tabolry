@@ -13,7 +13,6 @@ type ClarityWindow = Window & {
 };
 
 let clarityInitialized = false;
-let clarityStopped = false;
 
 export function hasExistingClarityScript(projectId: string = CLARITY_PROJECT_ID): boolean {
   if (typeof document === "undefined" || !projectId) return false;
@@ -53,9 +52,6 @@ export function initializeClarity(): boolean {
   if (!isClarityMarketingRoute(window.location.pathname)) return false;
   if (getMarketingConsent() !== "granted") return false;
 
-  // Consent (re)granted: allow (re)initialization after prior revocation
-  clarityStopped = false;
-
   setDocumentClarityMask(false);
 
   if (clarityInitialized || hasExistingClarityScript(CLARITY_PROJECT_ID)) {
@@ -87,7 +83,6 @@ export function revokeAndStopClarity() {
   const w = window as ClarityWindow;
   const scriptPresent = hasExistingClarityScript(CLARITY_PROJECT_ID);
   if (clarityInitialized || scriptPresent || typeof w.clarity === "function") {
-    clarityStopped = true;
     try {
       Clarity.consentV2({
         ad_Storage: "denied",

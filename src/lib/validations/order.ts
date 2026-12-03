@@ -4,6 +4,8 @@ import { validateAndNormalizeIndianPhone } from "@/lib/phone";
 export const createOrderSchema = z.object({
   restaurantSlug: z.string().min(1, "Restaurant slug is required"),
   tableToken: z.string().optional().nullable(),
+  sessionToken: z.string().optional().nullable(),
+  idempotencyKey: z.string().max(128).optional().nullable(),
   orderType: z.enum(["DINE_IN", "TAKEAWAY", "ROOM_DELIVERY"]).default("DINE_IN"),
   customerName: z.string().max(100).optional().nullable(),
   customerPhone: z
@@ -12,11 +14,12 @@ export const createOrderSchema = z.object({
     .optional()
     .nullable()
     .refine((val) => {
-      if (!val || val.trim() === "") return true; // optional for dine-in unless delivery
+      if (!val || val.trim() === "") return true; // optional for dine-in unless delivery/takeaway
       const res = validateAndNormalizeIndianPhone(val);
       return res.isValid;
     }, "Please enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9 (no dummy or repeating numbers)."),
   deliveryAddress: z.string().max(300).optional().nullable(),
+  deliveryLandmark: z.string().max(200).optional().nullable(),
   deliveryNotes: z.string().max(300).optional().nullable(),
   paymentMethod: z
     .enum(["CASH_AT_COUNTER", "UPI_ONLINE", "CARD"])
@@ -26,6 +29,17 @@ export const createOrderSchema = z.object({
     .array(
       z.object({
         menuItemId: z.string().min(1, "Item ID is required"),
+        variantId: z.string().trim().max(64).optional().nullable(),
+        selectedAddons: z
+          .array(
+            z.object({
+              groupId: z.string().trim().min(1).max(64),
+              optionId: z.string().trim().min(1).max(64),
+            })
+          )
+          .max(25)
+          .optional()
+          .nullable(),
         quantity: z
           .number()
           .int()

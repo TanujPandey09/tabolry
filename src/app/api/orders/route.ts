@@ -56,6 +56,16 @@ export async function GET(request: Request) {
         table: {
           select: { id: true, tableNumber: true, label: true },
         },
+        session: {
+          select: {
+            id: true,
+            sessionToken: true,
+            status: true,
+            table: {
+              select: { tableNumber: true },
+            },
+          },
+        },
         items: {
           select: {
             id: true,
@@ -78,6 +88,7 @@ export async function GET(request: Request) {
         customerName: o.customerName,
         customerPhone: o.customerPhone,
         deliveryAddress: o.deliveryAddress,
+        deliveryLandmark: o.deliveryLandmark,
         deliveryNotes: o.deliveryNotes,
         deliveryFee: Number(o.deliveryFee),
         estimatedPrepTime: o.estimatedPrepTime,
@@ -91,6 +102,9 @@ export async function GET(request: Request) {
         createdAt: o.createdAt,
         updatedAt: o.updatedAt,
         table: o.table,
+        sessionId: o.sessionId,
+        sessionToken: o.sessionToken,
+        session: o.session,
         items: o.items.map((i) => ({
           ...i,
           price: Number(i.price),

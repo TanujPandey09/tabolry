@@ -79,15 +79,35 @@ export async function POST(request: Request) {
       _max: { displayOrder: true },
     });
 
+    const translations = (data.translations ?? [])
+      .filter((t) => t.name.trim().length > 0)
+      .map((t) => ({
+        languageCode: t.languageCode.trim(),
+        name: t.name.trim(),
+        description: t.description?.trim() || null,
+      }));
+
     const category = await prisma.category.create({
       data: {
         restaurantId: ctx.restaurant.id,
         name: data.name,
         description: data.description || null,
+        menuSection:
+          data.menuSection && data.menuSection !== "ALL_DAY"
+            ? data.menuSection
+            : null,
+        availableFrom: data.availableFrom?.trim() || null,
+        availableUntil: data.availableUntil?.trim() || null,
         displayOrder: data.displayOrder ?? (maxOrder._max.displayOrder ?? 0) + 1,
         isActive: data.isActive ?? true,
+        ...(translations.length > 0 && {
+          translations: { create: translations },
+        }),
       },
-      include: { _count: { select: { menuItems: true } } },
+      include: {
+        _count: { select: { menuItems: true } },
+        translations: { select: { languageCode: true, name: true, description: true } },
+      },
     });
 
     revalidateMenuCache(ctx.restaurant.slug);

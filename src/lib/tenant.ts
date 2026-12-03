@@ -24,7 +24,7 @@ function scheduleBackground(fn: () => Promise<void>) {
   try {
     after(fn);
   } catch {
-    void fn().catch(() => {});
+    void fn().catch(() => { });
   }
 }
 
@@ -209,7 +209,7 @@ export const requireRestaurantContext = cache(async () => {
           where: { id: expiredSubId },
           data: { status: "EXPIRED" },
         })
-        .catch(() => {});
+        .catch(() => { });
     });
   }
 

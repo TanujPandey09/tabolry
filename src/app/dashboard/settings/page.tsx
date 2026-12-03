@@ -482,7 +482,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Subscription & Upgrade Plans */}
-      <Card>
+      <Card id="billing" className="scroll-mt-24">
         <CardHeader>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>

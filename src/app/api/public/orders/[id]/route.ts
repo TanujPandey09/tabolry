@@ -53,6 +53,8 @@ export async function GET(
       order: {
         id: order.id,
         orderNumber: order.orderNumber,
+        orderType: order.orderType,
+        trackingToken: token,
         restaurantName: order.restaurant.name,
         restaurantSlug: order.restaurant.slug,
         currency: order.restaurant.currency,
@@ -63,6 +65,7 @@ export async function GET(
         paymentMethod: order.paymentMethod,
         subtotal: Number(order.subtotal),
         taxAmount: Number(order.taxAmount),
+        deliveryFee: Number(order.deliveryFee),
         totalAmount: Number(order.totalAmount),
         table: order.table,
         tableNumber: order.table?.tableNumber || null,
@@ -72,6 +75,8 @@ export async function GET(
         items: order.items.map((i) => ({
           id: i.id,
           name: i.name,
+          variantLabel: i.variantLabel,
+          addonsSnapshot: i.addonsSnapshot,
           price: Number(i.price),
           quantity: i.quantity,
           subtotal: Number(i.subtotal),

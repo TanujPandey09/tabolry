@@ -11,6 +11,7 @@ const OWNER_NAV: NavItem[] = [
   { href: "/dashboard/tables", label: "Tables & QR Codes", icon: "Table2" },
   { href: "/dashboard/appearance", label: "Menu Appearance", icon: "Palette" },
   { href: "/dashboard/analytics", label: "Scan Analytics", icon: "BarChart3" },
+  { href: "/dashboard/billing", label: "Billing", icon: "CreditCard" },
   { href: "/dashboard/settings", label: "Settings", icon: "Settings" },
 ];
 

@@ -14,9 +14,24 @@
 
 # misc
 .DS_Store
+Thumbs.db
+Desktop.ini
 .vscode/
+.idea/
 *.pem
 *.tmp
+*.swp
+*.swo
+*~
+*.dll.node.tmp*
+
+# test & coverage
+/coverage/
+/playwright-report/
+/test-results/
+
+# local audit scratch
+TABLORY_PRODUCT_AUDIT.md
 
 # debug
 *.log

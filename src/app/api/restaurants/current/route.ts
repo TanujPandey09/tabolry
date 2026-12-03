@@ -28,31 +28,31 @@ export async function GET(request: Request) {
     const [stats, plans] = await Promise.all([
       wantStats
         ? Promise.all([
-            prisma.category.count({ where: { restaurantId: ctx.restaurant.id } }),
-            prisma.menuItem.count({ where: { restaurantId: ctx.restaurant.id } }),
-            prisma.restaurantTable.count({ where: { restaurantId: ctx.restaurant.id } }),
-            prisma.qRScanEvent.count({ where: { restaurantId: ctx.restaurant.id } }),
-            prisma.order.count({
-              where: {
-                restaurantId: ctx.restaurant.id,
-                status: { in: ["PENDING", "CONFIRMED", "PREPARING", "OUT_FOR_DELIVERY", "SERVED"] },
-              },
-            }),
-          ]).then(
-            ([
-              categoriesCount,
-              menuItemsCount,
-              tablesCount,
-              totalScans,
-              activeOrdersCount,
-            ]) => ({
-              categoriesCount,
-              menuItemsCount,
-              tablesCount,
-              totalScans,
-              activeOrdersCount,
-            })
-          )
+          prisma.category.count({ where: { restaurantId: ctx.restaurant.id } }),
+          prisma.menuItem.count({ where: { restaurantId: ctx.restaurant.id } }),
+          prisma.restaurantTable.count({ where: { restaurantId: ctx.restaurant.id } }),
+          prisma.qRScanEvent.count({ where: { restaurantId: ctx.restaurant.id } }),
+          prisma.order.count({
+            where: {
+              restaurantId: ctx.restaurant.id,
+              status: { in: ["PENDING", "CONFIRMED", "PREPARING", "OUT_FOR_DELIVERY", "SERVED"] },
+            },
+          }),
+        ]).then(
+          ([
+            categoriesCount,
+            menuItemsCount,
+            tablesCount,
+            totalScans,
+            activeOrdersCount,
+          ]) => ({
+            categoriesCount,
+            menuItemsCount,
+            tablesCount,
+            totalScans,
+            activeOrdersCount,
+          })
+        )
         : Promise.resolve(undefined),
       wantPlans ? getCachedActivePlans() : Promise.resolve(undefined),
     ]);
@@ -64,11 +64,11 @@ export async function GET(request: Request) {
       ...(plans ? { plans } : {}),
       ...(wantPlans
         ? {
-            billingGateways: {
-              razorpayEnabled: isRazorpayConfigured(),
-              lemonSqueezyEnabled: isLemonSqueezyConfigured(),
-            },
-          }
+          billingGateways: {
+            razorpayEnabled: isRazorpayConfigured(),
+            lemonSqueezyEnabled: isLemonSqueezyConfigured(),
+          },
+        }
         : {}),
     });
   } catch (error) {
@@ -195,8 +195,23 @@ export async function PATCH(request: Request) {
         ...(data.state !== undefined && { state: data.state || null }),
         ...(data.country !== undefined && { country: data.country }),
         ...(data.currency !== undefined && { currency: data.currency }),
+        ...(data.timezone !== undefined && { timezone: data.timezone }),
         ...(data.primaryColor !== undefined && { primaryColor: data.primaryColor }),
         ...(data.template !== undefined && { template: data.template }),
+        ...(data.menuMode !== undefined && { menuMode: data.menuMode }),
+        ...(data.isDineInEnabled !== undefined && { isDineInEnabled: data.isDineInEnabled }),
+        ...(data.isTakeawayEnabled !== undefined && { isTakeawayEnabled: data.isTakeawayEnabled }),
+        ...(data.isDeliveryEnabled !== undefined && { isDeliveryEnabled: data.isDeliveryEnabled }),
+        ...(data.deliveryFee !== undefined && { deliveryFee: data.deliveryFee }),
+        ...(data.minDeliveryAmount !== undefined && {
+          minDeliveryAmount: data.minDeliveryAmount,
+        }),
+        ...(data.deliveryAreas !== undefined && {
+          deliveryAreas: data.deliveryAreas || null,
+        }),
+        ...(data.estimatedPrepTimeMin !== undefined && {
+          estimatedPrepTimeMin: data.estimatedPrepTimeMin,
+        }),
         ...(data.isPublished !== undefined && { isPublished: data.isPublished }),
         ...(data.onboardingCompleted !== undefined && {
           onboardingCompleted: data.onboardingCompleted,

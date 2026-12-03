@@ -92,6 +92,11 @@ export async function activateSubscriptionFromPayment(input: ActivateSubscriptio
       return { alreadyProcessed: true, subscription: current };
     }
 
+    const restaurant = await tx.restaurant.findUnique({
+      where: { id: input.restaurantId },
+      select: { billingModel: true },
+    });
+
     const subscription = await tx.subscription.upsert({
       where: { restaurantId: input.restaurantId },
       update: {
@@ -139,6 +144,25 @@ export async function activateSubscriptionFromPayment(input: ActivateSubscriptio
         externalPaymentId: input.externalPaymentId,
         status: "PAID",
         rawPayload: input.rawPayload,
+      },
+    });
+
+    if (restaurant?.billingModel !== "SUBSCRIPTION") {
+      await tx.billingModelChange.create({
+        data: {
+          restaurantId: input.restaurantId,
+          fromModel: restaurant?.billingModel ?? null,
+          toModel: "SUBSCRIPTION",
+          effectiveAt: now,
+        },
+      });
+    }
+
+    await tx.restaurant.update({
+      where: { id: input.restaurantId },
+      data: {
+        billingModel: "SUBSCRIPTION",
+        billingModelEffectiveAt: now,
       },
     });
 

@@ -62,13 +62,20 @@ export default function TermsPage() {
                   subscription.
                 </li>
                 <li>
-                  <strong className="text-stone-800">Paid Plans:</strong> Starter is billed at
-                  ₹499/month (or ₹4,990/year) and Growth is billed at ₹999/month (or ₹9,990/year),
-                  or the equivalent USD/local rate displayed at checkout.
+                  <strong className="text-stone-800">Standard:</strong> ₹499/month (or ₹4,990/year),
+                  or the equivalent USD/local rate displayed at checkout. Included usage and plan
+                  limits are shown in the dashboard.
+                </li>
+                <li>
+                  <strong className="text-stone-800">Pay Per Use:</strong> ₹29 per active table per
+                  month plus ₹1 per completed digital order, with a ₹99 minimum monthly bill after
+                  the trial. Menus, QR codes, and menu items are free. Applicable taxes are added.
                 </li>
                 <li>
                   <strong className="text-stone-800">Renewals:</strong> Subscriptions renew
                   automatically at the end of each billing cycle unless cancelled prior to renewal.
+                  Pay Per Use invoices are generated monthly and are due by the date shown on the
+                  invoice.
                 </li>
               </ul>
             </section>

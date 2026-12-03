@@ -28,6 +28,18 @@ export async function PATCH(
       data: {
         ...(data.name !== undefined && { name: data.name }),
         ...(data.description !== undefined && { description: data.description || null }),
+        ...(data.menuSection !== undefined && {
+          menuSection:
+            data.menuSection && data.menuSection !== "ALL_DAY"
+              ? data.menuSection
+              : null,
+        }),
+        ...(data.availableFrom !== undefined && {
+          availableFrom: data.availableFrom?.trim() || null,
+        }),
+        ...(data.availableUntil !== undefined && {
+          availableUntil: data.availableUntil?.trim() || null,
+        }),
         ...(data.displayOrder !== undefined && { displayOrder: data.displayOrder }),
         ...(data.isActive !== undefined && { isActive: data.isActive }),
       },

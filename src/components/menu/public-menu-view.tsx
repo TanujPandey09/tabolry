@@ -44,6 +44,22 @@ import { formatCurrency, formatWhatsAppPhone, cn } from "@/lib/utils";
 import { validateAndNormalizeIndianPhone } from "@/lib/phone";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { DietaryIndicator } from "@/components/ui/states";
+import { getLanguageInfo, isRtlLanguage } from "@/lib/sarvam-translate";
+import {
+  formatScheduleWindow,
+  getDishTagMeta,
+  getMenuSectionLabel,
+  isCategoryAvailableNow,
+} from "@/lib/menu-schedule";
+import { DishCustomizerDialog } from "@/components/menu/dish-customizer-dialog";
+import { buildWhatsAppReceiptUrl } from "@/lib/print-receipt";
+import {
+  buildCartLineKey,
+  getDisplayStartingPrice,
+  type MenuItemVariant,
+  type ModifierGroup,
+  type OrderItemAddonSnapshot,
+} from "@/lib/menu-variants";
 import {
   Dialog,
   DialogContent,
@@ -52,6 +68,14 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
+export interface PublicMenuTranslation {
+  languageCode: string;
+  name: string;
+  description: string | null;
+  variantsJson?: unknown;
+  modifiersJson?: unknown;
+}
+
 export interface PublicMenuItem {
   id: string;
   name: string;
@@ -59,14 +83,23 @@ export interface PublicMenuItem {
   imageUrl: string | null;
   galleryImages?: string[];
   price: number;
-  dietaryType: "VEG" | "NON_VEG" | "EGG";
+  servingSize?: string | null;
+  variants?: MenuItemVariant[];
+  modifierGroups?: ModifierGroup[];
+  dietaryType: "VEG" | "NON_VEG" | "EGG" | "UNKNOWN";
+  tags?: string[];
   isAvailable: boolean;
+  translations?: PublicMenuTranslation[];
 }
 
 export interface PublicMenuCategory {
   id: string;
   name: string;
   description: string | null;
+  menuSection?: string | null;
+  availableFrom?: string | null;
+  availableUntil?: string | null;
+  translations?: PublicMenuTranslation[];
   menuItems: PublicMenuItem[];
 }
 
@@ -83,8 +116,14 @@ export interface PublicMenuRestaurant {
   city: string | null;
   state: string | null;
   currency: string;
+  timezone?: string;
+  defaultMenuLanguage?: string;
+  availableLanguages?: string[];
   primaryColor: string;
   template: "MODERN" | "CLASSIC" | "MINIMAL";
+  menuMode?: "VIEW_ONLY" | "ORDERING";
+  isDineInEnabled?: boolean;
+  isTakeawayEnabled?: boolean;
   isDeliveryEnabled?: boolean;
   minDeliveryAmount?: number;
   deliveryFee?: number;
@@ -107,8 +146,12 @@ export interface PublicMenuViewProps {
 type SortMode = "RECOMMENDED" | "PRICE_ASC" | "PRICE_DESC";
 
 interface CartEntry {
+  lineKey: string;
   item: PublicMenuItem;
   quantity: number;
+  unitPrice: number;
+  variant?: MenuItemVariant | null;
+  addons?: OrderItemAddonSnapshot[];
   notes?: string;
 }
 
@@ -134,6 +177,8 @@ interface ActiveOrder {
   items: Array<{
     id: string;
     name: string;
+    variantLabel?: string | null;
+    addonsSnapshot?: OrderItemAddonSnapshot[] | null;
     price: number;
     quantity: number;
     subtotal: number;
@@ -149,15 +194,30 @@ export function PublicMenuView({
 }: PublicMenuViewProps) {
   const [search, setSearch] = React.useState("");
   const [dietFilter, setDietFilter] = React.useState<"ALL" | "VEG" | "NON_VEG" | "EGG">("ALL");
+  const [tagFilter, setTagFilter] = React.useState<"ALL" | "BESTSELLER" | "JAIN">("ALL");
   const [hideSoldOut, setHideSoldOut] = React.useState(false);
   const [sortBy, setSortBy] = React.useState<SortMode>("RECOMMENDED");
   const [sortSheetOpen, setSortSheetOpen] = React.useState(false);
   const [activeCategoryId, setActiveCategoryId] = React.useState<string>("ALL");
 
+  const availableLanguages = React.useMemo(() => {
+    const raw = restaurant.availableLanguages ?? [];
+    if (raw.length <= 1) return [];
+    // Keep English first, followed by all published regional languages
+    const unique = Array.from(new Set(raw));
+    unique.sort((a, b) => (a === "en-IN" ? -1 : b === "en-IN" ? 1 : 0));
+    return unique;
+  }, [restaurant.availableLanguages]);
+
+  const [selectedLanguage, setSelectedLanguage] = React.useState<string>(
+    restaurant.defaultMenuLanguage || "en-IN"
+  );
+
   // Interactive UI states
   const [selectedDish, setSelectedDish] = React.useState<
     (PublicMenuItem & { categoryName: string }) | null
   >(null);
+  const [customizingDish, setCustomizingDish] = React.useState<PublicMenuItem | null>(null);
   const [activeDishPhotoIdx, setActiveDishPhotoIdx] = React.useState(0);
   const [photoViewerOpen, setPhotoViewerOpen] = React.useState(false);
   const [menuDrawerOpen, setMenuDrawerOpen] = React.useState(false);
@@ -165,20 +225,42 @@ export function PublicMenuView({
   const [shortlistOpen, setShortlistOpen] = React.useState(false);
   const [shortlistIds, setShortlistIds] = React.useState<string[]>([]);
 
+  // Strict QR channel separation (prevents Table vs Hostel/Delivery session conflicts):
+  // - Table QR (?table=...) => Dine-In only (multi-round table session)
+  // - Online / General QR (no ?table=...) => Online Delivery (Hostel/PG/Home) & Takeaway only
+  const enabledOrderTypes = React.useMemo(() => {
+    const types: Array<"DINE_IN" | "TAKEAWAY" | "ROOM_DELIVERY"> = [];
+    if (table) {
+      if (restaurant.isDineInEnabled !== false) types.push("DINE_IN");
+      return types;
+    }
+    if (restaurant.isDeliveryEnabled === true) types.push("ROOM_DELIVERY");
+    if (restaurant.isTakeawayEnabled !== false) types.push("TAKEAWAY");
+    return types;
+  }, [table, restaurant.isDineInEnabled, restaurant.isTakeawayEnabled, restaurant.isDeliveryEnabled]);
+
+  const orderingEnabled =
+    restaurant.menuMode !== "VIEW_ONLY" && enabledOrderTypes.length > 0;
+
   // Cart & Ordering States
   const [cart, setCart] = React.useState<Record<string, CartEntry>>({});
   const [orderModalOpen, setOrderModalOpen] = React.useState(false);
   const [submittingOrder, setSubmittingOrder] = React.useState(false);
-  const [orderType, setOrderType] = React.useState<"DINE_IN" | "ROOM_DELIVERY">("DINE_IN");
+  const [orderType, setOrderType] = React.useState<"DINE_IN" | "TAKEAWAY" | "ROOM_DELIVERY">(
+    () => enabledOrderTypes[0] ?? "DINE_IN"
+  );
   const [deliveryAddress, setDeliveryAddress] = React.useState("");
   const [deliveryNotes, setDeliveryNotes] = React.useState("");
   const [customerName, setCustomerName] = React.useState("");
   const [customerPhone, setCustomerPhone] = React.useState("");
+  const [editingGuestContact, setEditingGuestContact] = React.useState(false);
   const [orderNotes, setOrderNotes] = React.useState("");
   const [paymentMethod, setPaymentMethod] = React.useState<"CASH_AT_COUNTER" | "UPI_ONLINE">("CASH_AT_COUNTER");
 
-  // Active Placed Orders Tracking (persisted per table session so diners don't lose orders or double-order)
+  // Active Placed Orders Tracking (server-hydrated for active table sessions + sessionStorage fallback)
   const [placedOrders, setPlacedOrders] = React.useState<ActiveOrder[]>([]);
+  const [activeSessionToken, setActiveSessionToken] = React.useState<string | null>(null);
+  const orderIdempotencyKeyRef = React.useRef<string | null>(null);
   const [selectedOrderId, setSelectedOrderId] = React.useState<string | null>(null);
   const [orderStatusOpen, setOrderStatusOpen] = React.useState(false);
   const [upiQrDataUrl, setUpiQrDataUrl] = React.useState<string | null>(null);
@@ -242,16 +324,25 @@ export function PublicMenuView({
     [restaurant.slug, table?.id]
   );
 
-  // Restore active table orders from sessionStorage on load
+  // Restore only still-active (unsettled / in-progress) orders from sessionStorage on load
   React.useEffect(() => {
     if (isPreview || typeof window === "undefined") return;
     try {
       const raw = window.sessionStorage.getItem(sessionStorageKey);
       if (raw) {
         const parsed = JSON.parse(raw) as ActiveOrder[];
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setPlacedOrders(parsed);
-          setSelectedOrderId(parsed[0].id);
+        const liveOnly = Array.isArray(parsed)
+          ? parsed.filter(
+              (o) =>
+                o.status !== "CANCELLED" &&
+                !(o.status === "COMPLETED" && o.paymentStatus === "PAID")
+            )
+          : [];
+        if (liveOnly.length > 0) {
+          setPlacedOrders(liveOnly);
+          setSelectedOrderId(liveOnly[0].id);
+        } else {
+          window.sessionStorage.removeItem(sessionStorageKey);
         }
       }
     } catch {
@@ -262,13 +353,83 @@ export function PublicMenuView({
   React.useEffect(() => {
     if (isPreview || typeof window === "undefined") return;
     try {
-      if (placedOrders.length > 0) {
-        window.sessionStorage.setItem(sessionStorageKey, JSON.stringify(placedOrders));
+      const liveOnly = placedOrders.filter(
+        (o) =>
+          o.status !== "CANCELLED" &&
+          !(o.status === "COMPLETED" && o.paymentStatus === "PAID")
+      );
+      if (liveOnly.length > 0) {
+        window.sessionStorage.setItem(sessionStorageKey, JSON.stringify(liveOnly));
+      } else {
+        window.sessionStorage.removeItem(sessionStorageKey);
       }
     } catch {
       // ignore storage errors
     }
   }, [placedOrders, sessionStorageKey, isPreview]);
+
+  // Reset idempotency key whenever the cart contents change so each distinct checkout attempt is uniquely keyed
+  const cartSignature = React.useMemo(
+    () =>
+      Object.values(cart)
+        .map((c) => `${c.lineKey}:${c.quantity}:${c.notes || ""}`)
+        .sort()
+        .join("|"),
+    [cart]
+  );
+
+  React.useEffect(() => {
+    orderIdempotencyKeyRef.current = null;
+  }, [cartSignature, orderType]);
+
+  // Hydrate active table session from the server so refresh, new tabs, and other diners
+  // at the same table share the same running bill without relying solely on sessionStorage.
+  React.useEffect(() => {
+    if (isPreview || !orderingEnabled || !table?.token) return;
+    let cancelled = false;
+
+    async function hydrateActiveSession() {
+      try {
+        const res = await fetch(
+          `/api/public/table-session?slug=${encodeURIComponent(restaurant.slug)}&tableToken=${encodeURIComponent(table!.token!)}`,
+          { cache: "no-store" }
+        );
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as {
+          session?: {
+            sessionToken: string;
+            orders: ActiveOrder[];
+          } | null;
+        };
+        if (cancelled) return;
+
+        if (data.session && Array.isArray(data.session.orders)) {
+          setActiveSessionToken(data.session.sessionToken);
+          setPlacedOrders(data.session.orders);
+          setSelectedOrderId((prev) =>
+            prev && data.session!.orders.some((o) => o.id === prev)
+              ? prev
+              : (data.session!.orders[0]?.id ?? null)
+          );
+        } else {
+          // Staff closed/settled the prior session (or fresh table): clear any stale cached orders
+          setActiveSessionToken(null);
+          setPlacedOrders([]);
+          setSelectedOrderId(null);
+          try {
+            window.sessionStorage.removeItem(sessionStorageKey);
+          } catch { }
+        }
+      } catch {
+        // Silent fallback to sessionStorage cache on transient offline load
+      }
+    }
+
+    void hydrateActiveSession();
+    return () => {
+      cancelled = true;
+    };
+  }, [isPreview, orderingEnabled, restaurant.slug, table, sessionStorageKey]);
 
   const activeOrder = React.useMemo(
     () =>
@@ -277,6 +438,26 @@ export function PublicMenuView({
       null,
     [placedOrders, selectedOrderId]
   );
+
+  const runningTableBill = React.useMemo(() => {
+    let totalAmount = 0;
+    let paidAmount = 0;
+    let orderCount = 0;
+    for (const ord of placedOrders) {
+      if (ord.status === "CANCELLED") continue;
+      orderCount += 1;
+      totalAmount += Number(ord.totalAmount || 0);
+      if (ord.paymentStatus === "PAID") {
+        paidAmount += Number(ord.totalAmount || 0);
+      }
+    }
+    return {
+      totalAmount: Number(totalAmount.toFixed(2)),
+      paidAmount: Number(paidAmount.toFixed(2)),
+      pendingAmount: Math.max(0, Number((totalAmount - paidAmount).toFixed(2))),
+      orderCount,
+    };
+  }, [placedOrders]);
 
   // Track already-ordered quantities across active (non-cancelled, non-completed) table rounds
   const orderedQtyByName = React.useMemo(() => {
@@ -303,10 +484,79 @@ export function PublicMenuView({
   const accent = !rawAccent || rawAccent.toUpperCase() === "#2563EB" ? "#E15A2B" : rawAccent;
   const template = restaurant.template || "MODERN";
 
-  const nonEmptyCategories = React.useMemo(
-    () => categories.filter((c) => c.menuItems.length > 0),
-    [categories]
-  );
+  const nonEmptyCategories = React.useMemo(() => {
+    const tz = restaurant.timezone || "Asia/Kolkata";
+    return categories
+      .filter((c) => c.menuItems.length > 0)
+      .map((cat) => {
+        const catTr = cat.translations?.find(
+          (t) => t.languageCode === selectedLanguage
+        );
+        const catAvailableNow = isCategoryAvailableNow(
+          cat.availableFrom,
+          cat.availableUntil,
+          tz
+        );
+        return {
+          ...cat,
+          name: catTr?.name || cat.name,
+          description: catTr?.description ?? cat.description,
+          menuItems: cat.menuItems.map((item) => {
+            const itemTr = item.translations?.find(
+              (t) => t.languageCode === selectedLanguage
+            );
+            const variantLabels =
+              itemTr?.variantsJson &&
+                typeof itemTr.variantsJson === "object" &&
+                !Array.isArray(itemTr.variantsJson)
+                ? (itemTr.variantsJson as Record<string, string>)
+                : null;
+            const modifierLabels =
+              itemTr?.modifiersJson &&
+                typeof itemTr.modifiersJson === "object" &&
+                !Array.isArray(itemTr.modifiersJson)
+                ? (itemTr.modifiersJson as Record<
+                  string,
+                  { name?: string; options?: Record<string, string> }
+                >)
+                : null;
+
+            const localizedVariants =
+              variantLabels && item.variants
+                ? item.variants.map((v) => ({
+                  ...v,
+                  label: variantLabels[v.id] || v.label,
+                }))
+                : item.variants;
+
+            const localizedModifierGroups =
+              modifierLabels && item.modifierGroups
+                ? item.modifierGroups.map((g) => {
+                  const trG = modifierLabels[g.id];
+                  if (!trG) return g;
+                  return {
+                    ...g,
+                    name: trG.name || g.name,
+                    options: g.options.map((opt) => ({
+                      ...opt,
+                      label: trG.options?.[opt.id] || opt.label,
+                    })),
+                  };
+                })
+                : item.modifierGroups;
+
+            return {
+              ...item,
+              name: itemTr?.name || item.name,
+              description: itemTr?.description ?? item.description,
+              isAvailable: item.isAvailable && catAvailableNow,
+              variants: localizedVariants,
+              modifierGroups: localizedModifierGroups,
+            };
+          }),
+        };
+      });
+  }, [categories, selectedLanguage, restaurant.timezone]);
 
   const allItemsFlat = React.useMemo(
     () =>
@@ -339,54 +589,90 @@ export function PublicMenuView({
     [cartEntries]
   );
   const cartSubtotal = React.useMemo(
-    () => cartEntries.reduce((sum, e) => sum + e.item.price * e.quantity, 0),
+    () => cartEntries.reduce((sum, e) => sum + e.unitPrice * e.quantity, 0),
     [cartEntries]
   );
+
+  function addConfiguredItemToCart(
+    item: PublicMenuItem,
+    selection?: {
+      variant: MenuItemVariant | null;
+      addons: OrderItemAddonSnapshot[];
+      unitPrice: number;
+    }
+  ) {
+    const variant = selection?.variant ?? null;
+    const addons = selection?.addons ?? [];
+    const unitPrice = selection?.unitPrice ?? item.price;
+    const lineKey = buildCartLineKey(
+      item.id,
+      variant?.id,
+      addons.map((a) => a.optionId)
+    );
+    const alreadyOrdered = orderedQtyByName.get(item.name.trim().toLowerCase()) || 0;
+
+    setCart((prev) => {
+      const existing = prev[lineKey];
+      const quantity = (existing?.quantity || 0) + 1;
+      return {
+        ...prev,
+        [lineKey]: {
+          lineKey,
+          item,
+          quantity,
+          unitPrice,
+          variant,
+          addons,
+          notes: existing?.notes || "",
+        },
+      };
+    });
+
+    const displayTitle = variant ? `${item.name} (${variant.label})` : item.name;
+    if (alreadyOrdered > 0) {
+      toast.warning(`Already ordered ×${alreadyOrdered} ${item.name} on this table`, {
+        description: "Added 1 more to your new round. Remove in cart if accidental.",
+      });
+    } else {
+      toast.success(`Added ${displayTitle} to order`);
+    }
+  }
 
   function addToCart(item: PublicMenuItem) {
     if (!item.isAvailable) {
       toast.error(`${item.name} is currently sold out`);
       return;
     }
-    const alreadyOrdered = orderedQtyByName.get(item.name.trim().toLowerCase()) || 0;
-    setCart((prev) => {
-      const existing = prev[item.id];
-      const quantity = (existing?.quantity || 0) + 1;
-      return {
-        ...prev,
-        [item.id]: { item, quantity, notes: existing?.notes || "" },
-      };
-    });
-    if (alreadyOrdered > 0) {
-      toast.warning(`Already ordered ×${alreadyOrdered} ${item.name} on this table`, {
-        description: "Added 1 more to your new round. Remove in cart if accidental.",
-      });
-    } else {
-      toast.success(`Added ${item.name} to order`);
+    const hasOptions =
+      (item.variants?.length ?? 0) > 0 || (item.modifierGroups?.length ?? 0) > 0;
+    if (hasOptions) {
+      setCustomizingDish(item);
+      return;
     }
+    addConfiguredItemToCart(item);
   }
 
-  function updateCartQuantity(itemId: string, delta: number) {
+  function updateCartQuantity(lineKey: string, delta: number) {
     setCart((prev) => {
-      const existing = prev[itemId];
+      const existing = prev[lineKey];
       if (!existing) return prev;
       const newQty = existing.quantity + delta;
       if (newQty <= 0) {
         const copy = { ...prev };
-        delete copy[itemId];
+        delete copy[lineKey];
         return copy;
       }
       return {
         ...prev,
-        [itemId]: { ...existing, quantity: newQty },
+        [lineKey]: { ...existing, quantity: newQty },
       };
     });
   }
 
-  function removeFromCart(itemId: string) {
+  function removeFromCart(lineKey: string) {
     setCart((prev) => {
       const copy = { ...prev };
-      delete copy[itemId];
+      delete copy[lineKey];
       return copy;
     });
   }
@@ -428,97 +714,167 @@ export function PublicMenuView({
     };
   }, [activeOrder, activeUpiUri]);
 
-  // Real-time polling for active order status with audio-visual notifications
+  // Real-time live sync for ALL active orders (table session rounds OR standalone delivery/takeaway)
+  const hasLiveOrders = React.useMemo(
+    () =>
+      placedOrders.some(
+        (o) => o.status !== "COMPLETED" && o.status !== "CANCELLED"
+      ),
+    [placedOrders]
+  );
+
   React.useEffect(() => {
-    if (!activeOrder || activeOrder.status === "COMPLETED" || activeOrder.status === "CANCELLED") {
-      return;
-    }
-    const polledId = activeOrder.id;
-    const polledToken = activeOrder.trackingToken;
-    if (!polledToken) return;
-    let interval: NodeJS.Timeout | null = null;
+    if (!hasLiveOrders) return;
+
+    const notifyTransitions = (prevList: ActiveOrder[], incomingList: ActiveOrder[]) => {
+      const prevById = new Map(prevList.map((o) => [o.id, o]));
+      for (const nextOrd of incomingList) {
+        const prevOrd = prevById.get(nextOrd.id);
+        if (!prevOrd) continue;
+        if (prevOrd.status !== nextOrd.status) {
+          const s = nextOrd.status;
+          const orderNum = nextOrd.orderNumber;
+          const tableStr = table ? `Table ${table.tableNumber}` : "your order";
+          if (s === "CONFIRMED") {
+            chimeEngine.playStatusPing();
+            toast.success(`Kitchen Confirmed Order #${orderNum}`, {
+              description: `Staff confirmed your dishes for ${tableStr}.`,
+              duration: 5000,
+            });
+          } else if (s === "PREPARING") {
+            chimeEngine.playStatusPing();
+            toast.info(`Chef Started Preparing Order #${orderNum}`, {
+              description: "Your food is now being prepared fresh in the kitchen.",
+              duration: 6000,
+            });
+          } else if (s === "OUT_FOR_DELIVERY") {
+            chimeEngine.playOrderBell();
+            toast.success(`Order #${orderNum} Out for Delivery! 🛵`, {
+              description: "Your order is on the way to your location. Please keep phone handy.",
+              duration: 8000,
+            });
+          } else if (s === "SERVED") {
+            chimeEngine.playOrderBell();
+            toast.success(`Order #${orderNum} Served!`, {
+              description: `Your food has arrived at ${tableStr}. Enjoy your meal!`,
+              duration: 7000,
+            });
+          } else if (s === "COMPLETED") {
+            chimeEngine.playPaymentChime();
+            toast.success("Order Complete", {
+              description: `Thank you for dining at ${restaurant.name}!`,
+              duration: 7000,
+            });
+          } else if (s === "CANCELLED") {
+            toast.error(`Order #${orderNum} Cancelled`, {
+              description: "Please speak with the restaurant staff for assistance.",
+            });
+          }
+        }
+        if (prevOrd.paymentStatus !== "PAID" && nextOrd.paymentStatus === "PAID") {
+          chimeEngine.playPaymentChime();
+          toast.success(`Payment Verified for #${nextOrd.orderNumber}`, {
+            description: "Staff confirmed your payment.",
+            duration: 5000,
+          });
+        }
+      }
+    };
 
     const pollStatus = async () => {
       if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
       try {
+        if (table && table.token) {
+          const res = await fetch(
+            `/api/public/table-session?slug=${encodeURIComponent(restaurant.slug)}&tableToken=${encodeURIComponent(table.token)}`,
+            { cache: "no-store" }
+          );
+          if (!res.ok) return;
+          const data = await res.json();
+          if (data.session && Array.isArray(data.session.orders)) {
+            setActiveSessionToken(data.session.sessionToken);
+            setPlacedOrders((prevList) => {
+              const prevById = new Map(prevList.map((o) => [o.id, o]));
+              const merged = (data.session.orders as ActiveOrder[]).map((incoming) => ({
+                ...prevById.get(incoming.id),
+                ...incoming,
+                trackingToken:
+                  incoming.trackingToken || prevById.get(incoming.id)?.trackingToken,
+              }));
+              notifyTransitions(prevList, merged);
+              return merged;
+            });
+          } else if (data.session === null) {
+            // Session was settled and closed by staff — clear guest tracker & storage immediately
+            setActiveSessionToken(null);
+            setPlacedOrders([]);
+            setSelectedOrderId(null);
+            setOrderStatusOpen(false);
+            try {
+              window.sessionStorage.removeItem(sessionStorageKey);
+            } catch {}
+            chimeEngine.playPaymentChime();
+            toast.success("Bill settled & closed", {
+              description: `Thank you for dining at ${restaurant.name}!`,
+              duration: 5000,
+            });
+          }
+          return;
+        }
+
+        // Standalone Delivery / Takeaway order polling (preserve trackingToken!)
+        if (!activeOrder || !activeOrder.trackingToken) return;
+        const polledId = activeOrder.id;
+        const polledToken = activeOrder.trackingToken;
         const res = await fetch(`/api/public/orders/${polledId}`, {
+          cache: "no-store",
           headers: { "x-order-token": polledToken },
         });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.order) {
-            setPlacedOrders((prevList) =>
-              prevList.map((ord) => {
-                if (ord.id !== polledId) return ord;
-                if (ord.status !== data.order.status) {
-                  const s = data.order.status;
-                  const orderNum = data.order.orderNumber;
-                  const tableStr = table ? `Table ${table.tableNumber}` : "your table";
-
-                  if (s === "CONFIRMED") {
-                    chimeEngine.playStatusPing();
-                    toast.success(`Kitchen Confirmed Order #${orderNum}`, {
-                      description: `Staff confirmed your dishes for ${tableStr}.`,
-                      duration: 5000,
-                    });
-                  } else if (s === "PREPARING") {
-                    chimeEngine.playStatusPing();
-                    toast.info(`Chef Started Preparing Order #${orderNum}`, {
-                      description: `Your food is now being prepared fresh in the kitchen.`,
-                      duration: 6000,
-                    });
-                  } else if (s === "OUT_FOR_DELIVERY") {
-                    chimeEngine.playOrderBell();
-                    toast.success(`Order #${orderNum} Out for Delivery! 🛵`, {
-                      description: `Your order is on the way to your room/hostel. Please keep phone handy.`,
-                      duration: 8000,
-                    });
-                  } else if (s === "SERVED") {
-                    chimeEngine.playOrderBell();
-                    toast.success(`Order #${orderNum} Served!`, {
-                      description: `Your food has arrived at ${tableStr}. Enjoy your meal!`,
-                      duration: 7000,
-                    });
-                  } else if (s === "COMPLETED") {
-                    chimeEngine.playPaymentChime();
-                    toast.success(`Order Complete`, {
-                      description: `Thank you for dining at ${restaurant.name}!`,
-                      duration: 7000,
-                    });
-                  } else if (s === "CANCELLED") {
-                    toast.error(`Order #${orderNum} Cancelled`, {
-                      description: "Please speak with the restaurant staff for assistance.",
-                    });
-                  }
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.order) {
+          setPlacedOrders((prevList) => {
+            const nextList = prevList.map((ord) =>
+              ord.id === polledId
+                ? {
+                  ...ord,
+                  ...data.order,
+                  trackingToken: data.order.trackingToken || ord.trackingToken,
                 }
-                if (ord.paymentStatus !== "PAID" && data.order.paymentStatus === "PAID") {
-                  chimeEngine.playPaymentChime();
-                  toast.success(`Payment Verified for #${data.order.orderNumber}`, {
-                    description: "Staff confirmed your payment.",
-                    duration: 5000,
-                  });
-                }
-                return data.order;
-              })
+                : ord
             );
-          }
+            notifyTransitions(prevList, nextList);
+            return nextList;
+          });
         }
       } catch {
-        // network polling silent retry
+        // silent retry on transient network glitch
       }
     };
 
-    interval = setInterval(pollStatus, 7000);
-    return () => {
-      if (interval) clearInterval(interval);
+    void pollStatus();
+    const interval = setInterval(pollStatus, 4000);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void pollStatus();
     };
-  }, [activeOrder, restaurant.name, table]);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [hasLiveOrders, activeOrder?.id, activeOrder?.trackingToken, restaurant.slug, restaurant.name, table]);
 
   async function handlePlaceOrder() {
-    if (cartEntries.length === 0) return;
+    if (!orderingEnabled || cartEntries.length === 0) return;
+
+    const requiresContact = orderType === "ROOM_DELIVERY" || orderType === "TAKEAWAY";
+    if (requiresContact && !customerName.trim()) {
+      toast.error("Please enter your name so staff can identify your order.");
+      return;
+    }
 
     let cleanPhone = customerPhone.trim();
-    if (orderType === "ROOM_DELIVERY" || cleanPhone.length > 0) {
+    if (requiresContact || cleanPhone.length > 0) {
       const phoneValidation = validateAndNormalizeIndianPhone(cleanPhone);
       if (!phoneValidation.isValid) {
         toast.error(phoneValidation.error || "Please enter a valid 10-digit Indian mobile number.");
@@ -542,9 +898,19 @@ export function PublicMenuView({
 
     setSubmittingOrder(true);
     try {
+      if (!orderIdempotencyKeyRef.current) {
+        const rand =
+          typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        orderIdempotencyKeyRef.current = `ord_${rand}`;
+      }
+
       const payload = {
         restaurantSlug: restaurant.slug,
-        tableToken: orderType === "ROOM_DELIVERY" ? null : (table?.token || null),
+        tableToken: orderType === "DINE_IN" ? (table?.token || null) : null,
+        sessionToken: orderType === "DINE_IN" ? activeSessionToken : null,
+        idempotencyKey: orderIdempotencyKeyRef.current,
         orderType,
         customerName: customerName.trim() || null,
         customerPhone: cleanPhone || null,
@@ -554,6 +920,11 @@ export function PublicMenuView({
         notes: orderNotes.trim() || null,
         items: cartEntries.map((e) => ({
           menuItemId: e.item.id,
+          variantId: e.variant?.id ?? null,
+          selectedAddons: (e.addons ?? []).map((a) => ({
+            groupId: a.groupId,
+            optionId: a.optionId,
+          })),
           quantity: e.quantity,
           notes: e.notes || null,
         })),
@@ -581,7 +952,14 @@ export function PublicMenuView({
         ...data.order,
         trackingToken: data.trackingToken || data.order?.trackingToken,
       };
-      setPlacedOrders((prev) => [savedOrder, ...prev]);
+      if (data.sessionToken) {
+        setActiveSessionToken(data.sessionToken);
+      }
+      orderIdempotencyKeyRef.current = null;
+      setPlacedOrders((prev) => [
+        savedOrder,
+        ...prev.filter((existing) => existing.id !== savedOrder.id),
+      ]);
       setSelectedOrderId(data.order.id);
       setCart({});
       setOrderNotes("");
@@ -659,13 +1037,22 @@ export function PublicMenuView({
         const filtered = cat.menuItems.filter((item) => {
           const matchesDiet =
             dietFilter === "ALL" || item.dietaryType === dietFilter;
+          const matchesTag =
+            tagFilter === "ALL" || Boolean(item.tags?.includes(tagFilter));
           const matchesAvailability = !hideSoldOut || item.isAvailable;
           const matchesSearch =
             !q ||
             item.name.toLowerCase().includes(q) ||
             cat.name.toLowerCase().includes(q) ||
-            (item.description && item.description.toLowerCase().includes(q));
-          return matchesDiet && matchesAvailability && matchesSearch;
+            (item.description && item.description.toLowerCase().includes(q)) ||
+            Boolean(
+              item.translations?.some(
+                (t) =>
+                  t.name.toLowerCase().includes(q) ||
+                  (t.description && t.description.toLowerCase().includes(q))
+              )
+            );
+          return matchesDiet && matchesTag && matchesAvailability && matchesSearch;
         });
 
         const sorted =
@@ -678,7 +1065,7 @@ export function PublicMenuView({
         return { ...cat, menuItems: sorted };
       })
       .filter((cat) => cat.menuItems.length > 0);
-  }, [nonEmptyCategories, activeCategoryId, dietFilter, hideSoldOut, search, sortBy]);
+  }, [nonEmptyCategories, activeCategoryId, dietFilter, tagFilter, hideSoldOut, search, sortBy]);
 
   const totalVisibleItems = React.useMemo(
     () => filteredCategories.reduce((sum, c) => sum + c.menuItems.length, 0),
@@ -750,6 +1137,7 @@ export function PublicMenuView({
 
   return (
     <div
+      dir={isRtlLanguage(selectedLanguage) ? "rtl" : "ltr"}
       className={cn(
         "min-h-screen overflow-x-clip pb-28",
         isClassic
@@ -1073,6 +1461,65 @@ export function PublicMenuView({
             >
               {hideSoldOut ? "✓ In-Stock Only" : "Hide Sold Out"}
             </button>
+            {allItemsFlat.some((i) => i.tags?.includes("BESTSELLER")) && (
+              <button
+                type="button"
+                onClick={() =>
+                  setTagFilter((prev) => (prev === "BESTSELLER" ? "ALL" : "BESTSELLER"))
+                }
+                className={cn(
+                  "rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer shrink-0 border",
+                  tagFilter === "BESTSELLER"
+                    ? "border-amber-600 bg-amber-600 text-white"
+                    : "border-amber-200 bg-amber-50/70 text-amber-800 hover:bg-amber-100"
+                )}
+              >
+                ★ Bestsellers
+              </button>
+            )}
+            {allItemsFlat.some((i) => i.tags?.includes("JAIN")) && (
+              <button
+                type="button"
+                onClick={() =>
+                  setTagFilter((prev) => (prev === "JAIN" ? "ALL" : "JAIN"))
+                }
+                className={cn(
+                  "rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer shrink-0 border",
+                  tagFilter === "JAIN"
+                    ? "border-emerald-700 bg-emerald-700 text-white"
+                    : "border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-100"
+                )}
+              >
+                Jain
+              </button>
+            )}
+            {availableLanguages.length > 1 && (
+              <div
+                role="group"
+                aria-label="Menu language"
+                className="ml-auto inline-flex shrink-0 items-center rounded-full border border-slate-200 bg-white p-0.5"
+              >
+                {availableLanguages.map((code) => {
+                  const info = getLanguageInfo(code);
+                  const active = selectedLanguage === code;
+                  return (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => setSelectedLanguage(code)}
+                      className={cn(
+                        "rounded-full px-2.5 py-0.5 text-xs font-semibold transition cursor-pointer",
+                        active
+                          ? "bg-slate-900 text-white"
+                          : "text-slate-600 hover:text-slate-900"
+                      )}
+                    >
+                      {info.nativeLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Category Tabs Pill Bar */}
@@ -1172,31 +1619,64 @@ export function PublicMenuView({
               className="scroll-mt-44 space-y-3.5"
             >
               {/* Section Heading */}
-              <div
-                className={cn(
-                  "flex items-end justify-between pb-2",
-                  isClassic
-                    ? "border-b-2 border-stone-300/80"
-                    : "border-b border-slate-200"
-                )}
-              >
-                <div>
-                  <h2
+              {(() => {
+                const sectionLabel = getMenuSectionLabel(cat.menuSection);
+                const windowLabel = formatScheduleWindow(
+                  cat.availableFrom,
+                  cat.availableUntil
+                );
+                const inWindow = isCategoryAvailableNow(
+                  cat.availableFrom,
+                  cat.availableUntil,
+                  restaurant.timezone || "Asia/Kolkata"
+                );
+                return (
+                  <div
                     className={cn(
-                      "text-lg font-bold tracking-tight text-slate-900 sm:text-xl",
-                      isClassic && "font-serif tracking-normal text-stone-900"
+                      "flex items-end justify-between gap-2 pb-2",
+                      isClassic
+                        ? "border-b-2 border-stone-300/80"
+                        : "border-b border-slate-200"
                     )}
                   >
-                    {cat.name}
-                  </h2>
-                  {cat.description && (
-                    <p className="mt-0.5 text-xs text-slate-500">{cat.description}</p>
-                  )}
-                </div>
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-500">
-                  {cat.menuItems.length}
-                </span>
-              </div>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2
+                          className={cn(
+                            "text-lg font-bold tracking-tight text-slate-900 sm:text-xl",
+                            isClassic && "font-serif tracking-normal text-stone-900"
+                          )}
+                        >
+                          {cat.name}
+                        </h2>
+                        {sectionLabel && (
+                          <span className="rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                            {sectionLabel}
+                          </span>
+                        )}
+                        {windowLabel && (
+                          <span
+                            className={cn(
+                              "rounded-md border px-1.5 py-0.5 text-[10px] font-semibold",
+                              inWindow
+                                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                                : "border-stone-200 bg-stone-100 text-stone-600"
+                            )}
+                          >
+                            {inWindow ? windowLabel : `Available ${windowLabel}`}
+                          </span>
+                        )}
+                      </div>
+                      {cat.description && (
+                        <p className="mt-0.5 text-xs text-slate-500">{cat.description}</p>
+                      )}
+                    </div>
+                    <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-500 shrink-0">
+                      {cat.menuItems.length}
+                    </span>
+                  </div>
+                );
+              })()}
 
               {/* Items List */}
               <div
@@ -1206,7 +1686,13 @@ export function PublicMenuView({
               >
                 {cat.menuItems.map((item) => {
                   const isSaved = shortlistIds.includes(item.id);
-                  const inCartQty = cart[item.id]?.quantity || 0;
+                  const itemCartLines = cartEntries.filter((e) => e.item.id === item.id);
+                  const inCartQty = itemCartLines.reduce((sum, e) => sum + e.quantity, 0);
+                  const lastLineKey = itemCartLines[itemCartLines.length - 1]?.lineKey;
+                  const hasCustomizations =
+                    (item.variants?.length ?? 0) > 0 ||
+                    (item.modifierGroups?.length ?? 0) > 0;
+                  const priceMeta = getDisplayStartingPrice(item);
                   const alreadyOrderedQty = orderedQtyByName.get(item.name.trim().toLowerCase()) || 0;
 
                   return (
@@ -1243,6 +1729,26 @@ export function PublicMenuView({
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                             <DietaryIndicator type={item.dietaryType} />
+                            {(item.tags ?? []).map((tagId) => {
+                              const meta = getDishTagMeta(tagId);
+                              if (!meta) return null;
+                              const tone =
+                                tagId === "BESTSELLER"
+                                  ? "border-amber-200 bg-amber-50 text-amber-800"
+                                  : tagId === "CHEFS_SPECIAL"
+                                    ? "border-orange-200 bg-orange-50 text-orange-800"
+                                    : tagId === "SPICY"
+                                      ? "border-red-200 bg-red-50 text-red-700"
+                                      : "border-emerald-200 bg-emerald-50 text-emerald-800";
+                              return (
+                                <span
+                                  key={tagId}
+                                  className={`inline-flex items-center rounded-md border px-1.5 py-0.5 text-[10px] font-bold tracking-wide ${tone}`}
+                                >
+                                  {meta.shortLabel}
+                                </span>
+                              );
+                            })}
                             {alreadyOrderedQty > 0 && (
                               <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-emerald-800 tabular-nums">
                                 <Check className="h-2.5 w-2.5" />
@@ -1291,15 +1797,21 @@ export function PublicMenuView({
                         </h3>
 
                         {/* Dedicated Clean Price Line (never squished on 360px phones) */}
-                        <div className="flex items-baseline gap-2">
+                        <div className="flex flex-wrap items-baseline gap-2">
                           <span
                             className={cn(
                               "text-[15px] sm:text-base font-extrabold tracking-tight tabular-nums",
                               item.isAvailable ? "text-stone-950" : "text-stone-400 line-through"
                             )}
                           >
-                            {formatCurrency(item.price, restaurant.currency)}
+                            {priceMeta.hasMultiplePrices ? "From " : ""}
+                            {formatCurrency(priceMeta.startingPrice, restaurant.currency)}
                           </span>
+                          {hasCustomizations && (
+                            <span className="text-[10px] font-semibold text-stone-500">
+                              Customizable
+                            </span>
+                          )}
                         </div>
 
                         {/* Dish Description */}
@@ -1336,8 +1848,8 @@ export function PublicMenuView({
                           </div>
                         ) : null}
 
-                        {/* Interactive Order Add / Stepper */}
-                        {item.isAvailable && (
+                        {/* Interactive Order Add / Stepper (hidden in View-Only mode) */}
+                        {orderingEnabled && item.isAvailable && (
                           <div
                             onClick={(e) => e.stopPropagation()}
                             className={cn(
@@ -1362,7 +1874,9 @@ export function PublicMenuView({
                               >
                                 <button
                                   type="button"
-                                  onClick={() => updateCartQuantity(item.id, -1)}
+                                  onClick={() => {
+                                    if (lastLineKey) updateCartQuantity(lastLineKey, -1);
+                                  }}
                                   aria-label={`Remove one ${item.name}`}
                                   className="flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-lg hover:bg-white/15 cursor-pointer"
                                 >
@@ -1373,7 +1887,13 @@ export function PublicMenuView({
                                 </span>
                                 <button
                                   type="button"
-                                  onClick={() => updateCartQuantity(item.id, 1)}
+                                  onClick={() => {
+                                    if (hasCustomizations) {
+                                      setCustomizingDish(item);
+                                    } else if (lastLineKey) {
+                                      updateCartQuantity(lastLineKey, 1);
+                                    }
+                                  }}
                                   aria-label={`Add one more ${item.name}`}
                                   className="flex h-6 w-6 sm:h-7 sm:w-7 items-center justify-center rounded-lg hover:bg-white/15 cursor-pointer"
                                 >
@@ -1407,8 +1927,11 @@ export function PublicMenuView({
       {/* Floating Bottom Bar: Active Order Status or Table Cart Bar */}
       {!isPreview && (
         <div className="pointer-events-none fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-xl flex-col gap-2 px-3 sm:px-4">
-          {/* If there is an active placed order, show live status button */}
-          {activeOrder && (
+          {/* Show live status pill ONLY while there is an active / unsettled order */}
+          {orderingEnabled &&
+            activeOrder &&
+            activeOrder.status !== "CANCELLED" &&
+            !(activeOrder.status === "COMPLETED" && activeOrder.paymentStatus === "PAID") && (
             <button
               type="button"
               onClick={() => setOrderStatusOpen(true)}
@@ -1439,7 +1962,7 @@ export function PublicMenuView({
           )}
 
           {/* Cart Floating Bar */}
-          {cartItemCount > 0 && (
+          {orderingEnabled && cartItemCount > 0 && (
             <div
               className="pointer-events-auto flex items-center justify-between gap-2 rounded-2xl p-2.5 sm:p-3 text-white shadow-2xl"
               style={{ backgroundColor: accent }}
@@ -1470,8 +1993,8 @@ export function PublicMenuView({
             </div>
           )}
 
-          {/* Quick Menu Categories Jump Button (when no cart bar) */}
-          {cartItemCount === 0 && nonEmptyCategories.length > 1 && (
+          {/* Quick Menu Categories Jump Button (when no cart bar or in View-Only mode) */}
+          {(!orderingEnabled || cartItemCount === 0) && nonEmptyCategories.length > 1 && (
             <div className="flex justify-end">
               <button
                 type="button"
@@ -1641,7 +2164,7 @@ export function PublicMenuView({
                 </div>
 
                 <div className="flex items-center gap-2 pt-1">
-                  {selectedDish.isAvailable && (
+                  {orderingEnabled && selectedDish.isAvailable && (
                     <button
                       type="button"
                       onClick={() => {
@@ -1770,6 +2293,19 @@ export function PublicMenuView({
         </DialogPrimitive.Portal>
       </DialogPrimitive.Root>
 
+      {/* Dish Variant & Add-on Customizer Sheet */}
+      <DishCustomizerDialog
+        dish={customizingDish}
+        currency={restaurant.currency}
+        accent={accent}
+        onClose={() => setCustomizingDish(null)}
+        onConfirm={(selection) => {
+          if (customizingDish) {
+            addConfiguredItemToCart(customizingDish, selection);
+          }
+        }}
+      />
+
       {/* Complete Table Order / Checkout Bottom Sheet (Mobile-First, Pixel-Perfect) */}
       <Dialog open={orderModalOpen} onOpenChange={setOrderModalOpen}>
         <DialogContent
@@ -1832,13 +2368,14 @@ export function PublicMenuView({
                     <div className="flex flex-wrap gap-1.5 pl-6">
                       {duplicateCartItems.map((e) => (
                         <button
-                          key={e.item.id}
+                          key={e.lineKey}
                           type="button"
-                          onClick={() => removeFromCart(e.item.id)}
+                          onClick={() => removeFromCart(e.lineKey)}
                           className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
                         >
                           <X className="h-3 w-3" />
                           Remove {e.item.name}
+                          {e.variant ? ` (${e.variant.label})` : ""}
                         </button>
                       ))}
                     </div>
@@ -1847,18 +2384,28 @@ export function PublicMenuView({
 
                 {/* Items List Card */}
                 <div className="rounded-2xl border border-stone-200/80 bg-white divide-y divide-stone-100 overflow-hidden">
-                  {cartEntries.map(({ item, quantity }) => (
-                    <div key={item.id} className="flex items-center justify-between gap-2.5 p-3.5">
+                  {cartEntries.map((entry) => (
+                    <div key={entry.lineKey} className="flex items-center justify-between gap-2.5 p-3.5">
                       <div className="flex items-start gap-2 min-w-0 flex-1">
                         <div className="pt-0.5 shrink-0">
-                          <DietaryIndicator type={item.dietaryType} />
+                          <DietaryIndicator type={entry.item.dietaryType} />
                         </div>
                         <div className="min-w-0">
                           <p className="text-sm font-bold text-stone-900 leading-snug truncate">
-                            {item.name}
+                            {entry.item.name}
+                            {entry.variant && (
+                              <span className="ml-1.5 rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-bold text-stone-700">
+                                {entry.variant.label}
+                              </span>
+                            )}
                           </p>
+                          {(entry.addons?.length ?? 0) > 0 && (
+                            <p className="text-[11px] text-stone-500 truncate mt-0.5">
+                              + {entry.addons!.map((a) => a.label).join(", ")}
+                            </p>
+                          )}
                           <p className="text-xs text-stone-500 tabular-nums mt-0.5">
-                            {formatCurrency(item.price, restaurant.currency)} each
+                            {formatCurrency(entry.unitPrice, restaurant.currency)} each
                           </p>
                         </div>
                       </div>
@@ -1867,18 +2414,18 @@ export function PublicMenuView({
                         <div className="inline-flex items-center rounded-xl border border-stone-200 bg-stone-50 p-0.5">
                           <button
                             type="button"
-                            onClick={() => updateCartQuantity(item.id, -1)}
+                            onClick={() => updateCartQuantity(entry.lineKey, -1)}
                             className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-stone-700 hover:bg-stone-100 cursor-pointer"
                             aria-label="Decrease quantity"
                           >
                             <Minus className="h-3.5 w-3.5" />
                           </button>
                           <span className="w-7 text-center text-xs font-extrabold text-stone-900 tabular-nums">
-                            {quantity}
+                            {entry.quantity}
                           </span>
                           <button
                             type="button"
-                            onClick={() => updateCartQuantity(item.id, 1)}
+                            onClick={() => updateCartQuantity(entry.lineKey, 1)}
                             className="flex h-7 w-7 items-center justify-center rounded-lg bg-white text-stone-700 hover:bg-stone-100 cursor-pointer"
                             aria-label="Increase quantity"
                           >
@@ -1887,14 +2434,14 @@ export function PublicMenuView({
                         </div>
 
                         <span className="w-16 text-right font-extrabold text-sm text-stone-900 tabular-nums">
-                          {formatCurrency(item.price * quantity, restaurant.currency)}
+                          {formatCurrency(entry.unitPrice * entry.quantity, restaurant.currency)}
                         </span>
 
                         <button
                           type="button"
-                          onClick={() => removeFromCart(item.id)}
+                          onClick={() => removeFromCart(entry.lineKey)}
                           className="text-stone-400 hover:text-red-600 cursor-pointer p-1"
-                          aria-label={`Remove ${item.name}`}
+                          aria-label={`Remove ${entry.item.name}`}
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -1983,39 +2530,65 @@ export function PublicMenuView({
                   </div>
                 </div>
 
-                {/* Order Mode Switcher (Only shown when restaurant enables Room / Hostel Delivery) */}
-                {restaurant.isDeliveryEnabled && (
+                {/* Order Mode Switcher (Shown when multiple order types are enabled) */}
+                {enabledOrderTypes.length > 1 && (
                   <div className="rounded-2xl border border-stone-200/80 bg-white p-3 space-y-2">
                     <span className="text-xs font-bold uppercase tracking-wider text-stone-500 block">
                       Order Type
                     </span>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setOrderType("DINE_IN")}
-                        className={cn(
-                          "rounded-xl py-2 px-3 text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5",
-                          orderType === "DINE_IN"
-                            ? "bg-stone-900 text-white border-stone-900 shadow-xs"
-                            : "bg-stone-50 text-stone-600 border-stone-200 hover:bg-stone-100"
-                        )}
-                      >
-                        <Utensils className="h-3.5 w-3.5" />
-                        {table ? `Table ${table.tableNumber}` : "Dine-in / Pickup"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setOrderType("ROOM_DELIVERY")}
-                        className={cn(
-                          "rounded-xl py-2 px-3 text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5",
-                          orderType === "ROOM_DELIVERY"
-                            ? "bg-stone-900 text-white border-stone-900 shadow-xs"
-                            : "bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100"
-                        )}
-                      >
-                        <MapPin className="h-3.5 w-3.5" />
-                        Room Delivery
-                      </button>
+                    <div
+                      className={cn(
+                        "grid gap-2",
+                        enabledOrderTypes.length === 3 ? "grid-cols-3" : "grid-cols-2"
+                      )}
+                    >
+                      {enabledOrderTypes.includes("DINE_IN") && (
+                        <button
+                          type="button"
+                          onClick={() => setOrderType("DINE_IN")}
+                          className={cn(
+                            "rounded-xl py-2 px-2.5 text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5",
+                            orderType === "DINE_IN"
+                              ? "bg-stone-900 text-white border-stone-900 shadow-xs"
+                              : "bg-stone-50 text-stone-600 border-stone-200 hover:bg-stone-100"
+                          )}
+                        >
+                          <Utensils className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">
+                            {table ? `Table ${table.tableNumber}` : "Dine-in"}
+                          </span>
+                        </button>
+                      )}
+                      {enabledOrderTypes.includes("TAKEAWAY") && (
+                        <button
+                          type="button"
+                          onClick={() => setOrderType("TAKEAWAY")}
+                          className={cn(
+                            "rounded-xl py-2 px-2.5 text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5",
+                            orderType === "TAKEAWAY"
+                              ? "bg-stone-900 text-white border-stone-900 shadow-xs"
+                              : "bg-stone-50 text-stone-600 border-stone-200 hover:bg-stone-100"
+                          )}
+                        >
+                          <ShoppingBag className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">Takeaway</span>
+                        </button>
+                      )}
+                      {enabledOrderTypes.includes("ROOM_DELIVERY") && (
+                        <button
+                          type="button"
+                          onClick={() => setOrderType("ROOM_DELIVERY")}
+                          className={cn(
+                            "rounded-xl py-2 px-2.5 text-xs font-bold border transition cursor-pointer flex items-center justify-center gap-1.5",
+                            orderType === "ROOM_DELIVERY"
+                              ? "bg-stone-900 text-white border-stone-900 shadow-xs"
+                              : "bg-stone-50 text-stone-700 border-stone-200 hover:bg-stone-100"
+                          )}
+                        >
+                          <MapPin className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">Delivery</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 )}
@@ -2026,12 +2599,17 @@ export function PublicMenuView({
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-stone-900 flex items-center gap-1.5">
                         <MapPin className="h-3.5 w-3.5 text-[#E15A2B]" />
-                        Hostel / Room Delivery Address
+                        Hostel / PG / Home / Room Delivery Address
                       </span>
                       <span className="text-[10px] bg-stone-200/80 text-stone-700 font-semibold px-2 py-0.5 rounded-full">
                         Required
                       </span>
                     </div>
+                    {restaurant.deliveryAreas && (
+                      <p className="text-[11px] text-stone-600 bg-white rounded-lg border border-stone-200/80 px-2.5 py-1.5">
+                        <strong>Delivering to:</strong> {restaurant.deliveryAreas}
+                      </p>
+                    )}
 
                     <div>
                       <label className="text-[11px] font-semibold text-stone-700 mb-1 block">
@@ -2076,67 +2654,133 @@ export function PublicMenuView({
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="text-xs font-semibold text-stone-700 mb-1 block">
-                        Your Name (Optional)
-                      </label>
-                      <input
-                        type="text"
-                        value={customerName}
-                        onChange={(e) => setCustomerName(e.target.value)}
-                        placeholder="Guest name"
-                        className="w-full rounded-xl bg-[#FAF8F5] px-3 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 transition-colors hover:bg-stone-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
-                      />
-                    </div>
-                    <div>
-                      <div className="flex items-center justify-between mb-1">
-                        <label className="text-xs font-semibold text-stone-700">
-                          Mobile Number {orderType === "ROOM_DELIVERY" ? <span className="text-red-600 font-bold">*</span> : "(Optional)"}
-                        </label>
-                        {customerPhone && (
-                          <span
-                            className={cn(
-                              "text-[10px] font-bold",
-                              validateAndNormalizeIndianPhone(customerPhone).isValid
-                                ? "text-emerald-600"
-                                : "text-amber-600"
-                            )}
-                          >
-                            {validateAndNormalizeIndianPhone(customerPhone).isValid ? "✓ Valid 10-Digit" : "10 digits (6-9)"}
-                          </span>
-                        )}
+                  {orderType === "DINE_IN" && placedOrders.length > 0 && !editingGuestContact ? (
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-xs">
+                      <div className="min-w-0">
+                        <p className="font-bold text-emerald-900">
+                          Adding to {table ? `Table ${table.tableNumber}` : "your table"} · Round {placedOrders.length + 1}
+                        </p>
+                        <p className="text-[11px] text-emerald-800/90 truncate">
+                          {customerName || customerPhone
+                            ? `${customerName || "Guest"}${customerPhone ? ` · +91 ${customerPhone}` : ""}`
+                            : "Using your active table session — no need to re-enter details"}
+                        </p>
                       </div>
-                      <div className="relative">
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-stone-400 select-none">
-                          +91
-                        </span>
+                      <button
+                        type="button"
+                        onClick={() => setEditingGuestContact(true)}
+                        className="shrink-0 font-bold text-emerald-800 underline underline-offset-2 hover:text-emerald-950 cursor-pointer"
+                      >
+                        Edit
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label className="text-xs font-semibold text-stone-700 mb-1 block">
+                          Your Name {orderType === "ROOM_DELIVERY" || orderType === "TAKEAWAY" ? <span className="text-red-600 font-bold">*</span> : "(Optional)"}
+                        </label>
                         <input
-                          type="tel"
-                          maxLength={15}
-                          value={customerPhone}
-                          onChange={(e) => {
-                            // Automatically strip any letters or symbols, keep only digits
-                            const digits = e.target.value.replace(/\D/g, "");
-                            setCustomerPhone(digits);
-                          }}
-                          placeholder="98765 43210"
-                          className={cn(
-                            "w-full rounded-xl pl-11 pr-3 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 transition-colors focus:outline-none focus:ring-2 tabular-nums font-medium",
-                            customerPhone.length > 0 && !validateAndNormalizeIndianPhone(customerPhone).isValid
-                              ? "bg-amber-50 ring-2 ring-amber-200 focus:bg-amber-50 focus:ring-amber-300"
-                              : "bg-[#FAF8F5] hover:bg-stone-100 focus:bg-white focus:ring-brand/20"
-                          )}
+                          type="text"
+                          value={customerName}
+                          onChange={(e) => setCustomerName(e.target.value)}
+                          placeholder="Guest name"
+                          className="w-full rounded-xl bg-[#FAF8F5] px-3 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 transition-colors hover:bg-stone-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
                         />
                       </div>
-                      {customerPhone.length > 0 && !validateAndNormalizeIndianPhone(customerPhone).isValid && (
-                        <p className="mt-1 text-[11px] text-amber-700 leading-tight">
-                          {validateAndNormalizeIndianPhone(customerPhone).error}
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="text-xs font-semibold text-stone-700">
+                            Mobile Number {orderType === "ROOM_DELIVERY" || orderType === "TAKEAWAY" ? <span className="text-red-600 font-bold">*</span> : "(Optional)"}
+                          </label>
+                          {customerPhone && (
+                            <span
+                              className={cn(
+                                "text-[10px] font-bold",
+                                validateAndNormalizeIndianPhone(customerPhone).isValid
+                                  ? "text-emerald-600"
+                                  : "text-amber-600"
+                              )}
+                            >
+                              {validateAndNormalizeIndianPhone(customerPhone).isValid ? "✓ Valid 10-Digit" : "10 digits (6-9)"}
+                            </span>
+                          )}
+                        </div>
+                        <div className="relative">
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-stone-400 select-none">
+                            +91
+                          </span>
+                          <input
+                            type="tel"
+                            maxLength={15}
+                            value={customerPhone}
+                            onChange={(e) => {
+                              // Automatically strip any letters or symbols, keep only digits
+                              const digits = e.target.value.replace(/\D/g, "");
+                              setCustomerPhone(digits);
+                            }}
+                            placeholder="98765 43210"
+                            className={cn(
+                              "w-full rounded-xl pl-11 pr-3 py-2.5 text-sm text-stone-900 placeholder:text-stone-400 transition-colors focus:outline-none focus:ring-2 tabular-nums font-medium",
+                              customerPhone.length > 0 && !validateAndNormalizeIndianPhone(customerPhone).isValid
+                                ? "bg-amber-50 ring-2 ring-amber-200 focus:bg-amber-50 focus:ring-amber-300"
+                                : "bg-[#FAF8F5] hover:bg-stone-100 focus:bg-white focus:ring-brand/20"
+                            )}
+                          />
+                        </div>
+                        {customerPhone.length > 0 && !validateAndNormalizeIndianPhone(customerPhone).isValid && (
+                          <p className="mt-1 text-[11px] text-amber-700 leading-tight">
+                            {validateAndNormalizeIndianPhone(customerPhone).error}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Payment Method Picker (Direct Merchant UPI + Counter/Cash) */}
+                {restaurant.upiId && (
+                  <div className="rounded-2xl border border-stone-200/80 bg-white p-3.5 space-y-2">
+                    <p className="text-xs font-semibold text-stone-700">Payment Method</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod("UPI_ONLINE")}
+                        className={cn(
+                          "rounded-xl border px-3 py-2.5 text-left transition cursor-pointer",
+                          paymentMethod === "UPI_ONLINE"
+                            ? "border-[#E15A2B] bg-[#E15A2B]/8 text-stone-950"
+                            : "border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100"
+                        )}
+                      >
+                        <p className="text-xs font-bold">Pay via UPI</p>
+                        <p className="text-[10px] text-stone-500">GPay, PhonePe, Paytm</p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPaymentMethod("CASH_AT_COUNTER")}
+                        className={cn(
+                          "rounded-xl border px-3 py-2.5 text-left transition cursor-pointer",
+                          paymentMethod === "CASH_AT_COUNTER"
+                            ? "border-stone-900 bg-stone-900 text-white"
+                            : "border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100"
+                        )}
+                      >
+                        <p className="text-xs font-bold">Cash / Counter</p>
+                        <p
+                          className={cn(
+                            "text-[10px]",
+                            paymentMethod === "CASH_AT_COUNTER"
+                              ? "text-stone-300"
+                              : "text-stone-500"
+                          )}
+                        >
+                          Pay staff directly
                         </p>
-                      )}
+                      </button>
                     </div>
                   </div>
-                </div>
+                )}
 
                 {/* Clean Bill Summary (Includes Delivery Fee when Room Delivery is active) */}
                 {(() => {
@@ -2196,9 +2840,9 @@ export function PublicMenuView({
                         Place Order ·{" "}
                         {formatCurrency(
                           cartSubtotal +
-                            (restaurant.isDeliveryEnabled && orderType === "ROOM_DELIVERY"
-                              ? Number(restaurant.deliveryFee || 0)
-                              : 0),
+                          (restaurant.isDeliveryEnabled && orderType === "ROOM_DELIVERY"
+                            ? Number(restaurant.deliveryFee || 0)
+                            : 0),
                           restaurant.currency
                         )}
                       </span>
@@ -2255,6 +2899,26 @@ export function PublicMenuView({
                     </DialogDescription>
                   </div>
                 </div>
+
+                {/* Combined Running Table Bill Summary */}
+                {table && runningTableBill.orderCount > 1 && (
+                  <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-stone-200 bg-[#FAF8F5] px-3 py-2 text-xs">
+                    <div>
+                      <p className="font-bold text-stone-900">
+                        Running Table Bill ({runningTableBill.orderCount} rounds)
+                      </p>
+                      <p className="text-[11px] text-stone-500">
+                        Paid {formatCurrency(runningTableBill.paidAmount, restaurant.currency)}
+                        {runningTableBill.pendingAmount > 0
+                          ? ` · Due ${formatCurrency(runningTableBill.pendingAmount, restaurant.currency)}`
+                          : " · All Settled"}
+                      </p>
+                    </div>
+                    <span className="text-sm font-extrabold tabular-nums text-stone-950">
+                      {formatCurrency(runningTableBill.totalAmount, restaurant.currency)}
+                    </span>
+                  </div>
+                )}
 
                 {/* Multi-Round Order Switcher */}
                 {placedOrders.length > 1 && (
@@ -2560,12 +3224,33 @@ export function PublicMenuView({
               <div className="px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t border-stone-200 bg-white shrink-0 flex flex-col sm:flex-row gap-2">
                 {(restaurant.whatsappNumber || restaurant.phone) && (
                   <a
-                    href={`https://wa.me/${formatWhatsAppPhone(restaurant.whatsappNumber || restaurant.phone)}?text=${encodeURIComponent(
-                      `*New Order #${activeOrder.orderNumber}* — ${restaurant.name}\n${activeOrder.tableNumber ? `Table: *${activeOrder.tableNumber}*\n` : ""
-                      }\n${(activeOrder.items || [])
-                        .map((i) => `- ${i.quantity}x ${i.name} (${formatCurrency(i.subtotal, restaurant.currency)})`)
-                        .join("\n")}\n\n*Total: ${formatCurrency(activeOrder.totalAmount, restaurant.currency)}*`
-                    )}`}
+                    href={buildWhatsAppReceiptUrl(
+                      {
+                        restaurantName: restaurant.name,
+                        currency: restaurant.currency,
+                        title: "Order Summary",
+                        orderNumber: `#${activeOrder.orderNumber}`,
+                        tableNumber: activeOrder.tableNumber || null,
+                        orderType: activeOrder.orderType,
+                        createdAt: activeOrder.createdAt || new Date().toISOString(),
+                        items: (activeOrder.items || []).map((i) => ({
+                          name: i.name,
+                          variantLabel: i.variantLabel ?? null,
+                          addonsSnapshot: Array.isArray(i.addonsSnapshot)
+                            ? i.addonsSnapshot
+                            : null,
+                          quantity: i.quantity,
+                          price: Number(i.price),
+                          subtotal: Number(i.subtotal),
+                          notes: i.notes ?? null,
+                        })),
+                        subtotal: Number(activeOrder.subtotal ?? activeOrder.totalAmount),
+                        totalAmount: Number(activeOrder.totalAmount),
+                        paymentStatus: activeOrder.paymentStatus,
+                        paymentMethod: activeOrder.paymentMethod,
+                      },
+                      formatWhatsAppPhone(restaurant.whatsappNumber || restaurant.phone)
+                    )}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 py-3 px-3 text-xs font-bold text-emerald-800 hover:bg-emerald-100 transition"

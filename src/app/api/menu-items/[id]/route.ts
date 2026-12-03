@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { requireRestaurantContext, handleApiError, ApiError } from "@/lib/tenant";
 import { updateMenuItemSchema } from "@/lib/validators";
 import { revalidateMenuCache } from "@/lib/menu-cache";
+import { parseMenuItemVariants, parseModifierGroups } from "@/lib/menu-variants";
+import type { Prisma } from "@prisma/client";
 
 export async function GET(
   _request: Request,
@@ -70,8 +72,16 @@ export async function PATCH(
         ...(data.imageUrl !== undefined && { imageUrl: data.imageUrl || null }),
         ...(data.galleryImages !== undefined && { galleryImages: data.galleryImages }),
         ...(data.price !== undefined && { price: data.price }),
+        ...(data.servingSize !== undefined && { servingSize: data.servingSize || null }),
+        ...(data.variants !== undefined && {
+          variants: data.variants as unknown as Prisma.InputJsonValue,
+        }),
+        ...(data.modifierGroups !== undefined && {
+          modifierGroups: data.modifierGroups as unknown as Prisma.InputJsonValue,
+        }),
         ...(categoryUpdate !== undefined && { categoryId: categoryUpdate }),
         ...(data.dietaryType !== undefined && { dietaryType: data.dietaryType }),
+        ...(data.tags !== undefined && { tags: data.tags }),
         ...(data.isAvailable !== undefined && { isAvailable: data.isAvailable }),
         ...(data.displayOrder !== undefined && { displayOrder: data.displayOrder }),
       },
@@ -79,7 +89,14 @@ export async function PATCH(
     });
 
     revalidateMenuCache(ctx.restaurant.slug);
-    return NextResponse.json({ item: { ...item, price: Number(item.price) } });
+    return NextResponse.json({
+      item: {
+        ...item,
+        price: Number(item.price),
+        variants: parseMenuItemVariants(item.variants),
+        modifierGroups: parseModifierGroups(item.modifierGroups),
+      },
+    });
   } catch (error) {
     return handleApiError(error);
   }

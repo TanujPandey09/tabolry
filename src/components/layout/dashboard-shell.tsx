@@ -101,6 +101,55 @@ export function DashboardShell({
   }, [mobileSheetOpen]);
 
   const initialChar = brandTitle ? brandTitle.charAt(0).toUpperCase() : "T";
+  const hasOrdersNav = React.useMemo(
+    () => navItems.some((item) => item.href === "/dashboard/orders"),
+    [navItems]
+  );
+  const [liveOrdersCount, setLiveOrdersCount] = React.useState<number>(0);
+
+  React.useEffect(() => {
+    if (!hasOrdersNav) return;
+    let cancelled = false;
+
+    const loadLiveCount = async () => {
+      if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+      try {
+        const res = await fetch("/api/restaurants/current?include=stats", {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const count = Number(data?.stats?.activeOrdersCount ?? 0);
+        if (!cancelled && Number.isFinite(count)) {
+          setLiveOrdersCount(count);
+        }
+      } catch {
+        // silent background retry
+      }
+    };
+
+    void loadLiveCount();
+    const interval = setInterval(loadLiveCount, 15000);
+    const onOrdersUpdated = (event: Event) => {
+      const custom = event as CustomEvent<{ activeCount?: number }>;
+      if (typeof custom.detail?.activeCount === "number") {
+        setLiveOrdersCount(custom.detail.activeCount);
+      } else {
+        void loadLiveCount();
+      }
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void loadLiveCount();
+    };
+    window.addEventListener("tablory:orders-updated", onOrdersUpdated);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+      window.removeEventListener("tablory:orders-updated", onOrdersUpdated);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [hasOrdersNav]);
 
   const activeNavItem = React.useMemo(() => {
     return (
@@ -195,13 +244,17 @@ export function DashboardShell({
               {isOrders && (
                 <span
                   className={cn(
-                    "rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider",
-                    isActive
-                      ? "bg-[#E15A2B]/30 text-orange-200"
-                      : "bg-orange-100 text-orange-800"
+                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold tracking-wider tabular-nums",
+                    liveOrdersCount > 0
+                      ? isActive
+                        ? "bg-[#E15A2B] text-white"
+                        : "bg-[#E15A2B] text-white"
+                      : isActive
+                        ? "bg-white/15 text-stone-200"
+                        : "bg-stone-100 text-stone-500"
                   )}
                 >
-                  Live
+                  {liveOrdersCount > 0 ? `${liveOrdersCount} Live` : "0"}
                 </span>
               )}
             </Link>
@@ -507,11 +560,16 @@ export function DashboardShell({
                   >
                     <span
                       className={cn(
-                        "flex h-7 w-12 items-center justify-center rounded-full transition-colors",
+                        "relative flex h-7 w-12 items-center justify-center rounded-full transition-colors",
                         isActive ? "bg-[#E15A2B]/12 text-[#E15A2B]" : "bg-transparent"
                       )}
                     >
                       <Icon className="h-[19px] w-[19px]" />
+                      {item.href === "/dashboard/orders" && liveOrdersCount > 0 && (
+                        <span className="absolute -top-0.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E15A2B] px-1 text-[9px] font-extrabold text-white tabular-nums">
+                          {liveOrdersCount > 99 ? "99+" : liveOrdersCount}
+                        </span>
+                      )}
                     </span>
                     <span className="truncate max-w-[64px] leading-tight">
                       {shortLabel}

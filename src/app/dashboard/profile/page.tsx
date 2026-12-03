@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { slugify } from "@/lib/utils";
 import { fetchCachedJson, getCachedData } from "@/lib/client-cache";
+import { COMMON_TIMEZONES } from "@/lib/menu-schedule";
 
 const PROFILE_URL = "/api/restaurants/current?include=profile";
 
@@ -59,33 +60,54 @@ export default function RestaurantProfilePage() {
     state: "",
     country: "India",
     currency: "INR",
+    timezone: "Asia/Kolkata",
     primaryColor: "#E15A2B",
+    menuMode: "ORDERING" as "VIEW_ONLY" | "ORDERING",
+    isDineInEnabled: true,
+    isTakeawayEnabled: true,
+    isDeliveryEnabled: false,
+    deliveryFee: "0",
+    minDeliveryAmount: "0",
+    deliveryAreas: "",
+    estimatedPrepTimeMin: "25",
   });
 
   const load = React.useCallback(async () => {
-    const applyProfile = (r: Record<string, string | null | undefined>) => {
+    const applyProfile = (r: Record<string, unknown>) => {
+      const str = (key: string, fallback = "") =>
+        typeof r[key] === "string" ? (r[key] as string) : fallback;
+      const rawColor = str("primaryColor");
       setForm({
-        name: r.name || "",
-        slug: r.slug || "",
-        logoUrl: r.logoUrl || "",
-        coverImageUrl: r.coverImageUrl || "",
-        description: r.description || "",
-        phone: r.phone || "",
-        whatsappNumber: r.whatsappNumber || "",
-        upiId: r.upiId || "",
-        address: r.address || "",
-        city: r.city || "",
-        state: r.state || "",
-        country: r.country || "India",
-        currency: r.currency || "INR",
+        name: str("name"),
+        slug: str("slug"),
+        logoUrl: str("logoUrl"),
+        coverImageUrl: str("coverImageUrl"),
+        description: str("description"),
+        phone: str("phone"),
+        whatsappNumber: str("whatsappNumber"),
+        upiId: str("upiId"),
+        address: str("address"),
+        city: str("city"),
+        state: str("state"),
+        country: str("country", "India"),
+        currency: str("currency", "INR"),
+        timezone: str("timezone", "Asia/Kolkata"),
         primaryColor:
-          !r.primaryColor || r.primaryColor.toUpperCase() === "#2563EB"
+          !rawColor || rawColor.toUpperCase() === "#2563EB"
             ? "#E15A2B"
-            : r.primaryColor,
+            : rawColor,
+        menuMode: r.menuMode === "VIEW_ONLY" ? "VIEW_ONLY" : "ORDERING",
+        isDineInEnabled: r.isDineInEnabled !== false,
+        isTakeawayEnabled: r.isTakeawayEnabled !== false,
+        isDeliveryEnabled: r.isDeliveryEnabled === true,
+        deliveryFee: String(r.deliveryFee ?? 0),
+        minDeliveryAmount: String(r.minDeliveryAmount ?? 0),
+        deliveryAreas: str("deliveryAreas"),
+        estimatedPrepTimeMin: String(r.estimatedPrepTimeMin ?? 25),
       });
     };
 
-    const cached = getCachedData<{ restaurant: Record<string, string | null | undefined> }>(
+    const cached = getCachedData<{ restaurant: Record<string, unknown> }>(
       PROFILE_URL
     );
     if (cached?.restaurant) {
@@ -96,7 +118,7 @@ export default function RestaurantProfilePage() {
     }
     setError(null);
     try {
-      const json = await fetchCachedJson<{ restaurant: Record<string, string | null | undefined> }>(
+      const json = await fetchCachedJson<{ restaurant: Record<string, unknown> }>(
         PROFILE_URL,
         { force: true }
       );
@@ -442,6 +464,176 @@ export default function RestaurantProfilePage() {
                   }
                 />
               </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Menu Operating Mode &amp; Ordering</CardTitle>
+            <CardDescription>
+              Choose whether guests only browse your digital QR menu or place orders directly from
+              their phones. Enforced across all templates and APIs.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <button
+                type="button"
+                onClick={() => setForm({ ...form, menuMode: "ORDERING" })}
+                className={`rounded-xl border p-4 text-left transition cursor-pointer ${
+                  form.menuMode === "ORDERING"
+                    ? "border-[#E15A2B] bg-[#E15A2B]/[0.04] ring-1 ring-[#E15A2B]/30"
+                    : "border-stone-200 bg-white hover:bg-stone-50"
+                }`}
+              >
+                <p className="text-sm font-bold text-stone-900">Digital Menu with Ordering</p>
+                <p className="mt-1 text-xs text-stone-500">
+                  Guests can browse, add dishes to cart, place orders, and pay via UPI or counter.
+                </p>
+              </button>
+              <button
+                type="button"
+                onClick={() => setForm({ ...form, menuMode: "VIEW_ONLY" })}
+                className={`rounded-xl border p-4 text-left transition cursor-pointer ${
+                  form.menuMode === "VIEW_ONLY"
+                    ? "border-[#E15A2B] bg-[#E15A2B]/[0.04] ring-1 ring-[#E15A2B]/30"
+                    : "border-stone-200 bg-white hover:bg-stone-50"
+                }`}
+              >
+                <p className="text-sm font-bold text-stone-900">View-Only Digital Menu</p>
+                <p className="mt-1 text-xs text-stone-500">
+                  Hides cart, checkout, and ordering buttons across all templates. Guests order with
+                  your staff.
+                </p>
+              </button>
+            </div>
+
+            {form.menuMode === "ORDERING" && (
+              <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-4 space-y-3">
+                <p className="text-xs font-bold uppercase tracking-wider text-stone-600">
+                  Enabled Order Types
+                </p>
+                <div className="grid gap-2.5 sm:grid-cols-3">
+                  <label className="flex items-center gap-2.5 rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-sm font-medium text-stone-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.isDineInEnabled}
+                      onChange={(e) =>
+                        setForm({ ...form, isDineInEnabled: e.target.checked })
+                      }
+                      className="h-4 w-4 accent-[#E15A2B]"
+                    />
+                    <span>Dine-in (Table QR)</span>
+                  </label>
+                  <label className="flex items-center gap-2.5 rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-sm font-medium text-stone-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.isTakeawayEnabled}
+                      onChange={(e) =>
+                        setForm({ ...form, isTakeawayEnabled: e.target.checked })
+                      }
+                      className="h-4 w-4 accent-[#E15A2B]"
+                    />
+                    <span>Takeaway / Pickup</span>
+                  </label>
+                  <label className="flex items-center gap-2.5 rounded-lg border border-stone-200 bg-white px-3 py-2.5 text-sm font-medium text-stone-800 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={form.isDeliveryEnabled}
+                      onChange={(e) =>
+                        setForm({ ...form, isDeliveryEnabled: e.target.checked })
+                      }
+                      className="h-4 w-4 accent-[#E15A2B]"
+                    />
+                    <span>Online / Local Delivery (Hostel, PG, Room, Home)</span>
+                  </label>
+                </div>
+
+                {form.isDeliveryEnabled && (
+                  <div className="mt-3 grid gap-3 rounded-xl border border-stone-200 bg-white p-3.5 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <Label htmlFor="deliveryFee" className="text-xs">
+                        Delivery Fee (₹)
+                      </Label>
+                      <Input
+                        id="deliveryFee"
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={form.deliveryFee}
+                        onChange={(e) =>
+                          setForm({ ...form, deliveryFee: e.target.value })
+                        }
+                        placeholder="0 for free delivery"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="minDeliveryAmount" className="text-xs">
+                        Minimum Order for Delivery (₹)
+                      </Label>
+                      <Input
+                        id="minDeliveryAmount"
+                        type="number"
+                        min="0"
+                        step="1"
+                        value={form.minDeliveryAmount}
+                        onChange={(e) =>
+                          setForm({ ...form, minDeliveryAmount: e.target.value })
+                        }
+                        placeholder="0 for no minimum"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="estimatedPrepTimeMin" className="text-xs">
+                        Est. Delivery / Prep Time (mins)
+                      </Label>
+                      <Input
+                        id="estimatedPrepTimeMin"
+                        type="number"
+                        min="5"
+                        max="180"
+                        value={form.estimatedPrepTimeMin}
+                        onChange={(e) =>
+                          setForm({ ...form, estimatedPrepTimeMin: e.target.value })
+                        }
+                        placeholder="25"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label htmlFor="deliveryAreas" className="text-xs">
+                        Delivery Areas (Hostels, PGs, Flats, Sectors)
+                      </Label>
+                      <Input
+                        id="deliveryAreas"
+                        value={form.deliveryAreas}
+                        onChange={(e) =>
+                          setForm({ ...form, deliveryAreas: e.target.value })
+                        }
+                        placeholder="e.g. Hostels 1-6, Nearby PGs, within 3 km"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="space-y-1.5 pt-3 border-t border-stone-100">
+              <Label htmlFor="restaurant-timezone">
+                Restaurant Timezone (for Breakfast / Lunch / Dinner menu schedules)
+              </Label>
+              <select
+                id="restaurant-timezone"
+                value={form.timezone}
+                onChange={(e) => setForm({ ...form, timezone: e.target.value })}
+                className="h-10 w-full max-w-md rounded-lg border border-stone-200 bg-white px-3 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#E15A2B]/20"
+              >
+                {COMMON_TIMEZONES.map((tz) => (
+                  <option key={tz.value} value={tz.value}>
+                    {tz.label}
+                  </option>
+                ))}
+              </select>
             </div>
           </CardContent>
         </Card>

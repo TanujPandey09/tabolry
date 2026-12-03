@@ -15,7 +15,11 @@ import { HeroTableSimulator } from "@/components/landing/hero-table-simulator";
 import { DinnerStoryWalkthrough } from "@/components/landing/dinner-story-walkthrough";
 import { ProductShowcase } from "@/components/landing/product-showcase";
 import { MenuTemplatePreviews } from "@/components/landing/menu-template-previews";
+import { MultilingualMenuSimulator } from "@/components/landing/multilingual-menu-simulator";
+import { PaperToDigitalDemo } from "@/components/landing/paper-to-digital-demo";
 import { TableTentPreview } from "@/components/landing/table-tent-preview";
+import { PricingCalculator } from "@/components/landing/pricing-calculator";
+import { BILLING_CONFIG, PUBLIC_PRICING } from "@/lib/billing-config";
 
 const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || "https://www.tablory.online").replace(/\/$/, "");
 const DEMO_URL = `${APP_URL}/menu/spice-garden-demo`;
@@ -47,11 +51,19 @@ const FAQ_ITEMS = [
   },
   {
     q: "Does Tablory charge commission?",
-    a: "No. Tablory charges your flat monthly plan price and takes no commission on orders. Your payment provider's own charges, if any, are separate.",
+    a: "No. Tablory takes no commission on orders. Standard is a flat monthly subscription, while Pay Per Use bills per active table and completed digital order with a small monthly minimum. Your payment provider's own charges, if any, are separate.",
+  },
+  {
+    q: "How does Pay Per Use billing work?",
+    a: `Pay Per Use charges ₹${BILLING_CONFIG.payPerUse.tableRate} per active table per month and ₹${BILLING_CONFIG.payPerUse.orderRate} per completed digital order. Menus, QR codes, and menu items are free. The monthly minimum is ₹${BILLING_CONFIG.payPerUse.minimumMonthly} before tax.`,
   },
   {
     q: "What happens after the free trial?",
-    a: "The trial lasts 14 days. To keep using menus and ordering after that, choose a paid plan in dashboard settings. Trial terms are on the Terms page.",
+    a: "The trial lasts 14 days. After that, choose either the Standard subscription or Pay Per Use billing in your dashboard. Trial terms are on the Terms page.",
+  },
+  {
+    q: "Can I switch billing models?",
+    a: "Yes. You can move between Standard and Pay Per Use from the dashboard billing page. A live paid subscription must finish its current period before switching to usage billing, so you are never billed twice.",
   },
   {
     q: "Can I cancel my subscription?",
@@ -86,8 +98,19 @@ const HOME_JSON_LD = [
       "Digital QR menus, table ordering, kitchen order management, menu customization, direct merchant UPI payments, and restaurant analytics.",
     offers: [
       { "@type": "Offer", name: "14-Day Free Trial", price: "0", priceCurrency: "INR" },
-      { "@type": "Offer", name: "Starter", price: "499", priceCurrency: "INR" },
-      { "@type": "Offer", name: "Growth", price: "999", priceCurrency: "INR" },
+      {
+        "@type": "Offer",
+        name: PUBLIC_PRICING.payPerUse.name,
+        price: "0",
+        priceCurrency: "INR",
+        description: `₹${BILLING_CONFIG.payPerUse.tableRate} per active table per month plus ₹${BILLING_CONFIG.payPerUse.orderRate} per completed order; ₹${BILLING_CONFIG.payPerUse.minimumMonthly} monthly minimum before tax.`,
+      },
+      {
+        "@type": "Offer",
+        name: PUBLIC_PRICING.standard.name,
+        price: String(BILLING_CONFIG.standard.monthlyPrice),
+        priceCurrency: "INR",
+      },
     ],
   },
   {
@@ -106,7 +129,7 @@ const FACTS = [
   { title: "Use what you already have", text: "Phones, tablets, and computers work on existing connections." },
   { title: "Print once, update anytime", text: "Menu edits do not require new QR codes." },
   { title: "Direct merchant UPI", text: "Guests pay through your UPI ID; Tablory records it for staff verification." },
-  { title: "Flat monthly plans", text: "Clear plan limits and no Tablory order commission." },
+  { title: "Subscription or usage pricing", text: "Choose a flat monthly plan or pay per active table and completed order. No Tablory order commission." },
   { title: "For independent restaurants", text: "Built for cafés, dhabas, bistros, and small restaurants." },
 ];
 
@@ -160,36 +183,33 @@ const PLANS = [
     ],
   },
   {
-    name: "Starter",
-    price: "₹499",
-    cadence: "per month",
-    audience: "For small cafés, dhabas, and neighbourhood restaurants.",
-    cta: "Choose Starter",
-    featured: true,
+    name: PUBLIC_PRICING.payPerUse.name,
+    price: PUBLIC_PRICING.payPerUse.priceLabel,
+    cadence: PUBLIC_PRICING.payPerUse.priceSuffix,
+    audience: "Only pay when your restaurant actually serves guests.",
+    cta: PUBLIC_PRICING.payPerUse.cta,
+    featured: false,
     features: [
-      "1 restaurant location",
-      "Up to 20 tables",
-      "Up to 150 menu items",
-      "Unlimited menu updates",
-      "Table ordering and Live Orders",
-      "Direct merchant UPI QR",
-      "PNG and A5 print PDFs",
+      "Unlimited tables, menus, QR codes, and items",
+      `₹${BILLING_CONFIG.payPerUse.tableRate} per active table per month`,
+      `₹${BILLING_CONFIG.payPerUse.orderRate} per completed digital order`,
+      `₹${BILLING_CONFIG.payPerUse.minimumMonthly} minimum monthly bill after trial`,
+      "Monthly invoice with a transparent usage breakdown",
     ],
   },
   {
-    name: "Growth",
-    price: "₹999",
-    cadence: "per month",
-    audience: "For busier restaurants that need more tables and reporting.",
-    cta: "Choose Growth",
-    featured: false,
+    name: PUBLIC_PRICING.standard.name,
+    price: PUBLIC_PRICING.standard.priceLabel,
+    cadence: PUBLIC_PRICING.standard.priceSuffix,
+    audience: "Predictable billing for growing restaurants and busy service.",
+    cta: PUBLIC_PRICING.standard.cta,
+    featured: true,
     features: [
-      "1 restaurant location",
-      "Up to 60 tables",
-      "Up to 500 menu items",
-      "Bulk QR PDF export",
-      "All three menu templates",
-      "QR scan and dish sales analytics",
+      `${BILLING_CONFIG.standard.includedTables} active tables included`,
+      `${BILLING_CONFIG.standard.includedCompletedOrders} completed digital orders included`,
+      "Unlimited digital menus, QR codes, and menu items",
+      "Advanced analytics",
+      "Predictable monthly billing",
     ],
   },
 ];
@@ -430,6 +450,152 @@ export default async function HomePage() {
           </div>
         </section>
 
+        {/* Phase 3: Interactive Multilingual Menu & Operating Modes Simulator */}
+        <section id="multilingual" className="scroll-mt-24 border-t border-stone-200 bg-[#FAF8F5] py-7 sm:py-10 lg:py-14">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C94A1E] sm:text-xs">
+                Multilingual menus &amp; flexible modes
+              </p>
+              <h2 className="mt-1.5 text-[1.65rem] font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-[2.75rem]">
+                One menu for every guest language — view-only or table ordering.
+              </h2>
+              <p className="mt-2.5 text-[15px] leading-6 text-stone-600 sm:mt-3 sm:text-lg sm:leading-7">
+                Translate your existing menu into Indian regional languages, protect your manual
+                edits, and switch between view-only browsing and full table ordering whenever your
+                service requires.
+              </p>
+            </div>
+            <div className="mt-6 sm:mt-8">
+              <MultilingualMenuSimulator />
+            </div>
+          </div>
+        </section>
+
+        {/* Phase 3: Paper Menu to Digital Menu Demonstration */}
+        <section className="border-t border-stone-200 bg-white py-7 sm:py-10 lg:py-14">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+            <div className="max-w-2xl">
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#C94A1E] sm:text-xs">
+                Paper menu to digital menu
+              </p>
+              <h2 className="mt-1.5 text-[1.65rem] font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-[2.75rem]">
+                Start from your existing printed menu photo or PDF.
+              </h2>
+              <p className="mt-2.5 text-[15px] leading-6 text-stone-600 sm:mt-3 sm:text-lg sm:leading-7">
+                Upload a photo or PDF of your current menu card to extract dish names, Half/Full
+                prices, and categories into a review checklist before publishing.
+              </p>
+            </div>
+            <div className="mt-6 sm:mt-8">
+              <PaperToDigitalDemo />
+            </div>
+          </div>
+        </section>
+
+        {/* Phase 3: Restaurant-Specific Use Cases & Paper vs Tablory Comparison */}
+        <section className="border-t border-stone-200 bg-[#FAF8F5] py-7 sm:py-10 lg:py-14">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 space-y-10">
+            <div>
+              <div className="max-w-2xl">
+                <h2 className="text-[1.65rem] font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-[2.75rem]">
+                  Practical setups for Indian food businesses.
+                </h2>
+                <p className="mt-2.5 text-[15px] leading-6 text-stone-600 sm:mt-3 sm:text-lg sm:leading-7">
+                  Turn on only the order types, time windows, and menu features that fit your
+                  floor.
+                </p>
+              </div>
+
+              <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  {
+                    title: "Family Dine-In Restaurants",
+                    body: "Table QR codes with running table bills so families can add extra rotis, starters, or desserts across multiple rounds without opening separate bills.",
+                  },
+                  {
+                    title: "Cafes & Quick-Service Counters",
+                    body: "Half/Full and Regular/Large variants, add-on groups, and 58mm/80mm KOT printing straight from the live orders screen.",
+                  },
+                  {
+                    title: "Pure Veg, Jain & Regional Eateries",
+                    body: "Dedicated Veg/Jain filters, Breakfast/Lunch/Dinner schedules, and regional menus in Hindi, Gujarati, Marathi, Bengali, Tamil, and more.",
+                  },
+                  {
+                    title: "Hotels & Waiter-Served Venues",
+                    body: "Switch to View-Only digital menu mode when staff take orders at the table, or enable room/local delivery when needed.",
+                  },
+                ].map((uc) => (
+                  <div
+                    key={uc.title}
+                    className="rounded-xl border border-stone-200 bg-white p-4 sm:p-5"
+                  >
+                    <h3 className="text-sm font-bold text-stone-950">{uc.title}</h3>
+                    <p className="mt-2 text-xs leading-5 text-stone-600">{uc.body}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="overflow-hidden rounded-xl border border-stone-200 bg-white">
+              <div className="border-b border-stone-200 px-4 py-4 sm:px-6">
+                <h3 className="text-base font-bold text-stone-950 sm:text-lg">
+                  Traditional paper menus vs Tablory
+                </h3>
+                <p className="mt-0.5 text-xs text-stone-600 sm:text-sm">
+                  A factual look at daily menu operations.
+                </p>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs sm:text-sm">
+                  <thead>
+                    <tr className="border-b border-stone-200 bg-stone-50 text-stone-600">
+                      <th className="px-4 py-3 font-semibold sm:px-6">Everyday task</th>
+                      <th className="px-4 py-3 font-semibold sm:px-6">Printed paper menu</th>
+                      <th className="px-4 py-3 font-semibold text-[#C94A1E] sm:px-6">Tablory</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-100 text-stone-700">
+                    {[
+                      [
+                        "Price or dish updates",
+                        "Stickers, pen corrections, or reprinting cards",
+                        "Edit once in dashboard; existing table QR codes stay valid",
+                      ],
+                      [
+                        "Sold-out dishes during rush",
+                        "Waiters inform guests after they ask",
+                        "Toggle availability off so guests see Sold Out immediately",
+                      ],
+                      [
+                        "Regional languages",
+                        "Usually single-language to save print space",
+                        "Guests switch between published Indian languages + RTL",
+                      ],
+                      [
+                        "Breakfast / Lunch / Dinner menus",
+                        "Separate physical inserts to swap manually",
+                        "Time-based schedules follow your restaurant timezone",
+                      ],
+                      [
+                        "Multi-round table orders",
+                        "Handwritten slips added up manually at checkout",
+                        "Individual KOTs aggregated into one running table bill",
+                      ],
+                    ].map(([task, paper, tablory]) => (
+                      <tr key={task}>
+                        <td className="px-4 py-3 font-semibold text-stone-950 sm:px-6">{task}</td>
+                        <td className="px-4 py-3 text-stone-600 sm:px-6">{paper}</td>
+                        <td className="px-4 py-3 font-medium text-stone-900 sm:px-6">{tablory}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section className="border-y border-stone-200 bg-white py-7 sm:py-10 lg:py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl">
@@ -488,11 +654,11 @@ export default async function HomePage() {
           <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
             <div className="mx-auto max-w-2xl text-left sm:text-center">
               <h2 className="text-[1.65rem] font-semibold leading-[1.15] tracking-[-0.03em] text-stone-950 text-balance sm:text-4xl lg:text-[2.75rem]">
-                Simple monthly plans with no Tablory order commission.
+                Simple pricing with no Tablory order commission.
               </h2>
               <p className="mt-2.5 text-[15px] leading-6 text-stone-600 sm:mt-3 sm:text-lg sm:leading-7">
-                Start free for 14 days, then choose the plan that fits the number of tables and menu
-                items your restaurant needs.
+                Start free for 14 days, then choose a predictable monthly subscription or pay only
+                for the active tables and completed orders you actually use.
               </p>
             </div>
 
@@ -545,10 +711,15 @@ export default async function HomePage() {
               ))}
             </div>
 
+            <div className="mt-5 sm:mt-8">
+              <PricingCalculator />
+            </div>
+
             <p className="mx-auto mt-5 max-w-2xl text-left text-xs leading-5 text-stone-600 sm:mt-6 sm:text-center sm:text-sm sm:leading-6">
-              Plans cover one restaurant location. Subscriptions renew automatically unless cancelled
-              before renewal. Annual options and refund terms are shown in checkout and the Refund
-              Policy.
+              Plans cover one restaurant location. Pay Per Use bills monthly with a
+              ₹{BILLING_CONFIG.payPerUse.minimumMonthly} minimum before tax. Subscriptions renew
+              automatically unless cancelled before renewal. Annual options and refund terms are
+              shown in checkout and the Refund Policy.
             </p>
           </div>
         </section>

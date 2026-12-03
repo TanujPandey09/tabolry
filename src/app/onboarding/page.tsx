@@ -63,7 +63,7 @@ interface MenuItem {
   id: string;
   name: string;
   price: number;
-  dietaryType: "VEG" | "NON_VEG" | "EGG";
+  dietaryType: "VEG" | "NON_VEG" | "EGG" | "UNKNOWN";
   isAvailable: boolean;
   category?: { id: string; name: string } | null;
 }
@@ -118,7 +118,7 @@ export default function OnboardingPage() {
   const [itemDesc, setItemDesc] = React.useState("");
   const [itemPrice, setItemPrice] = React.useState("");
   const [itemCategoryId, setItemCategoryId] = React.useState("");
-  const [itemDiet, setItemDiet] = React.useState<"VEG" | "NON_VEG" | "EGG">("VEG");
+  const [itemDiet, setItemDiet] = React.useState<"VEG" | "NON_VEG" | "EGG" | "UNKNOWN">("VEG");
   const [itemImage, setItemImage] = React.useState("");
 
   // Step 4: Tables
@@ -992,13 +992,14 @@ export default function OnboardingPage() {
                       id="m-diet"
                       value={itemDiet}
                       onChange={(e) =>
-                        setItemDiet(e.target.value as "VEG" | "NON_VEG" | "EGG")
+                        setItemDiet(e.target.value as "VEG" | "NON_VEG" | "EGG" | "UNKNOWN")
                       }
                       className={SELECT_CLASS}
                     >
                       <option value="VEG">Vegetarian</option>
                       <option value="NON_VEG">Non-Vegetarian</option>
                       <option value="EGG">Contains Egg</option>
+                      <option value="UNKNOWN">Not specified</option>
                     </select>
                   </div>
                 </div>

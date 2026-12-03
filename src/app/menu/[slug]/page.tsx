@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { after } from "next/server";
 import { recordQrScan } from "@/lib/qr-scan";
-import { isSubscriptionLive } from "@/lib/trial-guard";
+import { getRestaurantAccess } from "@/lib/entitlements";
 import { getCachedPublicMenu } from "@/lib/menu-cache";
 import { PublicMenuView } from "@/components/menu/public-menu-view";
 
@@ -23,7 +23,7 @@ export async function generateMetadata({
     !menuData ||
     menuData.restaurant.status !== "ACTIVE" ||
     !menuData.restaurant.isPublished ||
-    !isSubscriptionLive(menuData.restaurant.subscription)
+    !getRestaurantAccess(menuData.restaurant).allowed
   ) {
     return {
       title: "Menu Unavailable",
@@ -79,7 +79,7 @@ export default async function PublicRestaurantMenuPage({
     !menuData ||
     menuData.restaurant.status !== "ACTIVE" ||
     !menuData.restaurant.isPublished ||
-    !isSubscriptionLive(menuData.restaurant.subscription)
+    !getRestaurantAccess(menuData.restaurant).allowed
   ) {
     notFound();
   }

@@ -44,10 +44,11 @@ export default function RefundPolicyPage() {
                 2. Subscription Cancellation
               </h2>
               <p className="mt-2">
-                You may cancel your monthly (Starter ₹499/mo or Growth ₹999/mo) or annual
-                subscription at any time prior to your next renewal date. Upon cancellation, your
-                plan remains active until the end of the current paid billing period and will not be
-                charged again.
+                You may cancel your Standard monthly (₹499/mo or ₹4,990/year) subscription at any
+                time prior to your next renewal date. Upon cancellation, your plan remains active
+                until the end of the current paid billing period and will not be charged again.
+                Pay Per Use accounts can stop usage at any time; charges already incurred for the
+                current billing month remain payable.
               </p>
             </section>
 

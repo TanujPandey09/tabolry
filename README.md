@@ -1,6 +1,6 @@
 # MenuQR — Multi-Tenant QR Digital Menu SaaS (MVP)
 
-A production-minded, multi-tenant QR Digital Menu SaaS built for small and medium-sized Indian restaurants (default currency `INR ₹`, 14-day free trial, Starter `₹199/mo`, Growth `₹399/mo`).
+A production-minded, multi-tenant QR Digital Menu SaaS built for small and medium-sized Indian restaurants (default currency `INR ₹`, 14-day free trial, Standard `₹499/mo`, and Pay Per Use at `₹29` per active table/month plus `₹1` per completed order with a `₹99` monthly minimum).
 
 ## Features
 
@@ -10,6 +10,8 @@ A production-minded, multi-tenant QR Digital Menu SaaS built for small and mediu
   - **Restaurant Owner (`/dashboard`, `/onboarding`)**: Guided 5-step onboarding, restaurant profile & branding, categories CRUD + reordering, menu items CRUD + instant availability/sold-out toggle + image uploads, table management, permanent QR generation (general + per-table), PNG & printable A5 PDF downloads (single & bulk), 3 live-preview menu templates (`Modern`, `Classic`, `Minimal`), real scan analytics, and account/password settings.
   - **Customer (`/menu/[slug]` & `/menu/[slug]/t/[token]`)**: Zero-login mobile-first digital menu with subtle `"Table X"` identification, Indian Veg/Non-Veg/Egg indicators, live search, category pills, sold-out labels, and instant reflection of menu updates without regenerating QR codes.
 - **Real Analytics**: Backed strictly by `QRScanEvent` rows in PostgreSQL (no fake/hardcoded numbers).
+- **Hybrid Billing**: Standard subscription or Pay Per Use invoicing, Razorpay checkout, monthly usage aggregation, minimum/tax calculation, and a webhook event ledger.
+- **AI Menu Import**: Upload a menu photo, review extracted dishes and prices, then save selected items into the menu.
 
 ## Tech Stack
 
@@ -91,22 +93,26 @@ pnpm test:e2e
    - `NEXT_PUBLIC_APP_URL=https://your-domain.com`
    - `AUTH_TRUST_HOST=true`
    - `STORAGE_PROVIDER=cloudinary` (or `supabase`) + provider credentials
+   - `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`
+   - `CRON_SECRET` (required by `/api/cron/generate-payg-invoices`; Vercel Cron sends it automatically)
+   - `AI_MENU_PROVIDER` plus `GEMINI_API_KEY` or `OPENAI_API_KEY` for menu photo import
    - `NEXT_PUBLIC_GA_MEASUREMENT_ID=G-7N9G253JSF` (optional; marketing analytics only)
 5. Run schema migration and seed against the production database:
    ```bash
    pnpm db:migrate:deploy
    pnpm db:seed
    ```
-6. Deploy! `vercel.json` is pre-configured with `pnpm build` (which runs `prisma generate && next build`).
+6. Deploy! `vercel.json` is pre-configured with `pnpm build` (which runs `prisma generate && next build`) and a daily idempotent cron for pay-per-use invoices.
 
 ## API Documentation
 See [docs/API.md](docs/API.md) for the complete endpoint reference.
 
 ## Out of Scope for Version 1 (By Design)
-Online ordering, shopping cart, payment gateways (Razorpay/Stripe), delivery, KDS, inventory, POS integration, and WhatsApp ordering are intentionally omitted in MVP v1. The normalized multi-tenant schema is designed so these modules can be added cleanly in Version 2.
+Inventory, POS integration, WhatsApp ordering, and automated driver dispatch are intentionally omitted in MVP v1. Digital menus, table sessions, order management, AI menu import, Razorpay billing, and delivery flags are implemented.
 
 ## Known Limitations & Pilot Readiness Notes
 - **In-memory rate limiting**: `src/lib/rate-limit.ts` uses in-memory buckets suitable for single-instance / early pilot traffic. For high-scale multi-region Vercel deployments, swap to Upstash Redis rate limiting.
 - **Local image storage**: Defaults to `/public/uploads` for frictionless local setup. Configure Cloudinary or Supabase Storage before deploying to Vercel.
-- **Manual pilot subscriptions**: Payment gateway integration is intentionally omitted; Super Admin manages pilot upgrades and trial dates manually in `/admin/restaurants`.
-- **Single-click password reset email**: Password changes are supported for logged-in owners (`/dashboard/settings`); email-based "Forgot Password" flow requires an SMTP/Resend provider in v1.1.
+- **Migration baseline**: Verify the production database's migration history before running `prisma migrate deploy`; some environments were created with `db push`.
+- **Refund credits**: Pay-per-use refund credits are recorded in the current billing period, not against an already-finalized invoice period.
+- **Email delivery**: Password resets and verification emails require an SMTP/Resend provider in production.

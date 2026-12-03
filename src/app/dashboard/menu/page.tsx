@@ -12,6 +12,8 @@ import {
   ArrowDown,
   Filter,
   Check,
+  Globe,
+  Sparkles,
   X,
 } from "@/components/ui/icons";
 import { toast } from "sonner";
@@ -39,6 +41,11 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { MultiImageUpload } from "@/components/ui/multi-image-upload";
+import { AiMenuImport } from "@/components/menu/ai-menu-import";
+import { LanguageManagerDialog } from "@/components/menu/language-manager-dialog";
+import { VariantModifierEditor } from "@/components/menu/variant-modifier-editor";
+import type { MenuItemVariant, ModifierGroup } from "@/lib/menu-variants";
+import { DISH_TAGS, type DishTagId } from "@/lib/menu-schedule";
 import { DietaryIndicator, EmptyState, ErrorState, TableSkeleton } from "@/components/ui/states";
 import { formatCurrency } from "@/lib/utils";
 import { fetchCachedJson, getCachedData } from "@/lib/client-cache";
@@ -56,8 +63,12 @@ interface MenuItem {
   imageUrl: string | null;
   galleryImages?: string[];
   price: number;
+  servingSize?: string | null;
+  variants?: MenuItemVariant[];
+  modifierGroups?: ModifierGroup[];
   categoryId: string | null;
-  dietaryType: "VEG" | "NON_VEG" | "EGG";
+  dietaryType: "VEG" | "NON_VEG" | "EGG" | "UNKNOWN";
+  tags?: string[];
   isAvailable: boolean;
   displayOrder: number;
   category: { id: string; name: string } | null;
@@ -85,6 +96,8 @@ export default function MenuManagementPage() {
 
   // Modal state
   const [dialogOpen, setDialogOpen] = React.useState(false);
+  const [aiImportOpen, setAiImportOpen] = React.useState(false);
+  const [languageManagerOpen, setLanguageManagerOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<MenuItem | null>(null);
   const [saving, setSaving] = React.useState(false);
 
@@ -92,8 +105,12 @@ export default function MenuManagementPage() {
     name: "",
     description: "",
     price: "",
+    servingSize: "",
+    variants: [] as MenuItemVariant[],
+    modifierGroups: [] as ModifierGroup[],
     categoryId: "",
-    dietaryType: "VEG" as "VEG" | "NON_VEG" | "EGG",
+    dietaryType: "VEG" as "VEG" | "NON_VEG" | "EGG" | "UNKNOWN",
+    tags: [] as DishTagId[],
     photos: [] as string[],
     isAvailable: true,
   });
@@ -128,8 +145,12 @@ export default function MenuManagementPage() {
       name: "",
       description: "",
       price: "",
+      servingSize: "",
+      variants: [],
+      modifierGroups: [],
       categoryId: categories[0]?.id || "",
       dietaryType: "VEG",
+      tags: [],
       photos: [],
       isAvailable: true,
     });
@@ -146,8 +167,12 @@ export default function MenuManagementPage() {
       name: item.name,
       description: item.description || "",
       price: String(item.price),
+      servingSize: item.servingSize || "",
+      variants: item.variants || [],
+      modifierGroups: item.modifierGroups || [],
       categoryId: item.categoryId || "",
       dietaryType: item.dietaryType,
+      tags: (item.tags || []) as DishTagId[],
       photos: combinedPhotos,
       isAvailable: item.isAvailable,
     });
@@ -158,12 +183,32 @@ export default function MenuManagementPage() {
     e.preventDefault();
     setSaving(true);
     try {
+      const cleanVariants = form.variants.filter((v) => v.label.trim().length > 0);
+      const cleanGroups = form.modifierGroups
+        .map((g) => ({
+          ...g,
+          name: g.name.trim(),
+          options: g.options.filter((o) => o.label.trim().length > 0),
+        }))
+        .filter((g) => g.name.length > 0 && g.options.length > 0);
+
+      const basePriceNum =
+        form.price.trim() !== ""
+          ? Number(form.price)
+          : cleanVariants.length > 0
+            ? Math.min(...cleanVariants.map((v) => v.price))
+            : 0;
+
       const payload = {
         name: form.name.trim(),
         description: form.description.trim() || null,
-        price: Number(form.price),
+        price: basePriceNum,
+        servingSize: form.servingSize.trim() || null,
+        variants: cleanVariants,
+        modifierGroups: cleanGroups,
         categoryId: form.categoryId || null,
         dietaryType: form.dietaryType,
+        tags: form.tags,
         imageUrl: form.photos[0] || null,
         galleryImages: form.photos.slice(1),
         isAvailable: form.isAvailable,
@@ -293,10 +338,28 @@ export default function MenuManagementPage() {
             QR codes.
           </p>
         </div>
-        <Button size="sm" onClick={openCreate}>
-          <Plus className="h-4 w-4" />
-          Add Menu Item
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setLanguageManagerOpen(true)}
+          >
+            <Globe className="h-4 w-4" />
+            Languages
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setAiImportOpen(true)}
+          >
+            <Sparkles className="h-4 w-4" />
+            Import from Photo/PDF
+          </Button>
+          <Button size="sm" onClick={openCreate}>
+            <Plus className="h-4 w-4" />
+            Add Menu Item
+          </Button>
+        </div>
       </div>
 
       {/* Flipkart-Style Fixed Sticky Search & Filter Bar (Mobile/Tablet) + Single-Row Toolbar (Desktop) */}
@@ -322,6 +385,24 @@ export default function MenuManagementPage() {
             )}
           </div>
 
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setLanguageManagerOpen(true)}
+            className="shrink-0 h-10 rounded-xl px-3 lg:hidden"
+            aria-label="Manage menu languages"
+          >
+            <Globe className="h-4 w-4" />
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setAiImportOpen(true)}
+            className="shrink-0 h-10 rounded-xl px-3 lg:hidden"
+            aria-label="Import menu from photo or PDF"
+          >
+            <Sparkles className="h-4 w-4" />
+          </Button>
           <Button size="sm" onClick={openCreate} className="hidden sm:inline-flex lg:hidden shrink-0 h-10 rounded-xl">
             <Plus className="h-4 w-4" />
             Add Dish
@@ -719,7 +800,7 @@ export default function MenuManagementPage() {
                   onChange={(e) =>
                     setForm({
                       ...form,
-                      dietaryType: e.target.value as "VEG" | "NON_VEG" | "EGG",
+                      dietaryType: e.target.value as "VEG" | "NON_VEG" | "EGG" | "UNKNOWN",
                     })
                   }
                   className="h-10 w-full rounded-lg bg-[#FAF8F5] px-3 text-sm text-stone-900 transition-colors hover:bg-stone-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
@@ -727,7 +808,39 @@ export default function MenuManagementPage() {
                   <option value="VEG">Vegetarian</option>
                   <option value="NON_VEG">Non-Vegetarian</option>
                   <option value="EGG">Contains Egg</option>
+                  <option value="UNKNOWN">Not specified</option>
                 </select>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Dish Highlights / Tags (optional)</Label>
+              <div className="flex flex-wrap gap-2">
+                {DISH_TAGS.map((tag) => {
+                  const active = form.tags.includes(tag.id);
+                  return (
+                    <button
+                      key={tag.id}
+                      type="button"
+                      onClick={() =>
+                        setForm({
+                          ...form,
+                          tags: active
+                            ? form.tags.filter((t) => t !== tag.id)
+                            : [...form.tags, tag.id],
+                        })
+                      }
+                      className={`rounded-full border px-3 py-1 text-xs font-semibold transition cursor-pointer ${
+                        active
+                          ? "border-[#E15A2B] bg-[#E15A2B]/10 text-[#C94A1E]"
+                          : "border-stone-200 bg-white text-stone-600 hover:bg-stone-50"
+                      }`}
+                    >
+                      {active ? "✓ " : "+ "}
+                      {tag.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -740,6 +853,14 @@ export default function MenuManagementPage() {
                 onChange={(e) => setForm({ ...form, description: e.target.value })}
               />
             </div>
+
+            <VariantModifierEditor
+              basePrice={Number(form.price) || 0}
+              variants={form.variants}
+              modifierGroups={form.modifierGroups}
+              onVariantsChange={(variants) => setForm({ ...form, variants })}
+              onModifierGroupsChange={(modifierGroups) => setForm({ ...form, modifierGroups })}
+            />
 
             <div className="space-y-1.5">
               <Label>Dish Photos (up to 4)</Label>
@@ -774,6 +895,20 @@ export default function MenuManagementPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <AiMenuImport
+        open={aiImportOpen}
+        onOpenChange={setAiImportOpen}
+        categories={categories}
+        existingItemNames={items.map((item) => item.name)}
+        onImported={() => void loadAll(true)}
+      />
+
+      <LanguageManagerDialog
+        open={languageManagerOpen}
+        onOpenChange={setLanguageManagerOpen}
+        onUpdated={() => void loadAll(true)}
+      />
     </div>
   );
 }

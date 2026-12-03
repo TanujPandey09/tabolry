@@ -23,6 +23,17 @@ All protected endpoints verify the authenticated session via Auth.js and resolve
 | `POST` | `/api/restaurants/current` | Owner/Member | Switch active restaurant cookie (validates `RestaurantMembership` — returns `403` if unauthorized). |
 | `POST` | `/api/upload` | Authenticated (Rate-limited) | Multipart image upload (`file`, `folder=menu\|branding`) with MIME + magic-byte validation (5 MB max). |
 
+## Billing
+
+| Method | Endpoint | Auth | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/billing/status` | Owner/Member | Billing model, access status, rates, subscription, current pay-per-use usage, and recent invoices. |
+| `POST` | `/api/billing/model` | Owner | Switch between `SUBSCRIPTION` and `PAY_PER_USE` with double-billing guards. |
+| `POST` | `/api/billing/pay-per-use/create-order` | Owner | Create a Razorpay order for a payable pay-per-use invoice. |
+| `POST` | `/api/billing/pay-per-use/verify` | Owner | Verify Razorpay signature/order/amount and mark the invoice paid. |
+| `GET/POST` | `/api/cron/generate-payg-invoices` | `CRON_SECRET` | Idempotently generate the previous month's pay-per-use invoices and mark overdue invoices. |
+| `POST` | `/api/webhooks/razorpay` | Razorpay HMAC | Webhook ledger for subscription and pay-per-use payment events. |
+
 ## Menu Categories
 
 | Method | Endpoint | Auth | Description |
@@ -43,6 +54,7 @@ All protected endpoints verify the authenticated session via Auth.js and resolve
 | `PATCH` | `/api/menu-items/[id]` | Owner/Member | Update name, description, price, image, category, dietary type, or availability toggle. |
 | `DELETE` | `/api/menu-items/[id]` | Owner/Member | Delete menu item (`404` on cross-tenant ID). |
 | `POST` | `/api/menu-items/reorder` | Owner/Member | Reorder menu items atomically (`{ "orderedIds": [...] }`). |
+| `POST` | `/api/menu-items/import-ai` | Owner/Manager | Upload a menu photo and extract draft items for review. Does not save automatically. |
 
 ## Tables & QR Codes
 

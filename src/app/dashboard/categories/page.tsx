@@ -26,11 +26,19 @@ import {
 } from "@/components/ui/dialog";
 import { EmptyState, ErrorState, CategoriesSkeleton } from "@/components/ui/states";
 import { fetchCachedJson, getCachedData } from "@/lib/client-cache";
+import {
+  formatScheduleWindow,
+  getMenuSectionLabel,
+  MENU_SECTIONS,
+} from "@/lib/menu-schedule";
 
 interface Category {
   id: string;
   name: string;
   description: string | null;
+  menuSection?: string | null;
+  availableFrom?: string | null;
+  availableUntil?: string | null;
   displayOrder: number;
   isActive: boolean;
   _count: { menuItems: number };
@@ -46,6 +54,9 @@ export default function CategoriesPage() {
   const [editing, setEditing] = React.useState<Category | null>(null);
   const [name, setName] = React.useState("");
   const [description, setDescription] = React.useState("");
+  const [menuSection, setMenuSection] = React.useState("ALL_DAY");
+  const [availableFrom, setAvailableFrom] = React.useState("");
+  const [availableUntil, setAvailableUntil] = React.useState("");
   const [saving, setSaving] = React.useState(false);
 
   const load = React.useCallback(async () => {
@@ -74,6 +85,9 @@ export default function CategoriesPage() {
     setEditing(null);
     setName("");
     setDescription("");
+    setMenuSection("ALL_DAY");
+    setAvailableFrom("");
+    setAvailableUntil("");
     setDialogOpen(true);
   }
 
@@ -81,6 +95,9 @@ export default function CategoriesPage() {
     setEditing(cat);
     setName(cat.name);
     setDescription(cat.description || "");
+    setMenuSection(cat.menuSection || "ALL_DAY");
+    setAvailableFrom(cat.availableFrom || "");
+    setAvailableUntil(cat.availableUntil || "");
     setDialogOpen(true);
   }
 
@@ -93,7 +110,13 @@ export default function CategoriesPage() {
         {
           method: editing ? "PATCH" : "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: name.trim(), description: description.trim() || null }),
+          body: JSON.stringify({
+            name: name.trim(),
+            description: description.trim() || null,
+            menuSection,
+            availableFrom: availableFrom.trim() || null,
+            availableUntil: availableUntil.trim() || null,
+          }),
         }
       );
       const json = await res.json();
@@ -210,11 +233,21 @@ export default function CategoriesPage() {
                 className="flex items-center justify-between gap-3 px-4 py-3.5 lg:px-5 hover:bg-stone-50/70"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-sm text-stone-900 truncate">{cat.name}</span>
                     <span className="rounded-md bg-stone-100 px-1.5 py-0.5 text-[11px] font-bold text-stone-600 tabular-nums shrink-0">
                       {cat._count.menuItems}
                     </span>
+                    {getMenuSectionLabel(cat.menuSection) && (
+                      <span className="rounded-md bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800 shrink-0">
+                        {getMenuSectionLabel(cat.menuSection)}
+                      </span>
+                    )}
+                    {formatScheduleWindow(cat.availableFrom, cat.availableUntil) && (
+                      <span className="rounded-md bg-stone-50 border border-stone-200 px-1.5 py-0.5 text-[10px] font-medium text-stone-600 shrink-0">
+                        {formatScheduleWindow(cat.availableFrom, cat.availableUntil)}
+                      </span>
+                    )}
                   </div>
                   {cat.description && (
                     <p className="mt-0.5 text-xs text-stone-500 truncate">{cat.description}</p>
@@ -295,6 +328,53 @@ export default function CategoriesPage() {
                 onChange={(e) => setDescription(e.target.value)}
               />
             </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="cat-section">Menu Section</Label>
+              <select
+                id="cat-section"
+                value={menuSection}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setMenuSection(next);
+                  const preset = MENU_SECTIONS.find((s) => s.id === next);
+                  if (preset && !availableFrom && !availableUntil && preset.defaultFrom) {
+                    setAvailableFrom(preset.defaultFrom);
+                    setAvailableUntil(preset.defaultUntil);
+                  }
+                }}
+                className="h-10 w-full rounded-lg border border-stone-200 bg-white px-3 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#E15A2B]/20"
+              >
+                {MENU_SECTIONS.map((sec) => (
+                  <option key={sec.id} value={sec.id}>
+                    {sec.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="cat-from">Available from (optional)</Label>
+                <Input
+                  id="cat-from"
+                  type="time"
+                  value={availableFrom}
+                  onChange={(e) => setAvailableFrom(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="cat-until">Available until (optional)</Label>
+                <Input
+                  id="cat-until"
+                  type="time"
+                  value={availableUntil}
+                  onChange={(e) => setAvailableUntil(e.target.value)}
+                />
+              </div>
+            </div>
+            <p className="text-[11px] text-stone-500">
+              Leave times blank to keep this category available all day. Time windows follow your
+              restaurant timezone in Profile settings.
+            </p>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
                 Cancel
