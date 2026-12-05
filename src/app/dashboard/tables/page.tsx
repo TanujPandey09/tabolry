@@ -25,6 +25,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { InfiniteScrollSentinel } from "@/components/ui/infinite-scroll-sentinel";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
@@ -159,14 +161,26 @@ export default function TablesAndQrPage() {
     return [...list].sort((a, b) => naturalCompare(a.tableNumber, b.tableNumber));
   }, [data?.tables]);
 
+  const debouncedSearch = useDebouncedValue(search, 180);
+  const [mobileVisibleCount, setMobileVisibleCount] = React.useState(24);
+
+  React.useEffect(() => {
+    setMobileVisibleCount(24);
+  }, [debouncedSearch]);
+
   const filteredTables = React.useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     if (!q) return sortedTables;
     return sortedTables.filter((t) => {
       const hay = `table ${t.tableNumber} ${t.label || ""}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [sortedTables, search]);
+  }, [sortedTables, debouncedSearch]);
+
+  const mobileTables = React.useMemo(
+    () => filteredTables.slice(0, mobileVisibleCount),
+    [filteredTables, mobileVisibleCount]
+  );
 
   function openCreateTable() {
     setEditingTable(null);
@@ -603,7 +617,7 @@ export default function TablesAndQrPage() {
                 )}
               </div>
 
-              {filteredTables.map((table) => (
+              {mobileTables.map((table) => (
                 <div
                   key={table.id}
                   className="min-w-0 rounded-[var(--radius-card)] border border-[#E7E2DD] bg-white p-3.5 shadow-2xs space-y-3"
@@ -696,6 +710,13 @@ export default function TablesAndQrPage() {
                   </div>
                 </div>
               ))}
+              <InfiniteScrollSentinel
+                hasMore={mobileVisibleCount < filteredTables.length}
+                onLoadMore={() => setMobileVisibleCount((n) => n + 24)}
+                loadedCount={mobileTables.length}
+                totalCount={filteredTables.length}
+                itemLabel="tables"
+              />
             </div>
 
             {/* Desktop Data Table (md+) */}

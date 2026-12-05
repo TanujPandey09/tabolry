@@ -41,15 +41,17 @@ export default function CookiePolicyPage() {
         </p>
       </LegalSection>
 
-      <LegalSection id="necessary" title="2. Necessary cookies">
+      <LegalSection id="necessary" title="2. Necessary cookies & local storage">
         <p>
           We use strictly necessary cookies to keep restaurant owners and staff signed in, protect
           authenticated sessions, and apply security controls. These cookies are HTTP-only where
           appropriate and are required for the dashboard and account workflows to work.
         </p>
         <p>
-          Necessary cookies are not used for advertising. Blocking them in your browser may prevent
-          sign-in, onboarding, or dashboard access.
+          We also use essential local browser storage on guest QR menus and the dashboard to keep
+          a guest&rsquo;s current cart, active table session reference, selected menu language, and
+          kitchen chime preferences working smoothly across page reloads. Blocking essential cookies
+          or storage may prevent sign-in, ordering, or dashboard access.
         </p>
       </LegalSection>
 
@@ -84,9 +86,8 @@ export default function CookiePolicyPage() {
           optional analytics. We store that choice in your browser so we do not ask on every page.
         </p>
         <p>
-          You can change your choice at any time using the <strong className="font-semibold text-stone-900">Cookie preferences</strong>{" "}
-          link in the website footer. You can also clear cookies and site data in your browser
-          settings, or use a browser that blocks third-party cookies.
+          You can clear cookies and site data at any time in your browser settings, or use a browser
+          that blocks third-party analytics cookies.
         </p>
         <p>
           Rejecting analytics does not limit access to the public website, demo menus, or restaurant

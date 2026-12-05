@@ -28,6 +28,8 @@ import {
 import { TableSkeleton, ErrorState } from "@/components/ui/states";
 import { getTrialDaysRemaining } from "@/lib/utils";
 import { fetchCachedJson, getCachedData } from "@/lib/client-cache";
+import { InfiniteScrollSentinel } from "@/components/ui/infinite-scroll-sentinel";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 
 interface AdminRestaurant {
   id: string;
@@ -82,13 +84,13 @@ export default function AdminRestaurantsPage() {
   const [error, setError] = React.useState<string | null>(null);
 
   const [search, setSearch] = React.useState("");
-  const [debouncedSearch, setDebouncedSearch] = React.useState("");
+  const debouncedSearch = useDebouncedValue(search.trim(), 250);
   const [statusFilter, setStatusFilter] = React.useState("ALL");
+  const [mobileVisibleCount, setMobileVisibleCount] = React.useState(25);
 
   React.useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 250);
-    return () => clearTimeout(timer);
-  }, [search]);
+    setMobileVisibleCount(25);
+  }, [debouncedSearch, statusFilter]);
 
   const [selected, setSelected] = React.useState<AdminRestaurant | null>(null);
   const [saving, setSaving] = React.useState(false);
@@ -215,7 +217,7 @@ export default function AdminRestaurantsPage() {
       </div>
 
       {/* Flipkart-Style Sticky Search & Status Filter Strip */}
-      <div className="sticky top-[var(--dashboard-mobile-header-height)] lg:static z-20 -mx-4 px-4 py-2.5 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-stone-200/80 lg:mx-0 lg:px-0 lg:py-0 lg:bg-transparent lg:border-0 space-y-2.5">
+      <div className="sticky top-[var(--dashboard-mobile-header-height)] lg:static z-[var(--z-sticky)] -mx-3 min-[360px]:-mx-4 px-3 min-[360px]:px-4 py-2.5 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-stone-200/80 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0 lg:py-0 lg:bg-transparent lg:border-0 space-y-2.5">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
           <Input
@@ -237,7 +239,7 @@ export default function AdminRestaurantsPage() {
               key={s.id}
               type="button"
               onClick={() => setStatusFilter(s.id)}
-              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all active:scale-95 cursor-pointer ${
+              className={`min-h-[var(--touch-target-min)] sm:min-h-[34px] shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-bold transition-all active:scale-95 cursor-pointer ${
                 statusFilter === s.id
                   ? "border-stone-900 bg-stone-900 text-white"
                   : "border-stone-200 bg-white text-stone-700"
@@ -255,9 +257,9 @@ export default function AdminRestaurantsPage() {
         <ErrorState message={error} onRetry={load} />
       ) : (
         <>
-          {/* Mobile Native Restaurant Cards */}
+          {/* Mobile Native Restaurant Cards (Infinite Scroll) */}
           <div className="space-y-3 lg:hidden">
-            {restaurants.map((r) => {
+            {restaurants.slice(0, mobileVisibleCount).map((r) => {
               const owner = r.memberships[0]?.user;
               const daysLeft = getTrialDaysRemaining(r.subscription?.trialEndsAt);
               return (
@@ -329,6 +331,15 @@ export default function AdminRestaurantsPage() {
                 </div>
               );
             })}
+            <InfiniteScrollSentinel
+              mobileOnly={false}
+              className="lg:hidden"
+              hasMore={mobileVisibleCount < restaurants.length}
+              onLoadMore={() => setMobileVisibleCount((n) => n + 25)}
+              loadedCount={Math.min(mobileVisibleCount, restaurants.length)}
+              totalCount={restaurants.length}
+              itemLabel="restaurants"
+            />
           </div>
 
           {/* Desktop Table */}

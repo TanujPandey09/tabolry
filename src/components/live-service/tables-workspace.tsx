@@ -21,6 +21,7 @@ import {
   X,
 } from "@/components/ui/icons";
 import { cn, formatCurrency } from "@/lib/utils";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -176,8 +177,10 @@ export function TablesWorkspace({
     return counts;
   }, [tables]);
 
+  const debouncedSearch = useDebouncedValue(searchQuery, 180);
+
   const filteredTables = React.useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     return tables.filter((t) => {
       if (tableFilter === "PAYMENT_DUE") {
         if (t.balanceDue <= 0) return false;
@@ -193,7 +196,7 @@ export function TablesWorkspace({
       }
       return true;
     });
-  }, [tables, tableFilter, searchQuery]);
+  }, [tables, tableFilter, debouncedSearch]);
 
   function toggleSummaryFilter(target: TableFilterKey) {
     setTableFilter((prev) => (prev === target ? "ALL" : target));

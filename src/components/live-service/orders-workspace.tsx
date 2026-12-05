@@ -15,6 +15,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { MobileFilterButton, MobileFilterSheet } from "@/components/ui/mobile-filter-sheet";
+import { InfiniteScrollSentinel } from "@/components/ui/infinite-scroll-sentinel";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { parseAddonSnapshots } from "@/lib/menu-variants";
 import { openThermalPrintWindow, type ThermalPaperWidth } from "@/lib/print-receipt";
 import {
@@ -122,8 +124,10 @@ export function OrdersWorkspace({
     };
   }, [activeChannelOrders]);
 
+  const debouncedSearch = useDebouncedValue(searchQuery, 180);
+
   const filteredOrders = React.useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     return activeChannelOrders
       .filter((o) => {
         if (channelFilter !== "ALL" && o.orderType !== channelFilter) return false;
@@ -155,7 +159,7 @@ export function OrdersWorkspace({
         if (aPending !== bPending) return aPending - bPending;
         return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
       });
-  }, [activeChannelOrders, channelFilter, statusFilter, searchQuery]);
+  }, [activeChannelOrders, channelFilter, statusFilter, debouncedSearch]);
 
   const visibleOrders = filteredOrders.slice(0, visibleLimit);
 
@@ -570,18 +574,14 @@ export function OrdersWorkspace({
         )}
       </div>
 
-      {filteredOrders.length > visibleLimit && (
-        <div className="flex justify-center pt-1">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setVisibleLimit((n) => n + PAGE_SIZE)}
-            className="bg-white"
-          >
-            Show more orders ({filteredOrders.length - visibleLimit} remaining)
-          </Button>
-        </div>
-      )}
+      <InfiniteScrollSentinel
+        mobileOnly={false}
+        hasMore={filteredOrders.length > visibleLimit}
+        onLoadMore={() => setVisibleLimit((n) => n + PAGE_SIZE)}
+        loadedCount={visibleOrders.length}
+        totalCount={filteredOrders.length}
+        itemLabel="orders"
+      />
     </div>
   );
 }

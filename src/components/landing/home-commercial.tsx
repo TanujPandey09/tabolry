@@ -1,14 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { PricingCalculator } from "@/components/landing/pricing-calculator";
-import {
-  MobileFaqAccordion,
-  MobilePricingSwitcher,
-} from "@/components/landing/mobile-pricing-tabs";
+import { MobileFaqAccordion } from "@/components/landing/mobile-pricing-tabs";
 import { PricingViewTracker } from "@/components/analytics/pricing-view-tracker";
 import { TrackedDemoLink } from "@/components/analytics/tracked-demo-link";
 import { TrackedTrialLink } from "@/components/analytics/tracked-trial-link";
-import { ArrowRight, Check, ChevronDown, Clock, Globe, Mail } from "@/components/ui/icons";
+import { ArrowRight, Check, Clock, Globe, Mail } from "@/components/ui/icons";
 import {
   HoverCardLift,
   Reveal,
@@ -20,17 +17,14 @@ const container = "mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8";
 export function PricingSection() {
   const standardCard = (
     <HoverCardLift className="flex w-full">
-      <div className="flex w-full flex-col rounded-2xl border border-[#18181B]/20 bg-white p-4 shadow-sm transition-shadow hover:shadow-md sm:p-8">
+      <div className="flex w-full min-w-0 flex-col rounded-2xl border border-[#18181B]/20 bg-white p-5 shadow-sm transition-shadow hover:shadow-md sm:p-8">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-xl font-semibold tracking-[-0.03em] text-[#18181B] sm:text-2xl">
             {PUBLIC_PRICING.standard.name}
           </h3>
-          <span className="rounded-full bg-[#FDF0E9] px-2.5 py-0.5 text-[11px] font-bold text-[#C94A1E]">
-            Most Popular
-          </span>
         </div>
         <div className="mt-3.5 flex items-baseline gap-2 sm:mt-5 sm:min-h-[64px]">
-          <span className="text-[2.5rem] font-semibold leading-none tracking-[-0.05em] text-[#18181B] tabular-nums sm:text-[3.25rem]">
+          <span className="text-[length:var(--text-marketing-price)] font-semibold leading-none tracking-[-0.05em] text-[#18181B] tabular-nums">
             {PUBLIC_PRICING.standard.priceLabel}
           </span>
           <span className="text-xs font-medium text-stone-600 sm:text-sm">
@@ -69,7 +63,7 @@ export function PricingSection() {
 
   const payPerUseCard = (
     <HoverCardLift className="flex w-full">
-      <div className="flex w-full flex-col rounded-2xl border border-stone-200 bg-[#FAF8F5] p-4 transition-shadow hover:shadow-md sm:p-8">
+      <div className="flex w-full min-w-0 flex-col rounded-2xl border border-stone-200 bg-[#FAF8F5] p-5 transition-shadow hover:shadow-md sm:p-8">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-xl font-semibold tracking-[-0.03em] text-[#18181B] sm:text-2xl">
             {PUBLIC_PRICING.payPerUse.name}
@@ -79,7 +73,7 @@ export function PricingSection() {
           </span>
         </div>
         <div className="mt-3.5 flex items-baseline gap-2 sm:mt-5 sm:min-h-[64px] sm:gap-2.5">
-          <span className="text-[2.5rem] font-semibold leading-none tracking-[-0.05em] text-[#18181B] tabular-nums sm:text-[3.25rem]">
+          <span className="text-[length:var(--text-marketing-price)] font-semibold leading-none tracking-[-0.05em] text-[#18181B] tabular-nums">
             ₹{BILLING_CONFIG.payPerUse.tableRate}
           </span>
           <span className="text-xs font-medium leading-5 text-stone-600 sm:text-sm">
@@ -122,7 +116,7 @@ export function PricingSection() {
         <div className="grid gap-6 sm:gap-10 lg:grid-cols-[minmax(0,0.75fr)_minmax(0,1.25fr)] lg:gap-16">
           <Reveal>
             <div>
-              <h2 className="max-w-[540px] text-[1.85rem] font-semibold leading-[1.06] tracking-[-0.04em] text-[#18181B] sm:text-[2.75rem] lg:text-[3rem]">
+              <h2 className="max-w-[540px] text-[length:var(--text-marketing-h2)] font-semibold leading-[1.06] tracking-[-0.04em] text-[#18181B]">
                 Two plans.
                 <br />
                 <span className="inline-block font-serif font-medium italic tracking-[-0.01em] text-[#C94A1E]">
@@ -161,25 +155,15 @@ export function PricingSection() {
             </div>
           </Reveal>
 
-          <MobilePricingSwitcher standardCard={standardCard} payPerUseCard={payPerUseCard} />
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-6">
+            {standardCard}
+            {payPerUseCard}
+          </div>
         </div>
 
-        {/* Mobile Collapsible Cost Estimator (< lg) + Open Desktop Estimator (lg+) */}
+        {/* Directly Discoverable Monthly Cost Estimator (All Viewports) */}
         <Reveal delay={0.08}>
-          <details className="group mt-6 rounded-2xl border border-stone-200 bg-[#FAF8F5] lg:hidden">
-            <summary className="flex min-h-[54px] cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5">
-              <div>
-                <p className="text-sm font-bold text-[#18181B]">Estimate your monthly cost</p>
-                <p className="text-xs text-stone-500">Compare Standard vs Pay Per Use</p>
-              </div>
-              <ChevronDown className="h-4 w-4 shrink-0 text-stone-500 transition-transform duration-200 group-open:rotate-180 group-open:text-[#C94A1E]" />
-            </summary>
-            <div className="border-t border-stone-200 px-4 py-4">
-              <PricingCalculator />
-            </div>
-          </details>
-
-          <div className="mt-10 hidden rounded-2xl border border-stone-200 bg-[#FAF8F5] p-8 lg:block">
+          <div className="mt-8 rounded-2xl border border-stone-200 bg-[#FAF8F5] p-4 sm:p-6 lg:mt-10 lg:p-8">
             <div className="mb-5 flex flex-col gap-2 border-b border-stone-200 pb-4 sm:flex-row sm:items-end sm:justify-between">
               <div>
                 <h3 className="text-lg font-semibold tracking-[-0.02em] text-[#18181B]">

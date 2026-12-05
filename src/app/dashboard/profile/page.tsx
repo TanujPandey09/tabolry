@@ -271,8 +271,49 @@ export default function RestaurantProfilePage() {
 
   return (
     <div className="space-y-6">
-      {/* Unified PageHeader with Live Menu Shortcut & Primary Save */}
+      {/* Compact Native Mobile Index Header (< lg when no section selected) */}
+      {!mobileSection && (
+        <div className="flex min-w-0 items-center justify-between gap-2 lg:hidden">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="truncate text-[clamp(1.5rem,5.5vw,1.75rem)] font-bold leading-[1.15] tracking-[-0.03em] text-[#18181B]">
+                Profile
+              </h1>
+              <StatusBadge
+                status={form.menuMode === "ORDERING" ? "ACTIVE" : "DRAFT"}
+                label={form.menuMode === "ORDERING" ? "Live Ordering" : "View-Only"}
+              />
+            </div>
+            <p className="mt-0.5 truncate text-xs text-[#78716C]">
+              Brand identity, channels, UPI &amp; regional setup
+            </p>
+          </div>
+          {isDirty ? (
+            <Button
+              type="button"
+              variant="brand"
+              size="sm"
+              disabled={saving}
+              onClick={() => void handleSubmit()}
+              className="shrink-0 rounded-xl px-3.5"
+            >
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+              <span>Save</span>
+            </Button>
+          ) : form.slug ? (
+            <Button variant="outline" size="sm" asChild className="shrink-0 rounded-xl bg-white px-3">
+              <Link href={`/menu/${form.slug}`} target="_blank">
+                <span>Menu</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+      )}
+
+      {/* Desktop Unified PageHeader (lg+, Preserved) */}
       <PageHeader
+        className="hidden lg:flex"
         title="Restaurant Profile"
         description="Manage your hospitality brand identity, operating mode, direct UPI payouts, and regional settings."
         status={

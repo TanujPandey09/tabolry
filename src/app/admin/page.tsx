@@ -15,14 +15,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+import { ResponsiveDataList } from "@/components/ui/responsive-data-list";
 import { AdminOverviewSkeleton, ErrorState } from "@/components/ui/states";
 import { fetchCachedJson, getCachedData } from "@/lib/client-cache";
 
@@ -162,50 +155,92 @@ export default function AdminOverviewPage() {
             <Link href="/admin/restaurants">View All</Link>
           </Button>
         </CardHeader>
-        <CardContent className="p-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Restaurant</TableHead>
-                <TableHead>City</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Plan</TableHead>
-                <TableHead className="text-right">Items / Tables / Scans</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.latestRestaurants.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell>
+        <CardContent className="p-4 pt-0 md:p-0">
+          <ResponsiveDataList
+            data={data.latestRestaurants}
+            keyExtractor={(r) => r.id}
+            tableWrapperClassName="rounded-none border-0"
+            columns={[
+              {
+                id: "restaurant",
+                header: "Restaurant",
+                cell: (r) => (
+                  <div>
                     <p className="font-semibold text-slate-900">{r.name}</p>
                     <p className="font-mono text-xs text-slate-400">/menu/{r.slug}</p>
-                  </TableCell>
-                  <TableCell>{r.city || "—"}</TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={
-                        r.status === "ACTIVE"
-                          ? "success"
-                          : r.status === "SUSPENDED"
-                            ? "destructive"
-                            : "secondary"
-                      }
-                    >
-                      {r.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs font-medium text-slate-700">
-                      {r.subscription?.plan?.name || "None"} ({r.subscription?.status || "N/A"})
-                    </span>
-                  </TableCell>
-                  <TableCell className="text-right text-xs font-medium text-slate-600">
-                    {r._count.menuItems} / {r._count.tables} / {r._count.scanEvents}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                  </div>
+                ),
+              },
+              {
+                id: "city",
+                header: "City",
+                cell: (r) => r.city || "—",
+              },
+              {
+                id: "status",
+                header: "Status",
+                cell: (r) => (
+                  <Badge
+                    variant={
+                      r.status === "ACTIVE"
+                        ? "success"
+                        : r.status === "SUSPENDED"
+                          ? "destructive"
+                          : "secondary"
+                    }
+                  >
+                    {r.status}
+                  </Badge>
+                ),
+              },
+              {
+                id: "plan",
+                header: "Plan",
+                cell: (r) => (
+                  <span className="text-xs font-medium text-slate-700">
+                    {r.subscription?.plan?.name || "None"} ({r.subscription?.status || "N/A"})
+                  </span>
+                ),
+              },
+              {
+                id: "stats",
+                header: "Items / Tables / Scans",
+                headerClassName: "text-right",
+                cellClassName: "text-right text-xs font-medium text-slate-600 tabular-nums",
+                cell: (r) => `${r._count.menuItems} / ${r._count.tables} / ${r._count.scanEvents}`,
+              },
+            ]}
+            renderMobileCard={(r) => (
+              <div className="min-w-0 rounded-xl border border-[#E7E2DD] bg-[#FAF8F5]/60 p-3.5 space-y-2">
+                <div className="flex min-w-0 items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[#18181B]">{r.name}</p>
+                    <p className="truncate font-mono text-xs text-[#78716C]">/menu/{r.slug}</p>
+                  </div>
+                  <Badge
+                    variant={
+                      r.status === "ACTIVE"
+                        ? "success"
+                        : r.status === "SUSPENDED"
+                          ? "destructive"
+                          : "secondary"
+                    }
+                    className="shrink-0"
+                  >
+                    {r.status}
+                  </Badge>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E7E2DD] pt-2 text-xs text-[#57534E]">
+                  <span className="truncate">
+                    {r.city || "—"} · {r.subscription?.plan?.name || "None"}
+                  </span>
+                  <span className="shrink-0 font-semibold tabular-nums text-[#18181B]">
+                    {r._count.menuItems} items · {r._count.tables} tables · {r._count.scanEvents} scans
+                  </span>
+                </div>
+              </div>
+            )}
+          />
         </CardContent>
       </Card>
     </div>

@@ -40,12 +40,14 @@ export default function RefundPolicyPage() {
           <strong className="font-semibold text-stone-900">
             {BILLING_CONFIG.trialDays}-day free trial
           </strong>{" "}
-          and no upfront payment. You can test the digital menu, QR code generator, table ordering,
-          and kitchen display before choosing a paid plan.
+          and no upfront payment. You can test View-Only or Live Ordering digital menus, AI menu
+          import from photos/PDFs, 22+ Indian language translations, printable table QR posters,
+          live table sessions, and the Kitchen Display System before choosing a paid plan.
         </p>
         <p>
-          If you do not choose a paid plan before the trial ends, the account may be limited or
-          paused instead of being charged automatically.
+          If you do not choose a paid plan before the trial ends, your account enters a{" "}
+          {BILLING_CONFIG.graceDays}-day grace period and may then be paused instead of being
+          charged automatically.
         </p>
       </LegalSection>
 
@@ -56,8 +58,10 @@ export default function RefundPolicyPage() {
           remains active until the end of the current paid period and will not renew again.
         </p>
         <p>
-          Pay Per Use accounts can stop using the service at any time. Charges already incurred for
-          the current billing month remain payable, including the applicable monthly minimum.
+          Pay Per Use accounts can switch to Standard or stop using the service at any time. Charges
+          already incurred for active tables and completed non-cancelled orders in the current
+          billing month remain payable, subject to the ₹{BILLING_CONFIG.payPerUse.minimumMonthly}{" "}
+          monthly minimum before GST. Cancelled orders are never billed.
         </p>
       </LegalSection>
 

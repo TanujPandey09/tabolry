@@ -401,26 +401,26 @@ export default function BillingPage() {
           </div>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#E7E2DD] bg-[#FAF8F5] p-3.5 sm:gap-4 sm:p-4 lg:grid-cols-4">
-            <div>
+          <div className="grid min-w-0 grid-cols-2 gap-3 rounded-xl border border-[#E7E2DD] bg-[#FAF8F5] p-3.5 sm:gap-4 sm:p-4 lg:grid-cols-4">
+            <div className="min-w-0">
               <p className="text-[11px] font-medium text-[#78716C] sm:text-xs">Entitlement</p>
-              <p className="mt-0.5 text-sm font-semibold text-[#18181B]">
+              <p className="mt-0.5 truncate text-sm font-semibold text-[#18181B]">
                 {isPayPerUse ? "Pay Per Use" : data.pricing.standard.name}
               </p>
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-[11px] font-medium text-[#78716C] sm:text-xs">Billing model</p>
-              <p className="mt-0.5 text-sm font-semibold text-[#18181B]">
+              <p className="mt-0.5 truncate text-sm font-semibold text-[#18181B]">
                 {isPayPerUse ? "Usage-based" : "Subscription"}
               </p>
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-[11px] font-medium text-[#78716C] sm:text-xs">Cycle</p>
-              <p className="mt-0.5 text-sm font-semibold text-[#18181B]">
+              <p className="mt-0.5 truncate text-sm font-semibold text-[#18181B]">
                 {resolved.cycleDisplayName}
               </p>
             </div>
-            <div>
+            <div className="min-w-0">
               <p className="text-[11px] font-medium text-[#78716C] sm:text-xs">
                 {resolved.isTrial
                   ? "Trial ends"
@@ -428,7 +428,7 @@ export default function BillingPage() {
                     ? "Current period"
                     : "Period ends"}
               </p>
-              <p className="mt-0.5 text-sm font-semibold text-[#18181B]">
+              <p className="mt-0.5 break-words text-sm font-semibold text-[#18181B]">
                 {resolved.isTrial
                   ? formatDate(data.subscription?.trialEndsAt)
                   : isPayPerUse && usage

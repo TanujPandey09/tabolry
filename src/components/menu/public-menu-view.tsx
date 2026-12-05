@@ -1229,7 +1229,7 @@ export function PublicMenuView({
                 <div className="min-w-0">
                   <h1
                     className={cn(
-                      "truncate font-bold tracking-tight text-[#18181B] leading-tight",
+                      "line-clamp-2 break-words font-bold tracking-tight text-[#18181B] leading-tight",
                       isMinimal
                         ? "text-lg sm:text-xl"
                         : isClassic
@@ -1240,7 +1240,7 @@ export function PublicMenuView({
                     {restaurant.name}
                   </h1>
                   {locationLine && (
-                    <p className="mt-0.5 flex items-center gap-1 text-xs text-[#78716C]">
+                    <p className="mt-0.5 flex min-w-0 items-center gap-1 text-xs text-[#78716C]">
                       <MapPin className="h-3.5 w-3.5 shrink-0 text-[#78716C]" />
                       <span className="truncate">{locationLine}</span>
                     </p>
@@ -1254,7 +1254,7 @@ export function PublicMenuView({
                   <button
                     type="button"
                     onClick={handleShare}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E7E2DD] bg-[#FAF8F5] text-[#57534E] active:scale-95 cursor-pointer"
+                    className="flex min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] sm:min-h-0 sm:min-w-0 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-[#E7E2DD] bg-[#FAF8F5] text-[#57534E] active:scale-95 cursor-pointer"
                     aria-label="Share Menu"
                   >
                     <Share2 className="h-4 w-4" />
@@ -1262,7 +1262,7 @@ export function PublicMenuView({
                   <button
                     type="button"
                     onClick={() => setInfoOpen(true)}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E7E2DD] bg-[#FAF8F5] text-[#57534E] active:scale-95 cursor-pointer"
+                    className="flex min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] sm:min-h-0 sm:min-w-0 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-[#E7E2DD] bg-[#FAF8F5] text-[#57534E] active:scale-95 cursor-pointer"
                     aria-label="Restaurant Details"
                   >
                     <Info className="h-4 w-4" />
@@ -1404,12 +1404,12 @@ export function PublicMenuView({
           </Dialog>
 
           {/* Dietary Filters */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
+          <div className="flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto pb-1 scrollbar-none">
             <button
               type="button"
               onClick={() => setDietFilter("ALL")}
               className={cn(
-                "rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer shrink-0",
+                "min-h-[38px] sm:min-h-[32px] rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer shrink-0",
                 dietFilter === "ALL"
                   ? "bg-slate-900 text-white"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
@@ -1421,7 +1421,7 @@ export function PublicMenuView({
               type="button"
               onClick={() => setDietFilter((prev) => (prev === "VEG" ? "ALL" : "VEG"))}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer shrink-0 border",
+                "inline-flex min-h-[38px] sm:min-h-[32px] items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer shrink-0 border",
                 dietFilter === "VEG"
                   ? "border-emerald-600 bg-emerald-600 text-white"
                   : "border-slate-200 bg-white text-emerald-700 hover:bg-emerald-50"
@@ -1434,7 +1434,7 @@ export function PublicMenuView({
               type="button"
               onClick={() => setDietFilter((prev) => (prev === "NON_VEG" ? "ALL" : "NON_VEG"))}
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold transition cursor-pointer shrink-0 border",
+                "inline-flex min-h-[38px] sm:min-h-[32px] items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer shrink-0 border",
                 dietFilter === "NON_VEG"
                   ? "border-red-600 bg-red-600 text-white"
                   : "border-slate-200 bg-white text-red-700 hover:bg-red-50"
@@ -1447,7 +1447,7 @@ export function PublicMenuView({
               type="button"
               onClick={() => setHideSoldOut((prev) => !prev)}
               className={cn(
-                "rounded-full px-3 py-1 text-xs font-medium transition cursor-pointer shrink-0 border",
+                "min-h-[38px] sm:min-h-[32px] rounded-full px-3 py-1.5 text-xs font-medium transition cursor-pointer shrink-0 border",
                 hideSoldOut
                   ? "border-slate-900 bg-slate-900 text-white"
                   : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
@@ -1518,12 +1518,12 @@ export function PublicMenuView({
 
           {/* Category Tabs Pill Bar */}
           {nonEmptyCategories.length > 1 && (
-            <div className="flex items-center gap-1.5 overflow-x-auto pt-1 pb-1 scrollbar-none border-t border-slate-100">
+            <div className="flex min-w-0 max-w-full items-center gap-1.5 overflow-x-auto pt-1 pb-1 scrollbar-none border-t border-slate-100">
               <button
                 type="button"
                 onClick={() => setActiveCategoryId("ALL")}
                 className={cn(
-                  "shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer border",
+                  "min-h-[38px] sm:min-h-[34px] shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer border",
                   activeCategoryId === "ALL"
                     ? "text-white border-transparent shadow-xs"
                     : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
@@ -1542,7 +1542,7 @@ export function PublicMenuView({
                     type="button"
                     onClick={() => setActiveCategoryId(cat.id)}
                     className={cn(
-                      "inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer",
+                      "inline-flex min-h-[38px] sm:min-h-[34px] shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition cursor-pointer",
                       activeCategoryId === cat.id
                         ? "text-white shadow-xs"
                         : "bg-slate-100 text-slate-700 hover:bg-slate-200"
@@ -1708,12 +1708,12 @@ export function PublicMenuView({
                         }
                       }}
                       className={cn(
-                        "group relative flex items-start justify-between gap-3.5 sm:gap-4 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#E15A2B]/40",
+                        "group relative flex min-w-0 max-w-full items-start justify-between gap-3 sm:gap-4 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#E15A2B]/40",
                         template === "MODERN" &&
                         "rounded-2xl border border-stone-200/90 bg-white p-3.5 sm:p-4 hover:border-stone-300",
                         isClassic &&
                         "rounded-2xl border border-stone-200 bg-[#FAF7F2] p-3.5 sm:p-4 hover:border-stone-300",
-                        isMinimal && "py-4 hover:bg-slate-50/60 px-2 -mx-2 rounded-xl",
+                        isMinimal && "py-4 hover:bg-slate-50/60 px-2.5 rounded-xl",
                         !item.isAvailable && "opacity-70"
                       )}
                     >
@@ -1766,7 +1766,7 @@ export function PublicMenuView({
                               isSaved ? "Remove from shortlist" : "Save to shortlist"
                             }
                             className={cn(
-                              "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition cursor-pointer",
+                              "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition cursor-pointer",
                               isSaved
                                 ? "text-[#E15A2B] bg-orange-50"
                                 : "text-stone-400 hover:bg-stone-100 hover:text-stone-600"

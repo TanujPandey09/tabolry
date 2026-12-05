@@ -175,7 +175,7 @@ export function ImportLiveDemo() {
             aria-selected={mobileView === "extracted"}
             onClick={() => setMobileView("extracted")}
             className={cn(
-              "min-h-[40px] rounded-lg px-2 transition-colors cursor-pointer",
+              "min-h-[var(--touch-target-min)] rounded-lg px-2 transition-colors cursor-pointer",
               mobileView === "extracted"
                 ? "bg-[#18181B] text-white"
                 : "text-stone-600"
@@ -198,11 +198,11 @@ export function ImportLiveDemo() {
         )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,5fr)_auto_minmax(0,7fr)] lg:items-stretch lg:gap-6">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,5fr)_auto_minmax(0,7fr)] lg:items-stretch lg:gap-6">
       {/* Left: Printed menu photograph with 1:1 coordinate-locked overlay wrapper */}
       <div
         className={cn(
-          "relative h-[360px] overflow-hidden rounded-2xl border border-stone-200 bg-[#EFE9DF] sm:h-[430px]",
+          "relative min-w-0 max-w-full h-[360px] overflow-hidden rounded-2xl border border-stone-200 bg-[#EFE9DF] sm:h-[430px]",
           mobileView !== "original" && "hidden lg:block"
         )}
       >
@@ -269,19 +269,19 @@ export function ImportLiveDemo() {
       {/* Right: Extracted digital menu review interface (matched height) */}
       <div
         className={cn(
-          "flex min-h-[360px] flex-col justify-between rounded-2xl border border-stone-200 bg-white p-4 sm:h-[430px] sm:p-6",
+          "flex min-w-0 max-w-full min-h-[360px] flex-col justify-between overflow-hidden rounded-2xl border border-stone-200 bg-white p-4 sm:h-[430px] sm:p-6",
           mobileView !== "extracted" && "hidden lg:flex"
         )}
       >
-        <div>
-          <div className="flex items-center justify-between gap-3 border-b border-stone-200 pb-4">
-            <div className="flex items-center gap-2.5">
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center justify-between gap-3 border-b border-stone-200 pb-4">
+            <div className="flex min-w-0 items-center gap-2.5">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#FAF8F5] text-[#C94A1E]">
                 <ScanLine className="h-4 w-4" />
               </span>
-              <div>
-                <p className="text-sm font-bold text-[#18181B]">Sample extraction preview</p>
-                <p className="text-xs text-stone-500">{statusLabel}</p>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold text-[#18181B]">Sample extraction preview</p>
+                <p className="truncate text-xs text-stone-500">{statusLabel}</p>
               </div>
             </div>
 
@@ -290,7 +290,7 @@ export function ImportLiveDemo() {
                 type="button"
                 onClick={handleReplay}
                 aria-label="Replay menu import demonstration"
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-600 transition-colors hover:border-stone-300 hover:text-[#18181B]"
+                className="hidden lg:inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-stone-200 bg-white px-3 text-xs font-semibold text-stone-600 transition-colors hover:border-stone-300 hover:text-[#18181B] cursor-pointer"
               >
                 <RefreshCw className="h-3 w-3" />
                 Replay

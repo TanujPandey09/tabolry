@@ -107,18 +107,14 @@ export function HomeHero({ qrDataUrl, demoUrl }: { qrDataUrl: string; demoUrl: s
         <div className="grid gap-6 sm:gap-8 lg:grid-cols-12 lg:items-center lg:gap-12 xl:gap-16">
           <div className="lg:col-span-5">
             <HeroReveal delay={0}>
-              <h1 className="text-balance text-[2.1rem] min-[375px]:text-[2.35rem] font-semibold leading-[1.04] tracking-[-0.045em] text-[#18181B] sm:text-[3.9rem] lg:text-[4.5rem]">
+              <h1 className="text-balance text-[length:var(--text-marketing-hero)] font-semibold leading-[1.04] tracking-[-0.045em] text-[#18181B]">
                 Every table.
                 <br />
                 <span className={`${serifAccent} text-[#E15A2B]`}>One live bill.</span>
               </h1>
             </HeroReveal>
             <HeroReveal delay={0.08}>
-              <p className="mt-3.5 max-w-[520px] text-pretty text-[15px] leading-6 text-stone-700 sm:hidden">
-                Digital menus, table ordering and live kitchen tickets for Indian restaurants. Every
-                order stays on one running bill, with payments going directly to your merchant UPI.
-              </p>
-              <p className="mt-6 hidden max-w-[520px] text-pretty text-[18px] leading-8 text-stone-700 sm:block">
+              <p className="mt-4 max-w-[520px] text-pretty text-[15.5px] leading-[1.6] text-stone-700 sm:mt-6 sm:text-[18px] sm:leading-8">
                 QR menu and table-ordering software built for Indian restaurants. Guests scan, browse
                 menus in 22+ Indian languages, and order without an app. Every round stays on one live
                 bill, with payments going directly to your merchant UPI account.
@@ -147,8 +143,8 @@ export function HomeHero({ qrDataUrl, demoUrl }: { qrDataUrl: string; demoUrl: s
             </HeroReveal>
             <HeroReveal delay={0.2}>
               <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] font-medium text-stone-600 sm:mt-6 sm:gap-x-6 sm:text-[15px]">
-                <span className="hidden items-center gap-2 sm:inline-flex">
-                  <Check className="h-4 w-4 text-[#C94A1E]" />
+                <span className="inline-flex items-center gap-1.5 sm:gap-2">
+                  <Check className="h-3.5 w-3.5 text-[#C94A1E] sm:h-4 sm:w-4" />
                   14-day free trial
                 </span>
                 <span className="inline-flex items-center gap-1.5 sm:gap-2">
@@ -639,7 +635,7 @@ export function UseCaseSection() {
       <div className={container}>
         <Reveal>
           <div className="grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,0.5fr)] lg:items-end lg:gap-6">
-            <h2 className="max-w-[760px] text-[1.85rem] font-semibold leading-[1.08] tracking-[-0.04em] text-[#18181B] sm:text-[2.75rem] lg:text-[3rem]">
+            <h2 className="max-w-[760px] text-[length:var(--text-marketing-h2)] font-semibold leading-[1.08] tracking-[-0.04em] text-[#18181B]">
               For the way India{" "}
               <span className={`${serifAccent} ml-0.5 text-[#C94A1E]`}>actually dines.</span>
             </h2>

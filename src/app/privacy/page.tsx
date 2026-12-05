@@ -55,13 +55,17 @@ export default function PrivacyPolicyPage() {
             preferences.
           </li>
           <li>
-            <strong className="font-semibold text-stone-900">Menu data:</strong> categories, dish
-            names, descriptions, prices, images, availability, table numbers, and QR settings.
+            <strong className="font-semibold text-stone-900">Menu &amp; import data:</strong>{" "}
+            categories, dish names, variants, add-ons, descriptions, prices, images, uploaded
+            printed menu photos/PDFs submitted for AI import, menu translations, availability, table
+            numbers, and QR settings.
           </li>
           <li>
-            <strong className="font-semibold text-stone-900">Guest order data:</strong> selected
-            dishes, table number, optional guest name or note, order status, timestamps, and order
-            totals. Guest data is used to fulfil the restaurant&rsquo;s order.
+            <strong className="font-semibold text-stone-900">Guest order &amp; scan data:</strong>{" "}
+            selected dishes, table number or active table session, optional guest name, phone,
+            delivery address, or order note, order status, timestamps, totals, and aggregated QR
+            scan analytics (device type and privacy-preserving hashed IP; raw IPs are not stored for
+            scan reports).
           </li>
           <li>
             <strong className="font-semibold text-stone-900">Billing data:</strong> plan, invoices,
@@ -109,8 +113,8 @@ export default function PrivacyPolicyPage() {
           sensitive content and does not intentionally transmit personally identifiable information.
         </p>
         <p>
-          You can reject analytics or change your choice at any time using the Cookie preferences
-          link in the footer. Read the full{" "}
+          You can reject analytics on the consent banner or clear cookies and site data in your
+          browser settings at any time. Read the full{" "}
           <Link href="/cookies" className="font-semibold text-brand underline underline-offset-2">
             Cookie Policy
           </Link>
@@ -124,9 +128,10 @@ export default function PrivacyPolicyPage() {
           confidentiality and data-protection terms. These may include:
         </p>
         <ul className="list-disc space-y-2 pl-5">
-          <li>Cloud hosting, PostgreSQL database, and file storage providers.</li>
-          <li>Email delivery providers for verification, password reset, and receipts.</li>
-          <li>Payment processors such as Razorpay or Lemon Squeezy for subscriptions.</li>
+          <li>Cloud hosting, PostgreSQL database, and media storage providers (such as Cloudinary or Supabase).</li>
+          <li>AI extraction and language translation providers, only when you use Photo/PDF menu import or automated menu translation.</li>
+          <li>Email delivery providers for verification, password reset, and billing notices.</li>
+          <li>Payment processors such as Razorpay or Lemon Squeezy for SaaS subscriptions and invoices.</li>
           <li>Error monitoring, security, and infrastructure providers.</li>
           <li>Professional advisers or authorities when required by applicable law.</li>
         </ul>

@@ -71,21 +71,21 @@ export function AuthShell({
       </aside>
 
       {/* Right Authentication Panel — 40% */}
-      <main className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden px-6 py-5 sm:px-10 lg:px-8 xl:px-12">
+      <main className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden px-4 min-[360px]:px-6 py-4 min-[360px]:py-5 sm:px-10 lg:px-8 xl:px-12">
 
         {/* Header */}
-        <header className="flex shrink-0 items-center justify-between lg:justify-end">
+        <header className="flex shrink-0 items-center justify-between gap-2 lg:justify-end">
           <Link
             href="/"
             aria-label="Tablory home"
-            className="inline-flex lg:hidden"
+            className="inline-flex min-h-[var(--touch-target-min)] items-center lg:hidden"
           >
             <TabloryLogo size="sm" />
           </Link>
 
           <Link
             href="/"
-            className="text-sm font-medium text-stone-500 transition-colors hover:text-foreground"
+            className="inline-flex min-h-[var(--touch-target-min)] items-center px-1 text-sm font-medium text-stone-500 transition-colors hover:text-foreground"
           >
             Back to home
           </Link>
@@ -97,7 +97,7 @@ export function AuthShell({
           <div className="mx-auto my-auto w-full max-w-[420px]">
 
             <div className="mb-6">
-              <h1 className="text-3xl font-semibold leading-tight tracking-[-0.035em]">
+              <h1 className="text-[clamp(1.625rem,5.5vw,1.875rem)] font-semibold leading-tight tracking-[-0.035em]">
                 {title}
               </h1>
 

@@ -310,18 +310,18 @@ export default function CategoriesPage() {
                         disabled={idx === 0}
                         onClick={() => move(idx, -1)}
                         aria-label={`Move ${cat.name} up`}
-                        className="flex h-6 w-7 items-center justify-center rounded border border-[#E7E2DD] bg-[#FAF8F5] text-[#57534E] disabled:opacity-30 cursor-pointer"
+                        className="flex h-8 w-8 items-center justify-center rounded-md border border-[#E7E2DD] bg-[#FAF8F5] text-[#57534E] disabled:opacity-30 cursor-pointer"
                       >
-                        <ArrowUp className="h-3 w-3" />
+                        <ArrowUp className="h-3.5 w-3.5" />
                       </button>
                       <button
                         type="button"
                         disabled={idx === categories.length - 1}
                         onClick={() => move(idx, 1)}
                         aria-label={`Move ${cat.name} down`}
-                        className="flex h-6 w-7 items-center justify-center rounded border border-[#E7E2DD] bg-[#FAF8F5] text-[#57534E] disabled:opacity-30 cursor-pointer"
+                        className="flex h-8 w-8 items-center justify-center rounded-md border border-[#E7E2DD] bg-[#FAF8F5] text-[#57534E] disabled:opacity-30 cursor-pointer"
                       >
-                        <ArrowDown className="h-3 w-3" />
+                        <ArrowDown className="h-3.5 w-3.5" />
                       </button>
                     </div>
 
@@ -348,11 +348,11 @@ export default function CategoriesPage() {
                       </p>
                     </Link>
 
-                    <div className="flex shrink-0 items-center gap-1">
+                    <div className="flex shrink-0 items-center gap-0.5">
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-10 w-10"
+                        className="min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)]"
                         onClick={() => openEdit(cat)}
                         aria-label={`Edit ${cat.name}`}
                       >
@@ -361,7 +361,7 @@ export default function CategoriesPage() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-10 w-10"
+                        className="min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)]"
                         onClick={() => {
                           setDeleteTarget(cat);
                           setReassignTargetId("");

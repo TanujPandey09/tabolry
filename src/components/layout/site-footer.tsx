@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { MarketingConsentButton } from "@/components/analytics/marketing-consent-button";
 import { TrackedDemoLink } from "@/components/analytics/tracked-demo-link";
 import { TrackedTrialLink } from "@/components/analytics/tracked-trial-link";
 import { TabloryLogo } from "@/components/ui/tablory-logo";
@@ -115,31 +114,13 @@ export function SiteFooter() {
                 </p>
                 <div className="flex flex-wrap gap-x-4 gap-y-2 text-[15px] leading-6 text-stone-600">
                   <a
-                    href="https://instagram.com/tabloryhq"
+                    href="https://www.instagram.com/nova_stackhq"
                     target="_blank"
                     rel="noopener noreferrer"
-                    aria-label="Tablory on Instagram"
-                    className="transition-colors hover:text-[#C94A1E]"
+                    aria-label="Instagram @nova_stackhq"
+                    className="inline-flex min-h-[40px] sm:min-h-7 items-center font-medium text-stone-700 transition-colors hover:text-[#C94A1E]"
                   >
-                    Instagram
-                  </a>
-                  <a
-                    href="https://pinterest.com/tabloryhq"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Tablory on Pinterest"
-                    className="transition-colors hover:text-[#C94A1E]"
-                  >
-                    Pinterest
-                  </a>
-                  <a
-                    href="https://x.com/tabloryhq"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="Tablory on X"
-                    className="transition-colors hover:text-[#C94A1E]"
-                  >
-                    X
+                    Instagram (@nova_stackhq)
                   </a>
                 </div>
               </div>
@@ -160,9 +141,6 @@ export function SiteFooter() {
                     </Link>
                   </li>
                 ))}
-                <li className="col-span-2 sm:col-span-1">
-                  <MarketingConsentButton />
-                </li>
               </ul>
             </div>
           </div>

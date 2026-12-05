@@ -61,14 +61,18 @@ export default function TermsPage() {
 
       <LegalSection id="service" title="2. The service">
         <p>
-          Tablory provides cloud software for digital QR menus, dine-in table ordering, kitchen
-          display, table QR management, and related restaurant workflows. Tablory is a software
-          provider only. We do not prepare, sell, deliver, or take responsibility for food or
-          beverages.
+          Tablory provides cloud software for restaurants, cafés, and boutique stays, including
+          digital QR menus (in both View-Only and Live Ordering modes), multilingual menu display in
+          22+ Indian languages, AI-assisted menu extraction from printed photos or PDFs, dine-in
+          table sessions with running bills, takeaway and delivery ordering, a Kitchen Display
+          System (KDS), thermal and WhatsApp receipt generation, printable table QR PNG/PDF posters,
+          and operational analytics.
         </p>
         <p>
-          Features may evolve as we improve the product. Material reductions to a paid feature set
-          will be handled reasonably and communicated through the dashboard or email.
+          Tablory is a software provider only. We do not prepare, sell, deliver, or take
+          responsibility for food or beverages. Features may evolve as we improve the product, and
+          material reductions to a paid feature set will be communicated through the dashboard or
+          email.
         </p>
       </LegalSection>
 
@@ -109,9 +113,12 @@ export default function TermsPage() {
             checkout or invoiced as required by law.
           </li>
           <li>
-            <strong className="font-semibold text-stone-900">Renewals:</strong> subscriptions renew
-            automatically at the end of each billing cycle unless cancelled before renewal. Pay Per
-            Use invoices are issued monthly and are due by the date shown on the invoice.
+            <strong className="font-semibold text-stone-900">Plan switching &amp; renewals:</strong>{" "}
+            you can switch between Standard and Pay Per Use from Dashboard &rarr; Billing. Standard
+            subscriptions renew at the end of each billing cycle unless cancelled beforehand. Pay Per
+            Use invoices are issued monthly based on active tables and completed non-cancelled orders,
+            with a {BILLING_CONFIG.graceDays}-day grace period before access restrictions apply.
+            Tablory charges 0% commission on guest food orders.
           </li>
         </ul>
         <p>
@@ -129,12 +136,15 @@ export default function TermsPage() {
       <LegalSection id="restaurant" title="5. Restaurant responsibilities">
         <p>
           Each restaurant is solely responsible for the accuracy of menu prices, descriptions,
-          allergen and dietary labels, uploaded images, taxes, availability, table numbering, and
-          any direct UPI ID used to receive guest payments.
+          variants, add-ons, allergen and dietary labels (Veg, Non-Veg, Egg), uploaded images,
+          taxes, availability, table numbering, and any direct merchant UPI ID used to receive guest
+          payments.
         </p>
         <p>
-          You must have the rights to use every image, logo, menu description, and trademark you
-          upload. You must keep menu content lawful, accurate, and not misleading.
+          When you use AI-assisted menu import from photos/PDFs or automated language translations,
+          you must review and verify all extracted dishes, prices, and translated names before
+          publishing your menu to guests. You must hold the rights to every image, logo, and menu
+          description you upload.
         </p>
       </LegalSection>
 

@@ -31,6 +31,8 @@ import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { PageHeader } from "@/components/ui/page-header";
 import { MobileFilterButton, MobileFilterSheet } from "@/components/ui/mobile-filter-sheet";
+import { InfiniteScrollSentinel } from "@/components/ui/infinite-scroll-sentinel";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import {
   Dialog,
   DialogContent,
@@ -118,11 +120,18 @@ function MenuManagementContent() {
 
   // Filters & Pagination
   const [search, setSearch] = React.useState("");
+  const debouncedSearch = useDebouncedValue(search, 200);
   const [filterCategory, setFilterCategory] = React.useState(initialCategoryParam);
   const [filterDiet, setFilterDiet] = React.useState("ALL");
   const [filterAvailability, setFilterAvailability] = React.useState<"ALL" | "AVAILABLE" | "UNAVAILABLE">("ALL");
   const [page, setPage] = React.useState(1);
+  const [mobileVisibleCount, setMobileVisibleCount] = React.useState(PAGE_SIZE);
   const [categorySheetOpen, setCategorySheetOpen] = React.useState(false);
+
+  // Reset mobile infinite-scroll window whenever search or filters change
+  React.useEffect(() => {
+    setMobileVisibleCount(PAGE_SIZE);
+  }, [debouncedSearch, filterCategory, filterDiet, filterAvailability]);
 
   // Sync URL category param if navigated from Menu Categories
   React.useEffect(() => {
@@ -545,7 +554,7 @@ function MenuManagementContent() {
   }, [items]);
 
   const filteredItems = React.useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = debouncedSearch.trim().toLowerCase();
     return items.filter((it) => {
       const matchSearch =
         !q ||
@@ -562,7 +571,12 @@ function MenuManagementContent() {
         (filterAvailability === "AVAILABLE" ? it.isAvailable : !it.isAvailable);
       return matchSearch && matchCat && matchDiet && matchAvail;
     });
-  }, [items, search, filterCategory, filterDiet, filterAvailability]);
+  }, [items, debouncedSearch, filterCategory, filterDiet, filterAvailability]);
+
+  const mobileItems = React.useMemo(
+    () => filteredItems.slice(0, mobileVisibleCount),
+    [filteredItems, mobileVisibleCount]
+  );
 
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
@@ -611,16 +625,62 @@ function MenuManagementContent() {
 
   return (
     <div className="space-y-4 sm:space-y-5">
+      {/* Mobile Native App Header (< md) */}
+      <div className="space-y-3 md:hidden">
+        <div className="flex min-w-0 items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="truncate text-[clamp(1.5rem,5.5vw,1.75rem)] font-bold leading-[1.15] tracking-[-0.03em] text-[#18181B]">
+              Menu
+            </h1>
+            <p className="mt-0.5 truncate text-xs font-medium text-[#78716C] tabular-nums">
+              {catalogCounts.total} {catalogCounts.total === 1 ? "dish" : "dishes"} ·{" "}
+              <span className="text-[#059669]">{catalogCounts.available} live</span>
+              {catalogCounts.unavailable > 0 && ` · ${catalogCounts.unavailable} off`}
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="brand"
+            onClick={openCreate}
+            className="shrink-0 rounded-xl px-3.5 font-semibold"
+          >
+            <Plus className="h-4 w-4 shrink-0" />
+            <span>Add dish</span>
+          </Button>
+        </div>
+
+        {/* Secondary Mobile Tools: Import & Languages */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => setAiImportOpen(true)}
+            className="flex min-h-[var(--touch-target-min)] min-w-0 items-center justify-center gap-1.5 rounded-xl border border-[#E7E2DD] bg-white px-2.5 text-xs font-semibold text-[#18181B] active:bg-[#FAF8F5] cursor-pointer"
+          >
+            <Sparkles className="h-4 w-4 shrink-0 text-[#E15A2B]" />
+            <span className="truncate">Import Menu</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setLanguageManagerOpen(true)}
+            className="flex min-h-[var(--touch-target-min)] min-w-0 items-center justify-center gap-1.5 rounded-xl border border-[#E7E2DD] bg-white px-2.5 text-xs font-semibold text-[#18181B] active:bg-[#FAF8F5] cursor-pointer"
+          >
+            <Globe className="h-4 w-4 shrink-0 text-[#57534E]" />
+            <span className="truncate">Languages</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Desktop PageHeader (md+, Preserved) */}
       <PageHeader
+        className="hidden md:flex"
         title="Menu Management"
         description="Manage your dishes, prices and availability."
         secondaryActions={
-          <div className="flex w-full items-center gap-2 sm:w-auto">
+          <div className="flex items-center gap-2">
             <Button
               size="sm"
               variant="outline"
               onClick={() => setLanguageManagerOpen(true)}
-              className="flex-1 sm:flex-none"
             >
               <Globe className="h-4 w-4 shrink-0" />
               <span>Languages</span>
@@ -629,29 +689,22 @@ function MenuManagementContent() {
               size="sm"
               variant="outline"
               onClick={() => setAiImportOpen(true)}
-              className="flex-1 sm:flex-none"
             >
               <Sparkles className="h-4 w-4 shrink-0 text-[#E15A2B]" />
-              <span className="sm:hidden">Import</span>
-              <span className="hidden sm:inline">Import from Photo/PDF</span>
+              <span>Import from Photo/PDF</span>
             </Button>
           </div>
         }
         primaryAction={
-          <Button
-            size="sm"
-            variant="brand"
-            onClick={openCreate}
-            className="w-full sm:w-auto"
-          >
+          <Button size="sm" variant="brand" onClick={openCreate}>
             <Plus className="h-4 w-4 shrink-0" />
             Add Menu Item
           </Button>
         }
       />
 
-      {/* Compact Inline Catalog Summary Strip (Clickable Availability Filters) */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* Desktop Inline Catalog Summary Strip (md+, Preserved) */}
+      <div className="hidden md:flex flex-wrap items-center gap-2">
         {(
           [
             { key: "ALL", label: "Total items", count: catalogCounts.total, dot: "bg-[#18181B]" },
@@ -667,7 +720,7 @@ function MenuManagementContent() {
               setPage(1);
             }}
             className={cn(
-              "inline-flex min-h-[var(--touch-target-min)] sm:min-h-[34px] items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer tabular-nums",
+              "inline-flex min-h-[34px] items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer tabular-nums",
               filterAvailability === tab.key
                 ? "border-[#18181B] bg-[#18181B] text-white"
                 : "border-[#E7E2DD] bg-white text-[#57534E] hover:border-stone-300 hover:text-[#18181B]"
@@ -685,41 +738,121 @@ function MenuManagementContent() {
         ))}
       </div>
 
-      {/* Mobile Flipkart/Apple-Style Search + Filter Button (< md) */}
-      <div className="flex items-center gap-2 md:hidden">
-        <div className="relative min-w-0 flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#78716C]" />
-          <Input
-            placeholder="Search dishes..."
-            className="h-10 bg-white pl-9 pr-8"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setPage(1);
-            }}
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => {
-                setSearch("");
+      {/* Mobile Search + Filter + Compact Segmented Availability Strip (< md) */}
+      <div className="space-y-2.5 md:hidden">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#78716C]" />
+            <Input
+              placeholder="Search dishes..."
+              className="bg-white pl-9 pr-9"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
                 setPage(1);
               }}
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#78716C] cursor-pointer"
-              aria-label="Clear search"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setPage(1);
+                }}
+                className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[#78716C] cursor-pointer"
+                aria-label="Clear search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+          <MobileFilterButton
+            activeCount={
+              (filterCategory !== "ALL" ? 1 : 0) +
+              (filterDiet !== "ALL" ? 1 : 0) +
+              (filterAvailability !== "ALL" ? 1 : 0)
+            }
+            onClick={() => setMobileFiltersOpen(true)}
+          />
         </div>
-        <MobileFilterButton
-          activeCount={
-            (filterCategory !== "ALL" ? 1 : 0) +
-            (filterDiet !== "ALL" ? 1 : 0) +
-            (filterAvailability !== "ALL" ? 1 : 0)
-          }
-          onClick={() => setMobileFiltersOpen(true)}
-        />
+
+        {/* Clean 3-Segment Availability Bar */}
+        <div
+          role="tablist"
+          aria-label="Filter by availability"
+          className="grid grid-cols-3 gap-1 rounded-xl border border-[#E7E2DD] bg-white p-1"
+        >
+          {(
+            [
+              { key: "ALL", label: "All", count: catalogCounts.total },
+              { key: "AVAILABLE", label: "Live", count: catalogCounts.available },
+              { key: "UNAVAILABLE", label: "Off", count: catalogCounts.unavailable },
+            ] as const
+          ).map((tab) => {
+            const active = filterAvailability === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  setFilterAvailability(tab.key);
+                  setPage(1);
+                }}
+                className={cn(
+                  "flex min-h-[38px] items-center justify-center gap-1 rounded-lg px-2 text-xs font-semibold transition-colors cursor-pointer tabular-nums",
+                  active
+                    ? "bg-[#18181B] text-white"
+                    : "text-[#57534E] active:bg-[#FAF8F5]"
+                )}
+              >
+                <span>{tab.label}</span>
+                <span className={cn("text-[11px]", active ? "text-stone-300" : "text-[#78716C]")}>
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Active Secondary Filter Pills (Category / Diet) */}
+        {(filterCategory !== "ALL" || filterDiet !== "ALL") && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {filterCategory !== "ALL" && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#E15A2B]/30 bg-[#FDF0E9] px-2.5 py-1 text-[11px] font-semibold text-[#C94A1E]">
+                {activeCategoryLabel}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterCategory("ALL");
+                    setPage(1);
+                  }}
+                  aria-label="Remove category filter"
+                  className="ml-0.5 cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+            {filterDiet !== "ALL" && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#E7E2DD] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#18181B]">
+                {filterDiet === "VEG" ? "Veg" : filterDiet === "NON_VEG" ? "Non-Veg" : "Egg"}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterDiet("ALL");
+                    setPage(1);
+                  }}
+                  aria-label="Remove dietary filter"
+                  className="ml-0.5 cursor-pointer"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Mobile Menu Filter Bottom Sheet */}
@@ -756,7 +889,7 @@ function MenuManagementContent() {
                   setPage(1);
                 }}
                 className={cn(
-                  "min-h-[42px] rounded-xl border px-2 text-xs font-semibold cursor-pointer",
+                  "min-h-[var(--touch-target-min)] rounded-xl border px-2 text-xs font-semibold cursor-pointer",
                   filterAvailability === opt.id
                     ? "border-[#E15A2B] bg-[#FDF0E9] text-[#C94A1E]"
                     : "border-[#E7E2DD] bg-white text-[#57534E]"
@@ -785,7 +918,7 @@ function MenuManagementContent() {
                   setPage(1);
                 }}
                 className={cn(
-                  "flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold cursor-pointer",
+                  "flex min-h-[var(--touch-target-min)] items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-semibold cursor-pointer",
                   filterDiet === d.id
                     ? "border-[#18181B] bg-[#18181B] text-white"
                     : "border-[#E7E2DD] bg-white text-[#57534E]"
@@ -808,7 +941,7 @@ function MenuManagementContent() {
                 setPage(1);
               }}
               className={cn(
-                "min-h-[40px] rounded-xl border px-3 text-xs font-semibold cursor-pointer",
+                "min-h-[var(--touch-target-min)] rounded-xl border px-3 text-xs font-semibold cursor-pointer",
                 filterCategory === "ALL"
                   ? "border-[#E15A2B] bg-[#FDF0E9] text-[#C94A1E]"
                   : "border-[#E7E2DD] bg-white text-[#57534E]"
@@ -825,7 +958,7 @@ function MenuManagementContent() {
                   setPage(1);
                 }}
                 className={cn(
-                  "min-h-[40px] rounded-xl border px-3 text-xs font-semibold cursor-pointer",
+                  "min-h-[var(--touch-target-min)] rounded-xl border px-3 text-xs font-semibold cursor-pointer",
                   filterCategory === cat.id
                     ? "border-[#E15A2B] bg-[#FDF0E9] text-[#C94A1E]"
                     : "border-[#E7E2DD] bg-white text-[#57534E]"
@@ -926,13 +1059,13 @@ function MenuManagementContent() {
 
       {/* Safe Bulk Operations Bar */}
       {selectedIds.size > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E15A2B]/30 bg-[#FDF0E9] px-4 py-2.5 text-xs">
-          <div className="flex items-center gap-2 font-bold text-[#18181B]">
+        <div className="space-y-2.5 rounded-2xl border border-[#18181B]/15 bg-[#18181B] p-3.5 text-xs text-white sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-3 sm:space-y-0 sm:rounded-xl sm:border-[#E15A2B]/30 sm:bg-[#FDF0E9] sm:px-4 sm:py-2.5 sm:text-[#18181B]">
+          <div className="flex items-center justify-between gap-2 font-bold sm:justify-start">
             <span>{selectedIds.size} selected</span>
             <button
               type="button"
               onClick={() => setSelectedIds(new Set())}
-              className="font-semibold text-[#C94A1E] hover:underline cursor-pointer"
+              className="min-h-[36px] px-2 font-semibold text-amber-300 sm:text-[#C94A1E] hover:underline cursor-pointer"
             >
               Clear
             </button>
@@ -949,9 +1082,9 @@ function MenuManagementContent() {
                   `Marked ${selectedIds.size} item(s) Available`
                 )
               }
-              className="h-8 bg-white text-xs"
+              className="flex-1 sm:flex-none sm:h-8 bg-white text-xs text-[#18181B]"
             >
-              Mark available
+              Mark live
             </Button>
             <Button
               type="button"
@@ -964,16 +1097,16 @@ function MenuManagementContent() {
                   `Marked ${selectedIds.size} item(s) Unavailable`
                 )
               }
-              className="h-8 bg-white text-xs"
+              className="flex-1 sm:flex-none sm:h-8 bg-white text-xs text-[#18181B]"
             >
-              Mark unavailable
+              Mark off
             </Button>
-            <div className="flex items-center gap-1">
+            <div className="flex w-full items-center gap-1.5 sm:w-auto">
               <select
                 aria-label="Move selected items to category"
                 value={bulkCategoryId}
                 onChange={(e) => setBulkCategoryId(e.target.value)}
-                className="h-8 rounded-lg border border-[#E7E2DD] bg-white px-2 text-xs text-[#18181B]"
+                className="min-h-[var(--touch-target-min)] sm:min-h-0 sm:h-8 flex-1 sm:flex-none rounded-lg border border-[#E7E2DD] bg-white px-2.5 text-xs text-[#18181B]"
               >
                 <option value="">Move to category...</option>
                 {categories.map((c) => (
@@ -993,7 +1126,7 @@ function MenuManagementContent() {
                     `Moved ${selectedIds.size} item(s) to selected category`
                   )
                 }
-                className="h-8 bg-white text-xs"
+                className="shrink-0 sm:h-8 bg-white text-xs text-[#18181B]"
               >
                 Apply
               </Button>
@@ -1004,10 +1137,10 @@ function MenuManagementContent() {
               variant="destructive"
               disabled={bulkWorking}
               onClick={() => setBulkDeleteConfirmOpen(true)}
-              className="h-8 text-xs"
+              className="w-full sm:w-auto sm:h-8 text-xs"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Delete
+              Delete selected
             </Button>
           </div>
         </div>
@@ -1077,98 +1210,133 @@ function MenuManagementContent() {
         />
       ) : (
         <>
-          {/* Mobile Compact Divided List */}
-          <div className="-mx-4 divide-y divide-[#E7E2DD] border-y border-[#E7E2DD] bg-white md:hidden">
-            {paginatedItems.map((item) => {
+          {/* Mobile Native Dish Catalog (< md, Infinite Scroll) */}
+          <div className="space-y-2.5 md:hidden">
+            {mobileItems.map((item) => {
               const variantCount = Array.isArray(item.variants) ? item.variants.length : 0;
+              const isSelected = selectedIds.has(item.id);
               return (
-                <div key={item.id} className="px-4 py-3.5">
-                  <div className="flex items-start gap-3">
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.has(item.id)}
-                      onChange={() => toggleRowSelect(item.id)}
-                      aria-label={`Select ${item.name}`}
-                      className="mt-1 h-4 w-4 rounded border-[#E7E2DD] accent-[#E15A2B]"
-                    />
-                    {item.imageUrl ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img
-                        src={item.imageUrl}
-                        alt={item.name}
-                        className="h-12 w-12 shrink-0 rounded-lg border border-[#E7E2DD] object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-[#FAF8F5] border border-[#E7E2DD] text-[#78716C]">
-                        <UtensilsCrossed className="h-4 w-4" />
-                      </div>
-                    )}
+                <article
+                  key={item.id}
+                  className={cn(
+                    "min-w-0 rounded-2xl border bg-white p-3.5 transition-colors",
+                    isSelected
+                      ? "border-[#E15A2B]/50 bg-[#FDF0E9]/25"
+                      : "border-[#E7E2DD]"
+                  )}
+                >
+                  {/* Top Row: Thumbnail + Wrapped Title/Meta + Bold Price */}
+                  <div className="flex min-w-0 items-start gap-3">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(item)}
+                      className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl border border-[#E7E2DD] bg-[#FAF8F5] active:scale-95 transition-transform cursor-pointer"
+                      aria-label={`Edit ${item.name}`}
+                    >
+                      {item.imageUrl ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={item.imageUrl}
+                          alt={item.name}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-full w-full items-center justify-center text-[#78716C]">
+                          <UtensilsCrossed className="h-5 w-5" />
+                        </span>
+                      )}
+                    </button>
 
-                    <div className="min-w-0 flex-1">
+                    <button
+                      type="button"
+                      onClick={() => openEdit(item)}
+                      className="min-w-0 flex-1 text-left cursor-pointer"
+                    >
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-1.5">
-                          <DietaryIndicator type={item.dietaryType} />
-                          <p className="truncate text-sm font-semibold text-[#18181B]">
+                        <div className="flex min-w-0 items-start gap-1.5">
+                          <span className="mt-1 shrink-0">
+                            <DietaryIndicator type={item.dietaryType} />
+                          </span>
+                          <h3 className="min-w-0 line-clamp-2 break-words text-[15px] font-semibold leading-snug text-[#18181B]">
                             {item.name}
-                          </p>
+                          </h3>
                         </div>
-                        <span className="shrink-0 text-sm font-bold text-[#18181B] tabular-nums">
+                        <span className="shrink-0 text-[15px] font-bold text-[#18181B] tabular-nums">
                           {formatItemPriceDisplay(item, currency)}
                         </span>
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-[#78716C]">
+
+                      <p className="mt-1 truncate text-xs text-[#78716C]">
                         {item.category?.name || "Uncategorized"}
                         {variantCount > 0 ? ` · ${variantCount} portions` : ""}
                       </p>
+                    </button>
+                  </div>
 
-                      <div className="mt-2.5 flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <Switch
-                            checked={item.isAvailable}
-                            onCheckedChange={() => toggleAvailability(item)}
-                          />
-                          <span
-                            className={cn(
-                              "text-xs font-semibold",
-                              item.isAvailable ? "text-[#059669]" : "text-[#78716C]"
-                            )}
-                          >
-                            {item.isAvailable ? "Available" : "Unavailable"}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-0.5">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-9 w-9"
-                            onClick={() => openEdit(item)}
-                            title="Edit dish"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-9 w-9"
-                            onClick={() => handleDuplicate(item)}
-                            title="Duplicate dish"
-                          >
-                            <Copy className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-9 w-9"
-                            onClick={() => setDeleteTarget(item)}
-                            title="Delete dish"
-                          >
-                            <Trash2 className="h-4 w-4 text-[#DC2626]" />
-                          </Button>
-                        </div>
+                  {/* Bottom Control Row: Select + Availability Switch + Clear Actions */}
+                  <div className="mt-3 flex min-w-0 items-center justify-between gap-2 border-t border-[#F2EFEA] pt-2.5">
+                    <div className="flex items-center gap-3">
+                      <label className="flex min-h-[36px] items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => toggleRowSelect(item.id)}
+                          aria-label={`Select ${item.name}`}
+                          className="h-4 w-4 rounded border-[#E7E2DD] accent-[#E15A2B]"
+                        />
+                        <span className="sr-only">Select</span>
+                      </label>
+
+                      <div className="flex items-center gap-2">
+                        <Switch
+                          checked={item.isAvailable}
+                          onCheckedChange={() => toggleAvailability(item)}
+                          aria-label={`Toggle availability for ${item.name}`}
+                        />
+                        <span
+                          className={cn(
+                            "text-xs font-semibold",
+                            item.isAvailable ? "text-[#059669]" : "text-[#78716C]"
+                          )}
+                        >
+                          {item.isAvailable ? "Live" : "Off"}
+                        </span>
                       </div>
                     </div>
+
+                    <div className="flex shrink-0 items-center gap-1">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => openEdit(item)}
+                        className="h-9 min-h-[40px] rounded-lg px-2.5 text-xs font-semibold"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        <span>Edit</span>
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="min-h-[40px] min-w-[40px] rounded-lg"
+                        onClick={() => handleDuplicate(item)}
+                        aria-label={`Duplicate ${item.name}`}
+                        title="Duplicate dish"
+                      >
+                        <Copy className="h-4 w-4 text-[#57534E]" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="min-h-[40px] min-w-[40px] rounded-lg"
+                        onClick={() => setDeleteTarget(item)}
+                        aria-label={`Delete ${item.name}`}
+                        title="Delete dish"
+                      >
+                        <Trash2 className="h-4 w-4 text-[#DC2626]" />
+                      </Button>
+                    </div>
                   </div>
-                </div>
+                </article>
               );
             })}
           </div>
@@ -1332,9 +1500,18 @@ function MenuManagementContent() {
             </CardContent>
           </Card>
 
-          {/* Pagination Footer (Scales cleanly to 500+ dishes) */}
+          {/* Mobile Infinite Scroll Sentinel (< md) */}
+          <InfiniteScrollSentinel
+            hasMore={mobileVisibleCount < filteredItems.length}
+            onLoadMore={() => setMobileVisibleCount((n) => n + PAGE_SIZE)}
+            loadedCount={mobileItems.length}
+            totalCount={filteredItems.length}
+            itemLabel="dishes"
+          />
+
+          {/* Desktop Pagination Footer (md+, Scales cleanly to 500+ dishes) */}
           {totalPages > 1 && (
-            <div className="flex items-center justify-between rounded-xl border border-[#E7E2DD] bg-white px-4 py-2.5 text-xs text-[#57534E]">
+            <div className="hidden md:flex items-center justify-between rounded-xl border border-[#E7E2DD] bg-white px-4 py-2.5 text-xs text-[#57534E]">
               <span className="tabular-nums">
                 Showing {pageStart + 1}–{Math.min(pageStart + PAGE_SIZE, filteredItems.length)} of{" "}
                 {filteredItems.length} dishes

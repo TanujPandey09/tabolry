@@ -55,25 +55,25 @@ export default function ContactPage() {
     <div className="flex min-h-screen flex-col bg-[#FAF8F5] text-stone-900 antialiased">
       <SiteHeader />
 
-      <main className="flex-1">
-        <section className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-          <div className="grid items-start gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14">
-            <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-brand">
+      <main className="min-w-0 flex-1">
+        <section className="mx-auto w-full max-w-[1280px] px-4 py-8 sm:px-6 sm:py-14 lg:px-8">
+          <div className="grid min-w-0 items-start gap-8 sm:gap-10 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14">
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#E15A2B]">
                 Contact &amp; support
               </p>
-              <h1 className="mt-3 max-w-xl text-4xl font-bold tracking-tight text-stone-950 sm:text-5xl">
+              <h1 className="mt-2.5 max-w-xl text-[length:var(--text-marketing-h2)] font-semibold leading-[1.06] tracking-[-0.035em] text-[#18181B]">
                 Talk to a person.
               </h1>
-              <p className="mt-4 max-w-xl text-base leading-7 text-stone-600">
+              <p className="mt-3.5 max-w-xl text-[15px] leading-[1.65] text-[#57534E] sm:mt-4 sm:text-base sm:leading-7">
                 No ticket maze. Tell us what you are setting up or what is blocking service, and we
                 will route it to the right person on the Tablory team.
               </p>
 
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <div className="mt-6 flex flex-col gap-2.5 sm:mt-8 sm:flex-row sm:gap-3">
                 <a
                   href="mailto:tanujp09@gmail.com?subject=Tablory%20support"
-                  className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm font-bold text-white transition-colors hover:bg-brand-hover"
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#E15A2B] px-6 text-sm font-bold text-white transition-colors hover:bg-[#C94A1E]"
                 >
                   Email support
                   <ArrowRight className="h-4 w-4" />
@@ -81,7 +81,7 @@ export default function ContactPage() {
                 <TrackedTrialLink
                   href="/register"
                   eventParams={{ placement: "contact_hero" }}
-                  className="inline-flex h-11 items-center justify-center rounded-xl border border-stone-300 bg-white px-5 text-sm font-semibold text-stone-800 transition-colors hover:bg-stone-50"
+                  className="inline-flex h-12 items-center justify-center rounded-full border border-stone-300 bg-white px-6 text-sm font-semibold text-[#18181B] transition-colors hover:bg-stone-50"
                 >
                   Start 14-day trial
                 </TrackedTrialLink>
@@ -131,12 +131,12 @@ export default function ContactPage() {
                   </dd>
                   <dd className="mt-0.5">
                     <a
-                      href="https://tanujbuilds.site/agency"
+                      href="https://www.instagram.com/nova_stackhq"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-sm text-stone-500 underline underline-offset-2 hover:text-stone-900"
+                      className="text-sm text-[#57534E] underline underline-offset-2 hover:text-[#E15A2B]"
                     >
-                      Studio portfolio
+                      Instagram @nova_stackhq
                     </a>
                   </dd>
                 </div>
@@ -177,21 +177,21 @@ export default function ContactPage() {
           </div>
         </section>
 
-        <section className="border-y border-stone-200/80 bg-white">
-          <div className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 sm:py-12 lg:px-8">
-            <div className="grid gap-8 md:grid-cols-3 md:gap-0 md:divide-x md:divide-stone-100">
+        <section className="border-y border-[#E7E2DD] bg-white">
+          <div className="mx-auto w-full max-w-[1280px] px-4 py-9 sm:px-6 sm:py-12 lg:px-8">
+            <div className="grid min-w-0 gap-6 md:grid-cols-3 md:gap-0 md:divide-x md:divide-stone-100">
               {SUPPORT_LANES.map((lane) => {
                 const Icon = lane.icon;
                 return (
-                  <div key={lane.title} className="md:px-7 md:first:pl-0 md:last:pr-0">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand/10 text-brand">
+                  <div key={lane.title} className="min-w-0 md:px-7 md:first:pl-0 md:last:pr-0">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#FDF0E9] text-[#E15A2B]">
                       <Icon className="h-4 w-4" />
                     </div>
-                    <h2 className="mt-3 text-sm font-bold text-stone-950">{lane.title}</h2>
-                    <p className="mt-1.5 text-sm leading-6 text-stone-600">{lane.description}</p>
+                    <h2 className="mt-3 text-sm font-bold text-[#18181B]">{lane.title}</h2>
+                    <p className="mt-1.5 text-sm leading-6 text-[#57534E]">{lane.description}</p>
                     <a
                       href={`mailto:tanujp09@gmail.com?subject=${encodeURIComponent(lane.subject)}`}
-                      className="mt-3 inline-flex min-h-10 items-center gap-1.5 text-xs font-bold text-brand underline-offset-4 hover:underline"
+                      className="mt-2 inline-flex min-h-[var(--touch-target-min)] items-center gap-1.5 text-xs font-bold text-[#E15A2B] underline-offset-4 hover:underline"
                     >
                       {lane.subject}
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -203,8 +203,8 @@ export default function ContactPage() {
           </div>
         </section>
 
-        <section className="mx-auto w-full max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-          <div className="rounded-2xl bg-stone-950 px-5 py-8 text-white sm:px-8 lg:flex lg:items-end lg:justify-between lg:gap-10 lg:px-10 lg:py-10">
+        <section className="mx-auto w-full max-w-[1280px] px-4 py-9 sm:px-6 sm:py-14 lg:px-8">
+          <div className="rounded-2xl bg-[#18181B] px-5 py-8 text-white sm:px-8 lg:flex lg:items-end lg:justify-between lg:gap-10 lg:px-10 lg:py-10">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-amber-300">
                 Ready when you are

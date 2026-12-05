@@ -114,64 +114,110 @@ export default function AnalyticsPage() {
       {/* Sales & Order Performance (Ordering mode only) */}
       {!isViewOnly && data.sales && (
         <section className="space-y-4">
-          <h2 className="text-base font-semibold text-[#18181B]">
+          <h2 className="hidden lg:block text-base font-semibold text-[#18181B]">
             Sales &amp; order performance (Last {days} days)
           </h2>
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+
+          {/* Mobile & Tablet Obsidian Financial Anchor (< lg, matches Stage C.0 native visual language) */}
+          <div className="space-y-3 lg:hidden">
+            <div className="min-w-0 rounded-2xl bg-[#18181B] p-4 min-[360px]:p-5 text-white">
+              <p className="text-xs font-medium text-stone-400">
+                Collected sales · Last {days}d
+              </p>
+              <p className="mt-1.5 text-[clamp(1.875rem,7vw,2.25rem)] font-bold leading-[1.1] tracking-tight text-white tabular-nums break-words">
+                {formatCurrency(data.sales.collectedSales)}
+              </p>
+              <p className="mt-1 text-xs text-stone-400 tabular-nums">
+                {data.sales.paidOrdersCount.toLocaleString("en-IN")} confirmed paid{" "}
+                {data.sales.paidOrdersCount === 1 ? "order" : "orders"}
+              </p>
+              <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/10 pt-3.5">
+                <div className="min-w-0">
+                  <p className="truncate text-[11px] font-medium text-stone-400">Digital orders</p>
+                  <p className="mt-0.5 text-xl font-bold text-white tabular-nums">
+                    {data.sales.digitalOrdersCount.toLocaleString("en-IN")}
+                  </p>
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-[11px] font-medium text-stone-400">Avg. paid order</p>
+                  <p className="mt-0.5 text-xl font-bold text-white tabular-nums break-words">
+                    {data.sales.paidOrdersCount > 0
+                      ? formatCurrency(data.sales.averageOrderValue)
+                      : "—"}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E7E2DD] bg-white px-4 py-3.5">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[#57534E]">QR scans · Last {days}d</p>
+                <p className="mt-0.5 text-xs text-[#78716C] tabular-nums">
+                  {data.summary.totalScans.toLocaleString("en-IN")} all-time scans
+                </p>
+              </div>
+              <p className="shrink-0 text-2xl font-bold text-[#18181B] tabular-nums">
+                {data.summary.periodScans.toLocaleString("en-IN")}
+              </p>
+            </div>
+          </div>
+
+          {/* Desktop 4-Card KPI Strip (lg+, Preserved) */}
+          <div className="hidden lg:grid grid-cols-4 gap-4">
             <Card>
-              <CardContent className="p-3.5 sm:p-5">
+              <CardContent className="p-5">
                 <div className="flex items-center justify-between text-xs font-medium text-[#78716C]">
                   <span>Collected sales</span>
                   <Receipt className="h-4 w-4 text-[#059669]" />
                 </div>
-                <p className="mt-1.5 text-xl font-bold text-[#18181B] tabular-nums sm:mt-2 sm:text-3xl">
+                <p className="mt-2 text-3xl font-bold text-[#18181B] tabular-nums">
                   {formatCurrency(data.sales.collectedSales)}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#78716C] sm:mt-1 sm:text-xs">
+                <p className="mt-1 text-xs text-[#78716C]">
                   Confirmed paid orders
                 </p>
               </CardContent>
             </Card>
             <Card>
-              <CardContent className="p-3.5 sm:p-5">
+              <CardContent className="p-5">
                 <div className="flex items-center justify-between text-xs font-medium text-[#78716C]">
                   <span>Digital orders</span>
                   <ShoppingBag className="h-4 w-4 text-[#E15A2B]" />
                 </div>
-                <p className="mt-1.5 text-xl font-bold text-[#18181B] tabular-nums sm:mt-2 sm:text-3xl">
+                <p className="mt-2 text-3xl font-bold text-[#18181B] tabular-nums">
                   {data.sales.digitalOrdersCount.toLocaleString("en-IN")}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#78716C] sm:mt-1 sm:text-xs">
+                <p className="mt-1 text-xs text-[#78716C]">
                   {data.sales.paidOrdersCount} paid
                 </p>
               </CardContent>
             </Card>
             <Card>
-              <CardContent className="p-3.5 sm:p-5">
+              <CardContent className="p-5">
                 <div className="flex items-center justify-between text-xs font-medium text-[#78716C]">
                   <span>Avg. paid order</span>
                   <TrendingUp className="h-4 w-4 text-[#78716C]" />
                 </div>
-                <p className="mt-1.5 text-xl font-bold text-[#18181B] tabular-nums sm:mt-2 sm:text-3xl">
+                <p className="mt-2 text-3xl font-bold text-[#18181B] tabular-nums">
                   {data.sales.paidOrdersCount > 0
                     ? formatCurrency(data.sales.averageOrderValue)
                     : "—"}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#78716C] sm:mt-1 sm:text-xs">
+                <p className="mt-1 text-xs text-[#78716C]">
                   Sales ÷ paid orders
                 </p>
               </CardContent>
             </Card>
             <Card>
-              <CardContent className="p-3.5 sm:p-5">
+              <CardContent className="p-5">
                 <div className="flex items-center justify-between text-xs font-medium text-[#78716C]">
                   <span>QR scans ({days}d)</span>
                   <ScanLine className="h-4 w-4 text-[#78716C]" />
                 </div>
-                <p className="mt-1.5 text-xl font-bold text-[#18181B] tabular-nums sm:mt-2 sm:text-3xl">
+                <p className="mt-2 text-3xl font-bold text-[#18181B] tabular-nums">
                   {data.summary.periodScans.toLocaleString("en-IN")}
                 </p>
-                <p className="mt-0.5 text-[11px] text-[#78716C] sm:mt-1 sm:text-xs">
+                <p className="mt-1 text-xs text-[#78716C]">
                   {data.summary.totalScans.toLocaleString("en-IN")} all-time
                 </p>
               </CardContent>

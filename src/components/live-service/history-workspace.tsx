@@ -17,6 +17,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { MobileFilterButton, MobileFilterSheet } from "@/components/ui/mobile-filter-sheet";
+import { InfiniteScrollSentinel } from "@/components/ui/infinite-scroll-sentinel";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import {
   Dialog,
   DialogContent,
@@ -89,7 +91,7 @@ export function HistoryWorkspace({
   const [fromDate, setFromDate] = React.useState("");
   const [toDate, setToDate] = React.useState("");
   const [searchInput, setSearchInput] = React.useState("");
-  const [debouncedQuery, setDebouncedQuery] = React.useState("");
+  const debouncedQuery = useDebouncedValue(searchInput.trim(), 250);
   const [channel, setChannel] = React.useState<"ALL" | "DINE_IN" | "TAKEAWAY" | "ROOM_DELIVERY">("ALL");
   const [paymentMethod, setPaymentMethod] = React.useState<"ALL" | "CASH_AT_COUNTER" | "UPI_ONLINE" | "CARD">("ALL");
   const [txStatus, setTxStatus] = React.useState<"ALL" | "SETTLED" | "CANCELLED">("ALL");
@@ -97,22 +99,30 @@ export function HistoryWorkspace({
   const [page, setPage] = React.useState(1);
 
   const [loading, setLoading] = React.useState(true);
+  const [loadingMore, setLoadingMore] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [data, setData] = React.useState<HistoryApiResponse | null>(null);
+  const [mobileTransactions, setMobileTransactions] = React.useState<HistoryTransactionPayload[]>([]);
 
   const [selectedTx, setSelectedTx] = React.useState<HistoryTransactionPayload | null>(null);
   const [receiptPreview, setReceiptPreview] = React.useState<PrintableReceiptData | null>(null);
 
   React.useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedQuery(searchInput.trim());
-      setPage(1);
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [searchInput]);
+    setPage(1);
+  }, [debouncedQuery]);
+
+  const abortRef = React.useRef<AbortController | null>(null);
 
   const loadHistory = React.useCallback(async () => {
-    setLoading(true);
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    if (page === 1) {
+      setLoading(true);
+    } else {
+      setLoadingMore(true);
+    }
     setError(null);
     try {
       const params = new URLSearchParams({
@@ -130,19 +140,32 @@ export function HistoryWorkspace({
 
       const res = await fetch(`/api/table-sessions?${params.toString()}`, {
         cache: "no-store",
+        signal: controller.signal,
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error || "Failed to load transaction history");
-      setData(json as HistoryApiResponse);
+      const payload = json as HistoryApiResponse;
+      setData(payload);
+      setMobileTransactions((prev) => {
+        if (page === 1) return payload.transactions;
+        const existingKeys = new Set(prev.map((t) => `${t.kind}-${t.id}`));
+        const appended = payload.transactions.filter((t) => !existingKeys.has(`${t.kind}-${t.id}`));
+        return [...prev, ...appended];
+      });
     } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
       setError(err instanceof Error ? err.message : "Could not load history");
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) {
+        setLoading(false);
+        setLoadingMore(false);
+      }
     }
   }, [preset, fromDate, toDate, channel, paymentMethod, txStatus, page, debouncedQuery]);
 
   React.useEffect(() => {
     void loadHistory();
+    return () => abortRef.current?.abort();
   }, [loadHistory, refreshSignal]);
 
   function buildTransactionReceipt(tx: HistoryTransactionPayload): PrintableReceiptData {
@@ -645,9 +668,9 @@ export function HistoryWorkspace({
               </table>
             </div>
 
-            {/* Mobile Cards */}
+            {/* Mobile Cards (Server-Side Infinite Scroll) */}
             <ul className="divide-y divide-[#E7E2DD] md:hidden">
-              {data.transactions.map((tx) => (
+              {mobileTransactions.map((tx) => (
                 <li key={`${tx.kind}-${tx.id}`} className="p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -687,9 +710,19 @@ export function HistoryWorkspace({
               ))}
             </ul>
 
-            {/* Server-side Pagination */}
+            {/* Mobile Server-Side Infinite Scroll (< md) */}
+            <InfiniteScrollSentinel
+              hasMore={page < data.pagination.totalPages}
+              isLoading={loadingMore}
+              onLoadMore={() => setPage((p) => (p < data.pagination.totalPages ? p + 1 : p))}
+              loadedCount={mobileTransactions.length}
+              totalCount={data.pagination.total}
+              itemLabel="transactions"
+            />
+
+            {/* Desktop Server-side Pagination (md+) */}
             {data.pagination.totalPages > 1 && (
-              <div className="flex items-center justify-between border-t border-[#E7E2DD] bg-[#FAF8F5] px-4 py-3 text-xs text-[#57534E]">
+              <div className="hidden md:flex items-center justify-between border-t border-[#E7E2DD] bg-[#FAF8F5] px-4 py-3 text-xs text-[#57534E]">
                 <span className="tabular-nums">
                   Page {data.pagination.page} of {data.pagination.totalPages} ·{" "}
                   {data.pagination.total} transactions
