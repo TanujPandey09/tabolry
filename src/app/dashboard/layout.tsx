@@ -3,16 +3,16 @@ import { getDashboardLayoutContext } from "@/lib/tenant";
 import { DashboardShell, type NavItem } from "@/components/layout/dashboard-shell";
 
 const OWNER_NAV: NavItem[] = [
-  { href: "/dashboard", label: "Dashboard", icon: "LayoutDashboard" },
-  { href: "/dashboard/orders", label: "Live Orders", icon: "ShoppingBag" },
-  { href: "/dashboard/profile", label: "Restaurant Profile", icon: "Store" },
-  { href: "/dashboard/categories", label: "Menu Categories", icon: "FolderTree" },
-  { href: "/dashboard/menu", label: "Menu Management", icon: "UtensilsCrossed" },
-  { href: "/dashboard/tables", label: "Tables & QR Codes", icon: "Table2" },
-  { href: "/dashboard/appearance", label: "Menu Appearance", icon: "Palette" },
-  { href: "/dashboard/analytics", label: "Scan Analytics", icon: "BarChart3" },
-  { href: "/dashboard/billing", label: "Billing", icon: "CreditCard" },
-  { href: "/dashboard/settings", label: "Settings", icon: "Settings" },
+  { href: "/dashboard", label: "Overview", icon: "LayoutDashboard", group: "Workspace" },
+  { href: "/dashboard/orders", label: "Live Orders", icon: "ShoppingBag", group: "Workspace" },
+  { href: "/dashboard/menu", label: "Menu Management", icon: "UtensilsCrossed", group: "Menu & Service" },
+  { href: "/dashboard/categories", label: "Menu Categories", icon: "FolderTree", group: "Menu & Service" },
+  { href: "/dashboard/tables", label: "Tables & QR Codes", icon: "Table2", group: "Menu & Service" },
+  { href: "/dashboard/appearance", label: "Menu Appearance", icon: "Palette", group: "Menu & Service" },
+  { href: "/dashboard/analytics", label: "Analytics", icon: "BarChart3", group: "Insights" },
+  { href: "/dashboard/profile", label: "Restaurant Profile", icon: "Store", group: "Management" },
+  { href: "/dashboard/billing", label: "Billing", icon: "CreditCard", group: "Management" },
+  { href: "/dashboard/settings", label: "Settings", icon: "Settings", group: "Management" },
 ];
 
 export default async function DashboardLayout({
@@ -40,6 +40,8 @@ export default async function DashboardLayout({
     <DashboardShell
       brandTitle={rest.name}
       brandBadge="Restaurant"
+      brandLogoUrl={rest.logoUrl}
+      orderingEnabled={rest.menuMode === "ORDERING"}
       navItems={OWNER_NAV}
       userName={user.name}
       userEmail={user.email}
@@ -50,6 +52,9 @@ export default async function DashboardLayout({
         name: rest.name,
         slug: rest.slug,
         currency: rest.currency,
+        timezone: rest.timezone,
+        phone: rest.phone,
+        address: rest.address,
         isPublished: rest.isPublished,
       }}
     >

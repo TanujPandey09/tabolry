@@ -13,167 +13,156 @@ export function PricingCalculator() {
   const [orders, setOrders] = React.useState(500);
 
   const estimate = calculatePayPerUseEstimate(tables, orders);
-  const standardMonthly = BILLING_CONFIG.standard.monthlyPrice;
+  const standardPreTax = BILLING_CONFIG.standard.monthlyPrice;
+  const standardTotalWithTax = Math.round(
+    (standardPreTax * (1 + BILLING_CONFIG.payPerUse.taxPercent / 100) + Number.EPSILON) * 100
+  ) / 100;
   const paygPreTax = estimate.billableSubtotal;
-  const standardCheaper = standardMonthly < paygPreTax;
-  const samePrice = standardMonthly === paygPreTax;
+  const diffPreTax = Math.abs(standardPreTax - paygPreTax);
+  const standardCheaper = standardPreTax < paygPreTax;
+  const samePrice = standardPreTax === paygPreTax;
+  const exceedsStandardIncluded =
+    tables > BILLING_CONFIG.standard.includedTables ||
+    orders > BILLING_CONFIG.standard.includedCompletedOrders;
 
   return (
-    <div className="mx-auto max-w-5xl overflow-hidden rounded-xl border border-stone-200 bg-[#FAF8F5]">
-      <div className="border-b border-stone-200 bg-white px-4 py-4 sm:px-6">
-        <h3 className="text-base font-bold text-stone-950 sm:text-lg">
-          Estimate your monthly bill
-        </h3>
-        <p className="mt-1 text-xs leading-5 text-stone-500 sm:text-sm">
-          Move the sliders to see how Pay Per Use compares with the standard
-          subscription.
-        </p>
-      </div>
-
-      <div className="grid gap-5 p-4 sm:p-6 md:grid-cols-[1fr_300px]">
-        <div className="space-y-5">
-          <div>
-            <div className="flex items-center justify-between gap-3">
-              <label
-                htmlFor="pricing-tables"
-                className="text-sm font-semibold text-stone-800"
-              >
-                Active tables
-              </label>
-              <span className="rounded-md border border-stone-200 bg-white px-2.5 py-1 text-sm font-bold tabular-nums text-stone-900">
-                {tables}
-              </span>
-            </div>
+    <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
+      {/* Compact Sliders */}
+      <div className="space-y-5 lg:col-span-5">
+        <div>
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="pricing-tables" className="text-sm font-semibold text-[#18181B]">
+              Active tables
+            </label>
             <input
-              id="pricing-tables"
-              type="range"
+              type="number"
+              inputMode="numeric"
+              aria-label="Active tables count"
               min={1}
               max={60}
-              step={1}
               value={tables}
-              onChange={(event) =>
-                setTables(clamp(Number(event.target.value), 1, 60))
-              }
-              className="mt-3 h-2 w-full cursor-pointer accent-[#E15A2B]"
+              onChange={(event) => setTables(clamp(Number(event.target.value), 1, 60))}
+              className="h-9 w-20 rounded-lg border border-stone-200 bg-white px-2.5 text-right text-sm font-bold tabular-nums text-[#18181B] focus:border-[#E15A2B] focus:outline-none"
             />
-            <div className="mt-1 flex justify-between text-[11px] text-stone-500">
-              <span>1 table</span>
-              <span>60 tables</span>
-            </div>
           </div>
+          <input
+            id="pricing-tables"
+            type="range"
+            min={1}
+            max={60}
+            step={1}
+            value={tables}
+            onChange={(event) => setTables(clamp(Number(event.target.value), 1, 60))}
+            className="mt-2 h-3 w-full cursor-pointer py-2 accent-[#E15A2B]"
+          />
+          <div className="mt-1 flex justify-between text-xs text-stone-500">
+            <span>1 table</span>
+            <span>60 tables</span>
+          </div>
+        </div>
 
-          <div>
-            <div className="flex items-center justify-between gap-3">
-              <label
-                htmlFor="pricing-orders"
-                className="text-sm font-semibold text-stone-800"
-              >
-                Completed digital orders / month
-              </label>
-              <span className="rounded-md border border-stone-200 bg-white px-2.5 py-1 text-sm font-bold tabular-nums text-stone-900">
-                {orders.toLocaleString("en-IN")}
-              </span>
-            </div>
+        <div>
+          <div className="flex items-center justify-between gap-3">
+            <label htmlFor="pricing-orders" className="text-sm font-semibold text-[#18181B]">
+              Completed digital orders / month
+            </label>
             <input
-              id="pricing-orders"
-              type="range"
+              type="number"
+              inputMode="numeric"
+              aria-label="Completed digital orders per month"
               min={0}
               max={3000}
               step={50}
               value={orders}
-              onChange={(event) =>
-                setOrders(clamp(Number(event.target.value), 0, 3000))
-              }
-              className="mt-3 h-2 w-full cursor-pointer accent-[#E15A2B]"
+              onChange={(event) => setOrders(clamp(Number(event.target.value), 0, 3000))}
+              className="h-9 w-24 rounded-lg border border-stone-200 bg-white px-2.5 text-right text-sm font-bold tabular-nums text-[#18181B] focus:border-[#E15A2B] focus:outline-none"
             />
-            <div className="mt-1 flex justify-between text-[11px] text-stone-500">
-              <span>0 orders</span>
-              <span>3,000 orders</span>
-            </div>
           </div>
-
-          <div className="rounded-lg border border-stone-200 bg-white p-3 text-xs leading-5 text-stone-600">
-            Pay Per Use includes free menus, QR codes, and menu items. Only
-            active tables and completed digital orders are billed. Cancelled or
-            unpaid orders are not charged.
+          <input
+            id="pricing-orders"
+            type="range"
+            min={0}
+            max={3000}
+            step={50}
+            value={orders}
+            onChange={(event) => setOrders(clamp(Number(event.target.value), 0, 3000))}
+            className="mt-2 h-3 w-full cursor-pointer py-2 accent-[#E15A2B]"
+          />
+          <div className="mt-1 flex justify-between text-xs text-stone-500">
+            <span>0 orders</span>
+            <span>3,000 orders</span>
           </div>
         </div>
+      </div>
 
-        <div className="rounded-xl border border-[#E15A2B]/20 bg-white p-4">
-          <p className="text-xs font-bold uppercase tracking-wide text-[#C94A1E]">
-            Pay Per Use estimate
-          </p>
-          <div className="mt-2 flex items-end gap-1">
-            <span className="text-3xl font-black tracking-tight text-stone-950 tabular-nums">
-              {formatCurrency(estimate.total)}
-            </span>
-            <span className="pb-1 text-xs text-stone-500">/ month</span>
-          </div>
-          <p className="mt-1 text-[11px] text-stone-500">
-            Includes {estimate.taxPercent}% GST. The comparison below uses pre-tax amounts.
-          </p>
-
-          <dl className="mt-4 space-y-2 border-t border-stone-100 pt-4 text-xs">
-            <div className="flex justify-between gap-3">
-              <dt className="text-stone-500">Tables</dt>
-              <dd className="font-semibold text-stone-900">
-                {formatCurrency(estimate.tableCharge)}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-stone-500">Completed orders</dt>
-              <dd className="font-semibold text-stone-900">
-                {formatCurrency(estimate.orderCharge)}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-stone-500">
-                Subtotal
-                {estimate.minimumApplied ? " (minimum applied)" : ""}
-              </dt>
-              <dd className="font-semibold text-stone-900">
-                {formatCurrency(estimate.billableSubtotal)}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-stone-500">Tax</dt>
-              <dd className="font-semibold text-stone-900">
-                {formatCurrency(estimate.taxAmount)}
-              </dd>
-            </div>
-          </dl>
-
-          <div className="mt-4 rounded-lg bg-stone-50 p-3 text-xs leading-5 text-stone-600">
-            {samePrice ? (
-              <>
-                At this usage, the Standard subscription and Pay Per Use both cost{" "}
-                <strong className="text-stone-900">
-                  {formatCurrency(standardMonthly)}
-                </strong>{" "}
-                before tax.
-              </>
-            ) : standardCheaper ? (
-              <>
-                The Standard subscription at{" "}
-                <strong className="text-stone-900">
-                  {formatCurrency(standardMonthly)}
-                </strong>{" "}
-                per month is cheaper than{" "}
-                <strong className="text-stone-900">{formatCurrency(paygPreTax)}</strong> of
-                Pay Per Use billing before tax.
-              </>
-            ) : (
-              <>
-                Pay Per Use costs{" "}
-                <strong className="text-stone-900">{formatCurrency(paygPreTax)}</strong> before
-                tax, less than the{" "}
-                <strong className="text-stone-900">
-                  {formatCurrency(standardMonthly)}
-                </strong>{" "}
-                Standard subscription for this usage.
-              </>
+      {/* Side-by-Side Both Plan Estimates & Cost Difference */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
+        <div
+          className={`rounded-xl border p-4 ${
+            standardCheaper && !exceedsStandardIncluded
+              ? "border-[#18181B]/30 bg-white"
+              : "border-stone-200 bg-white"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-stone-500">Standard</p>
+            {standardCheaper && !exceedsStandardIncluded && (
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                Save {formatCurrency(diffPreTax)}/mo
+              </span>
             )}
           </div>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <span className="text-2xl font-extrabold text-[#18181B] tabular-nums">
+              {formatCurrency(standardPreTax)}
+            </span>
+            <span className="text-xs text-stone-500">/ mo + {estimate.taxPercent}% GST</span>
+          </div>
+          <p className="mt-1 text-xs text-stone-500 tabular-nums">
+            {formatCurrency(standardTotalWithTax)} incl. GST · includes{" "}
+            {BILLING_CONFIG.standard.includedTables} tables &amp;{" "}
+            {BILLING_CONFIG.standard.includedCompletedOrders} orders
+          </p>
+          {exceedsStandardIncluded && (
+            <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-medium text-amber-900">
+              Above Standard included usage ({BILLING_CONFIG.standard.includedTables} tables /{" "}
+              {BILLING_CONFIG.standard.includedCompletedOrders} orders). Pay Per Use scales
+              automatically.
+            </p>
+          )}
+        </div>
+
+        <div
+          className={`rounded-xl border p-4 ${
+            !standardCheaper || exceedsStandardIncluded
+              ? "border-[#E15A2B]/40 bg-white"
+              : "border-stone-200 bg-white"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-bold uppercase tracking-wider text-[#C94A1E]">Pay Per Use</p>
+            {!standardCheaper && !samePrice && (
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                Save {formatCurrency(diffPreTax)}/mo
+              </span>
+            )}
+            {samePrice && (
+              <span className="rounded-full bg-stone-100 px-2 py-0.5 text-[11px] font-bold text-stone-700">
+                Same cost
+              </span>
+            )}
+          </div>
+          <div className="mt-2 flex items-baseline gap-1.5">
+            <span className="text-2xl font-extrabold text-[#18181B] tabular-nums">
+              {formatCurrency(paygPreTax)}
+            </span>
+            <span className="text-xs text-stone-500">/ mo + {estimate.taxPercent}% GST</span>
+          </div>
+          <p className="mt-1 text-xs text-stone-500 tabular-nums">
+            {formatCurrency(estimate.total)} incl. GST · {formatCurrency(estimate.tableCharge)} tables
+            + {formatCurrency(estimate.orderCharge)} orders
+            {estimate.minimumApplied ? ` (₹${BILLING_CONFIG.payPerUse.minimumMonthly} min)` : ""}
+          </p>
         </div>
       </div>
     </div>

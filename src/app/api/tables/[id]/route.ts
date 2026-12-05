@@ -79,11 +79,58 @@ export async function DELETE(
       throw new ApiError(404, "Table not found.", "NOT_FOUND");
     }
 
+    // 1. Block deletion if an active dining session is currently open on this table
+    const activeSession = await prisma.tableSession.findFirst({
+      where: {
+        restaurantId: ctx.restaurant.id,
+        tableId: existing.id,
+        status: "ACTIVE",
+      },
+      select: { id: true },
+    });
+
+    if (activeSession) {
+      throw new ApiError(
+        409,
+        `Table ${existing.tableNumber} has an active dining session. Settle and close it in Live Service before removing this table.`,
+        "TABLE_HAS_ACTIVE_SESSION"
+      );
+    }
+
+    // 2. Preserve historical dining sessions & orders by archiving instead of cascade-deleting
+    const [sessionCount, orderCount] = await Promise.all([
+      prisma.tableSession.count({
+        where: { restaurantId: ctx.restaurant.id, tableId: existing.id },
+      }),
+      prisma.order.count({
+        where: { restaurantId: ctx.restaurant.id, tableId: existing.id },
+      }),
+    ]);
+
+    if (sessionCount > 0 || orderCount > 0) {
+      await prisma.$transaction([
+        prisma.restaurantTable.update({
+          where: { id: existing.id },
+          data: { isActive: false },
+        }),
+        prisma.qRCode.updateMany({
+          where: { restaurantId: ctx.restaurant.id, tableId: existing.id },
+          data: { isActive: false },
+        }),
+      ]);
+
+      return NextResponse.json({
+        success: true,
+        archived: true,
+        message: `Table ${existing.tableNumber} archived to preserve historical dining records.`,
+      });
+    }
+
     await prisma.restaurantTable.delete({
       where: { id: existing.id },
     });
 
-    return NextResponse.json({ success: true });
+    return NextResponse.json({ success: true, archived: false });
   } catch (error) {
     return handleApiError(error);
   }

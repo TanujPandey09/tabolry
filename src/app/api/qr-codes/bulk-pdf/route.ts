@@ -24,23 +24,40 @@ export async function GET(request: Request) {
     }
 
     const baseUrl = getAppBaseUrl(request.url);
+    const { searchParams } = new URL(request.url);
+    const tableIdsParam = searchParams.get("tableIds")?.trim();
+    const selectedTableIds = tableIdsParam
+      ? tableIdsParam
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean)
+      : null;
 
     const tables = await prisma.restaurantTable.findMany({
-      where: { restaurantId: ctx.restaurant.id, isActive: true },
+      where: {
+        restaurantId: ctx.restaurant.id,
+        isActive: true,
+        ...(selectedTableIds && selectedTableIds.length > 0
+          ? { id: { in: selectedTableIds } }
+          : {}),
+      },
       orderBy: { createdAt: "asc" },
       include: {
         qrCodes: { where: { isActive: true }, take: 1, orderBy: { createdAt: "desc" } },
       },
     });
 
-    const items: PrintableQrItem[] = [
-      {
-        restaurantName: ctx.restaurant.name,
-        subtitle: "General Digital Menu",
-        url: buildMenuUrl(baseUrl, ctx.restaurant.slug),
-        primaryColor: ctx.restaurant.primaryColor,
-      },
-    ];
+    const items: PrintableQrItem[] =
+      selectedTableIds && selectedTableIds.length > 0
+        ? []
+        : [
+            {
+              restaurantName: ctx.restaurant.name,
+              subtitle: "General Digital Menu",
+              url: buildMenuUrl(baseUrl, ctx.restaurant.slug),
+              primaryColor: ctx.restaurant.primaryColor,
+            },
+          ];
 
     for (const table of tables) {
       const qr = table.qrCodes[0];

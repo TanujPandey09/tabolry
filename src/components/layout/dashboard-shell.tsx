@@ -19,7 +19,9 @@ import {
   Settings,
   ShieldCheck,
   Building2,
+  ChevronRight,
   CreditCard,
+  Info,
   ShoppingBag,
 } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
@@ -34,6 +36,7 @@ import {
 } from "@/components/layout/restaurant-context";
 import { invalidateCache } from "@/lib/client-cache";
 import { AuthTransitionOverlay } from "@/components/ui/auth-loader";
+import { PwaInstallMenuRow, PwaRuntimeBridge } from "@/components/pwa/pwa-manager";
 
 const ICONS = {
   LayoutDashboard,
@@ -56,29 +59,36 @@ export interface NavItem {
   href: string;
   label: string;
   icon: NavIconName;
+  group?: string;
 }
 
 interface DashboardShellProps {
   brandTitle: string;
   brandBadge?: string;
+  brandLogoUrl?: string | null;
+  orderingEnabled?: boolean;
   navItems: NavItem[];
   userName: string;
   userEmail: string;
   publicMenuUrl?: string | null;
   enableNotifications?: boolean;
   restaurantMeta?: ActiveRestaurantMeta | null;
+  contentWidth?: "narrow" | "default" | "wide" | "full";
   children: React.ReactNode;
 }
 
 export function DashboardShell({
   brandTitle,
   brandBadge,
+  brandLogoUrl = null,
+  orderingEnabled = true,
   navItems,
   userName,
   userEmail,
   publicMenuUrl,
   enableNotifications = true,
   restaurantMeta = null,
+  contentWidth,
   children,
 }: DashboardShellProps) {
   const pathname = usePathname();
@@ -177,6 +187,83 @@ export function DashboardShell({
       .slice(0, 4);
   }, [navItems]);
 
+  const primaryBottomHrefs = React.useMemo(
+    () => new Set(primaryBottomItems.map((i) => i.href)),
+    [primaryBottomItems]
+  );
+
+  // Secondary routes for the grouped "More" sheet (avoids repeating bottom-bar destinations)
+  const secondaryMoreGroups = React.useMemo(() => {
+    const secondary = navItems.filter((item) => !primaryBottomHrefs.has(item.href));
+    if (secondary.length === 0) return [];
+
+    const byHref = new Map(secondary.map((item) => [item.href, item]));
+    const used = new Set<string>();
+    const pick = (hrefs: string[]) =>
+      hrefs
+        .map((h) => byHref.get(h))
+        .filter((item): item is NavItem => {
+          if (!item) return false;
+          used.add(item.href);
+          return true;
+        });
+
+    const groups: Array<{ title: string; items: NavItem[] }> = [
+      {
+        title: "Menu & Service",
+        items: pick(["/dashboard/categories", "/dashboard/appearance"]),
+      },
+      {
+        title: "Insights",
+        items: pick(["/dashboard/analytics"]),
+      },
+      {
+        title: "Management",
+        items: pick(["/dashboard/profile", "/dashboard/billing", "/dashboard/settings"]),
+      },
+    ].filter((g) => g.items.length > 0);
+
+    const remaining = secondary.filter((item) => !used.has(item.href));
+    if (remaining.length > 0) {
+      groups.push({ title: "Workspace", items: remaining });
+    }
+    return groups;
+  }, [navItems, primaryBottomHrefs]);
+
+  const resolvedContentWidth = React.useMemo(() => {
+    if (contentWidth) return contentWidth;
+    if (
+      pathname.startsWith("/dashboard/orders") ||
+      pathname.startsWith("/dashboard/tables") ||
+      pathname.startsWith("/dashboard/analytics")
+    ) {
+      return "wide";
+    }
+    return "default";
+  }, [contentWidth, pathname]);
+
+  const contentMaxWidthClass =
+    resolvedContentWidth === "full"
+      ? "max-w-none"
+      : resolvedContentWidth === "wide"
+        ? "max-w-[var(--container-app-wide)]"
+        : resolvedContentWidth === "narrow"
+          ? "max-w-[var(--container-app-narrow)]"
+          : "max-w-[var(--container-app)]";
+
+  const isMoreRouteActive = React.useMemo(() => {
+    if (!activeNavItem) return false;
+    return !primaryBottomHrefs.has(activeNavItem.href);
+  }, [activeNavItem, primaryBottomHrefs]);
+
+  const closeSheetBtnRef = React.useRef<HTMLButtonElement | null>(null);
+  React.useEffect(() => {
+    if (mobileSheetOpen) {
+      // Focus close button on open for keyboard & screen reader accessibility
+      requestAnimationFrame(() => closeSheetBtnRef.current?.focus());
+    }
+  }, [mobileSheetOpen]);
+
   const handleSignOut = React.useCallback(() => {
     setSigningOut(true);
     setMobileSheetOpen(false);
@@ -187,119 +274,138 @@ export function DashboardShell({
   const sidebarContent = (
     <div className="flex h-full flex-col bg-white">
       {/* Top Brand Header */}
-      <div className="flex h-18 items-center justify-between border-b border-stone-100 px-5">
-        <Link href={navItems[0]?.href || "/"} className="flex items-center gap-3 min-w-0">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E15A2B] text-white font-black text-sm shadow-2xs">
-            {initialChar}
-          </div>
-          <div className="min-w-0">
-            <p className="truncate text-sm font-extrabold text-stone-900 leading-tight">{brandTitle}</p>
-            <div className="flex items-center gap-1.5 mt-0.5">
-              <span className="flex h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400">
-                {brandBadge || "Active Menu"}
-              </span>
+      <div className="flex h-[64px] items-center justify-between border-b border-[#E7E2DD] px-4">
+        <Link
+          href={navItems[0]?.href || "/"}
+          title={brandTitle}
+          className="flex min-w-0 items-center gap-3"
+        >
+          {brandLogoUrl ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={brandLogoUrl}
+              alt={brandTitle}
+              className="h-9 w-9 shrink-0 rounded-lg border border-[#E7E2DD] object-cover"
+            />
+          ) : (
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E15A2B] text-sm font-bold text-white">
+              {initialChar}
             </div>
+          )}
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold leading-tight text-[#18181B]">
+              {brandTitle}
+            </p>
+            <p className="mt-0.5 truncate text-xs text-[#78716C]">
+              {brandBadge || "Restaurant"}
+            </p>
           </div>
         </Link>
       </div>
 
-      {/* Navigation Links */}
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3.5 py-4">
-        <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-wider text-stone-400">
-          Workspace
-        </p>
-        {navItems.map((item) => {
-          const Icon = ICONS[item.icon];
-          const isActive =
-            item.href === "/dashboard" || item.href === "/admin"
-              ? pathname === item.href
-              : pathname.startsWith(item.href);
+      {/* Grouped Navigation Links */}
+      <nav aria-label="Workspace navigation" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+        {Array.from(
+          navItems.reduce((acc, item) => {
+            const key = item.group || "Workspace";
+            const list = acc.get(key) ?? [];
+            list.push(item);
+            acc.set(key, list);
+            return acc;
+          }, new Map<string, NavItem[]>())
+        ).map(([groupName, groupItems]) => (
+          <div key={groupName} className="space-y-1">
+            <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#78716C]">
+              {groupName}
+            </p>
+            {groupItems.map((item) => {
+              const Icon = ICONS[item.icon];
+              const isActive =
+                item.href === "/dashboard" || item.href === "/admin"
+                  ? pathname === item.href
+                  : pathname.startsWith(item.href);
 
-          const isOrders = item.href === "/dashboard/orders";
+              const isOrders = item.href === "/dashboard/orders";
 
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={cn(
-                "group relative flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-all cursor-pointer",
-                isActive
-                  ? "bg-stone-900 text-white shadow-xs"
-                  : "text-stone-600 hover:bg-stone-100 hover:text-stone-900"
-              )}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <Icon
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
                   className={cn(
-                    "h-4 w-4 shrink-0 transition-colors",
+                    "group relative flex h-10 items-center justify-between rounded-lg px-3 text-sm font-medium transition-colors cursor-pointer",
                     isActive
-                      ? "text-[#E15A2B]"
-                      : "text-stone-400 group-hover:text-stone-700"
-                  )}
-                />
-                <span className="truncate">{item.label}</span>
-              </div>
-
-              {isOrders && (
-                <span
-                  className={cn(
-                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold tracking-wider tabular-nums",
-                    liveOrdersCount > 0
-                      ? isActive
-                        ? "bg-[#E15A2B] text-white"
-                        : "bg-[#E15A2B] text-white"
-                      : isActive
-                        ? "bg-white/15 text-stone-200"
-                        : "bg-stone-100 text-stone-500"
+                      ? "bg-[#FDF0E9] font-semibold text-[#C94A1E]"
+                      : "text-[#57534E] hover:bg-[#FAF8F5] hover:text-[#18181B]"
                   )}
                 >
-                  {liveOrdersCount > 0 ? `${liveOrdersCount} Live` : "0"}
-                </span>
-              )}
-            </Link>
-          );
-        })}
+                  <div className="flex min-w-0 items-center gap-3">
+                    <Icon
+                      className={cn(
+                        "h-5 w-5 shrink-0 transition-colors",
+                        isActive
+                          ? "text-[#E15A2B]"
+                          : "text-[#78716C] group-hover:text-[#18181B]"
+                      )}
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </div>
+
+                  {isOrders && orderingEnabled && liveOrdersCount > 0 && (
+                    <span className="inline-flex items-center rounded-full bg-[#E15A2B] px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
+                      {liveOrdersCount}
+                    </span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        ))}
       </nav>
 
       {/* Bottom Footer Section */}
-      <div className="border-t border-stone-100 p-4 space-y-3 bg-[#FAF8F5]/60">
+      <div className="space-y-2.5 border-t border-[#E7E2DD] bg-[#FAF8F5]/70 p-3.5">
         {publicMenuUrl && (
           <Button
             variant="outline"
             size="sm"
-            className="w-full justify-between bg-white border-stone-200 text-xs font-bold text-stone-800 shadow-2xs hover:bg-stone-50 hover:text-[#E15A2B]"
+            className="h-9 w-full justify-between border-[#E7E2DD] bg-white text-xs font-semibold text-[#18181B] hover:border-stone-300 hover:bg-[#FAF8F5] hover:text-[#C94A1E]"
             asChild
           >
             <Link href={publicMenuUrl} target="_blank">
-              <span className="flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                Open Guest Menu
-              </span>
-              <ExternalLink className="h-3.5 w-3.5 text-stone-400" />
+              <span>Open Guest Menu</span>
+              <ExternalLink className="h-3.5 w-3.5 text-[#78716C]" />
             </Link>
           </Button>
         )}
 
-        <div className="flex items-center justify-between gap-2 pt-1">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-stone-200 text-xs font-bold text-stone-800">
+        <Link
+          href="/contact"
+          className="flex h-8 items-center justify-between rounded-lg px-2 text-xs font-medium text-[#57534E] transition-colors hover:bg-white hover:text-[#18181B]"
+        >
+          <span>Help &amp; Support</span>
+          <ExternalLink className="h-3.5 w-3.5 text-[#78716C]" />
+        </Link>
+
+        <div className="flex items-center justify-between gap-2 border-t border-[#E7E2DD] pt-2.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E7E2DD] text-xs font-bold text-[#18181B]">
               {userName.charAt(0).toUpperCase()}
             </div>
             <div className="min-w-0">
-              <p className="truncate text-xs font-bold text-stone-900">{userName}</p>
-              <p className="truncate text-[11px] text-stone-400">{userEmail}</p>
+              <p className="truncate text-xs font-semibold text-[#18181B]">{userName}</p>
+              <p className="truncate text-[11px] text-[#78716C]">{userEmail}</p>
             </div>
           </div>
           <Button
             variant="ghost"
-            size="icon"
-            className="h-8 w-8 text-stone-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-            title="Sign out"
+            size="sm"
+            className="h-8 shrink-0 gap-1.5 px-2 text-xs font-medium text-[#57534E] hover:bg-red-50 hover:text-[#DC2626] cursor-pointer"
+            aria-label="Sign out"
             disabled={signingOut}
             onClick={handleSignOut}
           >
-            <LogOut className="h-4 w-4" />
+            <LogOut className="h-3.5 w-3.5" />
+            <span>Sign out</span>
           </Button>
         </div>
       </div>
@@ -320,115 +426,155 @@ export function DashboardShell({
           {sidebarContent}
         </aside>
 
-        {/* Native Mobile App "More" Bottom Sheet (Thumb-First) */}
+        {/* Native Mobile App "More" Grouped Navigation Sheet */}
         {mobileSheetOpen && (
-          <div className="fixed inset-0 z-50 lg:hidden">
+          <div className="fixed inset-0 z-[var(--z-sheet)] lg:hidden">
             <div
-              className="fixed inset-0 bg-stone-950/45 backdrop-blur-[2px] animate-in fade-in duration-150"
+              className="fixed inset-0 bg-[#18181B]/45 backdrop-blur-[2px] animate-in fade-in duration-150"
               onClick={() => setMobileSheetOpen(false)}
+              aria-hidden="true"
             />
             <div
               role="dialog"
               aria-modal="true"
-              aria-label="More navigation options"
-              className="fixed inset-x-0 bottom-0 z-50 max-h-[86dvh] overflow-y-auto rounded-t-3xl border-t border-stone-200 bg-[#FAF8F5] px-4 pt-2.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl animate-in slide-in-from-bottom duration-200"
+              aria-label="More navigation"
+              className="fixed inset-x-0 bottom-0 z-[var(--z-sheet)] flex max-h-[86dvh] flex-col rounded-t-2xl border-t border-[#E7E2DD] bg-[#FAF8F5] shadow-2xl animate-in slide-in-from-bottom duration-200"
             >
-              {/* Drag Handle */}
-              <div className="flex justify-center pb-3">
-                <span className="h-1 w-10 rounded-full bg-stone-300" />
+              {/* Drag Handle + Compact Restaurant & Account Header */}
+              <div className="shrink-0 px-4 pt-2.5 pb-3 border-b border-[#E7E2DD] bg-white rounded-t-2xl">
+                <div className="flex justify-center pb-2.5">
+                  <span className="h-1 w-9 rounded-full bg-stone-300" />
+                </div>
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    {brandLogoUrl ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={brandLogoUrl}
+                        alt={brandTitle}
+                        className="h-10 w-10 shrink-0 rounded-xl border border-[#E7E2DD] object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E15A2B] text-sm font-bold text-white">
+                        {initialChar}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-[#18181B]">
+                        {brandTitle}
+                      </p>
+                      <p className="truncate text-xs text-[#78716C]">
+                        {userName} · {userEmail}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    ref={closeSheetBtnRef}
+                    type="button"
+                    onClick={() => setMobileSheetOpen(false)}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#57534E] hover:bg-[#FAF8F5] active:scale-95 cursor-pointer"
+                    aria-label="Close navigation menu"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
               </div>
 
-              {/* Account & Restaurant Header Card */}
-              <div className="flex items-center justify-between gap-3 rounded-2xl border border-stone-200/80 bg-white p-3.5">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E15A2B] text-white font-black text-sm">
-                    {initialChar}
+              {/* Scrollable Grouped Navigation List */}
+              <div className="flex-1 overflow-y-auto px-3 min-[360px]:px-4 py-4 pb-[max(1.25rem,var(--safe-bottom))] space-y-5">
+                {secondaryMoreGroups.map((group) => (
+                  <div key={group.title} className="space-y-1.5">
+                    <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#78716C]">
+                      {group.title}
+                    </p>
+                    <div className="overflow-hidden rounded-xl border border-[#E7E2DD] bg-white divide-y divide-[#E7E2DD]">
+                      {group.items.map((item) => {
+                        const Icon = ICONS[item.icon];
+                        const isActive =
+                          item.href === "/dashboard" || item.href === "/admin"
+                            ? pathname === item.href
+                            : pathname.startsWith(item.href);
+
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            onClick={() => setMobileSheetOpen(false)}
+                            className={cn(
+                              "flex min-h-[48px] items-center justify-between gap-3 px-3.5 py-2.5 text-sm transition-colors active:bg-[#FAF8F5]",
+                              isActive
+                                ? "bg-[#FDF0E9] font-semibold text-[#C94A1E]"
+                                : "font-medium text-[#18181B]"
+                            )}
+                          >
+                            <span className="flex min-w-0 items-center gap-3">
+                              <Icon
+                                className={cn(
+                                  "h-5 w-5 shrink-0",
+                                  isActive ? "text-[#E15A2B]" : "text-[#78716C]"
+                                )}
+                              />
+                              <span className="truncate">{item.label}</span>
+                            </span>
+                            <ChevronRight
+                              className={cn(
+                                "h-4 w-4 shrink-0",
+                                isActive ? "text-[#E15A2B]" : "text-stone-400"
+                              )}
+                            />
+                          </Link>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-extrabold text-stone-900">
-                      {brandTitle}
-                    </p>
-                    <p className="truncate text-xs text-stone-500">
-                      {userName} · {userEmail}
-                    </p>
+                ))}
+
+                {/* Support & Account Group */}
+                <div className="space-y-1.5">
+                  <p className="px-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#78716C]">
+                    Support
+                  </p>
+                  <div className="overflow-hidden rounded-xl border border-[#E7E2DD] bg-white divide-y divide-[#E7E2DD]">
+                    <Link
+                      href="/contact"
+                      onClick={() => setMobileSheetOpen(false)}
+                      className="flex min-h-[48px] items-center justify-between gap-3 px-3.5 py-2.5 text-sm font-medium text-[#18181B] active:bg-[#FAF8F5]"
+                    >
+                      <span className="flex items-center gap-3">
+                        <Info className="h-5 w-5 shrink-0 text-[#78716C]" />
+                        <span>Help &amp; Support</span>
+                      </span>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-stone-400" />
+                    </Link>
+
+                    {publicMenuUrl && (
+                      <Link
+                        href={publicMenuUrl}
+                        target="_blank"
+                        onClick={() => setMobileSheetOpen(false)}
+                        className="flex min-h-[48px] items-center justify-between gap-3 px-3.5 py-2.5 text-sm font-medium text-[#18181B] active:bg-[#FAF8F5]"
+                      >
+                        <span className="flex items-center gap-3">
+                          <ExternalLink className="h-5 w-5 shrink-0 text-[#78716C]" />
+                          <span>Open Guest Menu</span>
+                        </span>
+                        <span className="text-xs font-medium text-[#059669]">Live</span>
+                      </Link>
+                    )}
+
+                    <PwaInstallMenuRow onDone={() => setMobileSheetOpen(false)} />
+
+                    <button
+                      type="button"
+                      disabled={signingOut}
+                      onClick={handleSignOut}
+                      className="flex min-h-[48px] w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm font-medium text-[#DC2626] active:bg-red-50/70 cursor-pointer"
+                    >
+                      <LogOut className="h-5 w-5 shrink-0" />
+                      <span>Sign Out</span>
+                    </button>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setMobileSheetOpen(false)}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-stone-100 text-stone-600 active:scale-95 cursor-pointer"
-                  aria-label="Close menu"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              {/* 2-Column Native App Navigation Grid */}
-              <div className="mt-3 grid grid-cols-2 gap-2.5">
-                {navItems.map((item) => {
-                  const Icon = ICONS[item.icon];
-                  const isActive =
-                    item.href === "/dashboard" || item.href === "/admin"
-                      ? pathname === item.href
-                      : pathname.startsWith(item.href);
-
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setMobileSheetOpen(false)}
-                      className={cn(
-                        "flex items-center gap-3 rounded-2xl border p-3.5 text-left transition-all active:scale-[0.97]",
-                        isActive
-                          ? "border-stone-900 bg-stone-900 text-white"
-                          : "border-stone-200/80 bg-white text-stone-800 hover:bg-stone-50"
-                      )}
-                    >
-                      <div
-                        className={cn(
-                          "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl",
-                          isActive
-                            ? "bg-white/15 text-[#E15A2B]"
-                            : "bg-stone-100 text-stone-600"
-                        )}
-                      >
-                        <Icon className="h-4.5 w-4.5" />
-                      </div>
-                      <span className="text-xs font-bold leading-tight line-clamp-2">
-                        {item.label}
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-
-              {/* Quick Actions Footer */}
-              <div className="mt-3 grid grid-cols-2 gap-2.5">
-                {publicMenuUrl && (
-                  <Link
-                    href={publicMenuUrl}
-                    target="_blank"
-                    onClick={() => setMobileSheetOpen(false)}
-                    className="flex items-center justify-center gap-2 rounded-2xl border border-stone-200 bg-white py-3 px-3 text-xs font-bold text-stone-800 active:scale-[0.98]"
-                  >
-                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                    <span>Live Menu</span>
-                    <ExternalLink className="h-3.5 w-3.5 text-stone-400" />
-                  </Link>
-                )}
-
-                <button
-                  type="button"
-                  disabled={signingOut}
-                  onClick={handleSignOut}
-                  className={cn(
-                    "flex items-center justify-center gap-2 rounded-2xl border border-red-200 bg-red-50/70 py-3 px-3 text-xs font-bold text-red-700 active:scale-[0.98] cursor-pointer",
-                    !publicMenuUrl && "col-span-2"
-                  )}
-                >
-                  <LogOut className="h-4 w-4" />
-                  <span>Sign Out</span>
-                </button>
               </div>
             </div>
           </div>
@@ -437,7 +583,7 @@ export function DashboardShell({
         {/* Main Content Area */}
         <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
           {/* Desktop Top Header Bar */}
-          <header className="sticky top-0 z-20 hidden lg:flex h-16 items-center justify-between border-b border-stone-200/80 bg-white/85 backdrop-blur-md px-8">
+          <header className="sticky top-0 z-[var(--z-header)] hidden lg:flex h-16 items-center justify-between border-b border-stone-200/80 bg-white/85 backdrop-blur-md px-8">
             <div className="flex items-center gap-3">
               <div className="flex items-center gap-2 rounded-full border border-stone-200 bg-stone-50/80 px-3 py-1">
                 <span className="h-2 w-2 rounded-full bg-emerald-600" />
@@ -474,56 +620,69 @@ export function DashboardShell({
           </header>
 
           {/* Native Mobile App Top Bar */}
-          <header className="sticky top-0 z-30 flex items-center justify-between border-b border-stone-200/80 bg-white/95 backdrop-blur-xl px-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2.5 lg:hidden">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <button
-                type="button"
-                onClick={() => setMobileSheetOpen(true)}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#E15A2B] text-white font-black text-xs shadow-2xs active:scale-95 transition-transform cursor-pointer"
-                aria-label="Open workspace menu"
+          <header className="sticky top-0 z-[var(--z-header)] flex min-h-[var(--dashboard-mobile-header-height)] items-center justify-between gap-2 border-b border-[#E7E2DD] bg-white/95 backdrop-blur-xl px-3 min-[360px]:px-4 pt-[max(0.5rem,var(--safe-top))] pb-2 lg:hidden">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <Link
+                href={navItems[0]?.href || "/dashboard"}
+                className="-ml-1 flex min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] shrink-0 items-center justify-center rounded-xl active:scale-95 transition-transform"
+                aria-label={`${brandTitle} home`}
               >
-                {initialChar}
-              </button>
+                <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-[#E15A2B] text-xs font-bold text-white">
+                  {brandLogoUrl ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={brandLogoUrl}
+                      alt={brandTitle}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    initialChar
+                  )}
+                </span>
+              </Link>
               <div className="min-w-0">
-                <p className="truncate text-[15px] font-extrabold tracking-tight text-stone-950 leading-tight">
-                  {activeNavItem?.label || brandTitle}
+                <p className="truncate text-sm font-bold tracking-tight text-[#18181B] leading-tight">
+                  {brandTitle}
                 </p>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
-                  <p className="truncate text-[11px] font-medium text-stone-500 leading-none">
-                    {brandTitle}
-                  </p>
-                </div>
+                <p className="mt-0.5 truncate text-[11px] font-medium text-[#78716C] leading-none">
+                  {activeNavItem?.label || brandBadge || "Restaurant"}
+                </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex shrink-0 items-center gap-0.5 min-[360px]:gap-1">
               {enableNotifications && <NotificationCenter />}
               {publicMenuUrl && (
                 <Link
                   href={publicMenuUrl}
                   target="_blank"
+                  aria-label="Open Live Guest Menu"
                   title="Open Live Guest Menu"
-                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-stone-200/90 bg-white text-stone-600 active:scale-95 transition-transform"
+                  className="flex min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] items-center justify-center rounded-xl text-[#57534E] hover:bg-[#FAF8F5] active:scale-95 transition-transform"
                 >
-                  <ExternalLink className="h-4 w-4" />
+                  <ExternalLink className="h-[18px] w-[18px]" />
                 </Link>
               )}
             </div>
           </header>
 
-          <main className="flex-1 px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:p-6 sm:pb-28 lg:p-8 lg:pb-8">
-            <div className="mx-auto max-w-6xl">{children}</div>
+          {/* Safe Offline / Reconnected Banner */}
+          <PwaRuntimeBridge />
+
+          <main className="min-w-0 flex-1 px-3 pt-4 pb-[calc(var(--dashboard-mobile-nav-height)+1.25rem)] min-[360px]:px-4 sm:px-6 sm:py-6 sm:pb-[calc(var(--dashboard-mobile-nav-height)+2rem)] lg:p-8 lg:pb-8">
+            <div className={cn("mx-auto min-w-0 w-full", contentMaxWidthClass)}>
+              {children}
+            </div>
           </main>
 
           {/* Native-App-Style Mobile Bottom Tab Bar */}
           <nav
             aria-label="Mobile navigation"
-            className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200/85 bg-white/95 backdrop-blur-xl lg:hidden pb-[env(safe-area-inset-bottom)]"
+            className="fixed inset-x-0 bottom-0 z-[var(--z-nav)] border-t border-[#E7E2DD] bg-white/95 backdrop-blur-xl lg:hidden pb-[var(--safe-bottom)]"
           >
             <div
               className={cn(
-                "grid h-[64px] items-center px-1.5",
+                "grid h-[64px] items-center px-0.5 min-[360px]:px-1",
                 primaryBottomItems.length === 3 ? "grid-cols-4" : "grid-cols-5"
               )}
             >
@@ -535,7 +694,7 @@ export function DashboardShell({
                     : pathname.startsWith(item.href);
 
                 const shortLabel =
-                  item.label === "Dashboard"
+                  item.label === "Dashboard" || item.label === "Overview"
                     ? "Home"
                     : item.label === "Live Orders"
                       ? "Orders"
@@ -553,25 +712,26 @@ export function DashboardShell({
                   <Link
                     key={item.href}
                     href={item.href}
+                    aria-current={isActive ? "page" : undefined}
                     className={cn(
-                      "flex flex-col items-center justify-center gap-0.5 py-1 text-[10.5px] font-bold transition-transform active:scale-95",
-                      isActive ? "text-[#E15A2B]" : "text-stone-500"
+                      "flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 py-1 text-[10px] min-[360px]:text-[11px] font-semibold transition-transform active:scale-95",
+                      isActive ? "text-[#E15A2B]" : "text-[#78716C]"
                     )}
                   >
                     <span
                       className={cn(
-                        "relative flex h-7 w-12 items-center justify-center rounded-full transition-colors",
-                        isActive ? "bg-[#E15A2B]/12 text-[#E15A2B]" : "bg-transparent"
+                        "relative flex h-7 w-full max-w-[40px] min-[360px]:max-w-[48px] items-center justify-center rounded-full transition-colors",
+                        isActive ? "bg-[#FDF0E9] text-[#E15A2B]" : "bg-transparent"
                       )}
                     >
                       <Icon className="h-[19px] w-[19px]" />
                       {item.href === "/dashboard/orders" && liveOrdersCount > 0 && (
-                        <span className="absolute -top-0.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E15A2B] px-1 text-[9px] font-extrabold text-white tabular-nums">
+                        <span className="absolute -top-0.5 right-0.5 min-[360px]:right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#E15A2B] px-1 text-[9px] font-bold text-white tabular-nums">
                           {liveOrdersCount > 99 ? "99+" : liveOrdersCount}
                         </span>
                       )}
                     </span>
-                    <span className="truncate max-w-[64px] leading-tight">
+                    <span className="truncate max-w-full px-0.5 leading-tight">
                       {shortLabel}
                     </span>
                   </Link>
@@ -581,20 +741,26 @@ export function DashboardShell({
               <button
                 type="button"
                 onClick={() => setMobileSheetOpen(true)}
+                aria-expanded={mobileSheetOpen}
+                aria-label="More navigation"
                 className={cn(
-                  "flex flex-col items-center justify-center gap-0.5 py-1 text-[10.5px] font-bold transition-transform active:scale-95 cursor-pointer",
-                  mobileSheetOpen ? "text-[#E15A2B]" : "text-stone-500"
+                  "flex min-h-[48px] min-w-0 flex-col items-center justify-center gap-0.5 py-1 text-[10px] min-[360px]:text-[11px] font-semibold transition-transform active:scale-95 cursor-pointer",
+                  mobileSheetOpen || isMoreRouteActive
+                    ? "text-[#E15A2B]"
+                    : "text-[#78716C]"
                 )}
               >
                 <span
                   className={cn(
-                    "flex h-7 w-12 items-center justify-center rounded-full transition-colors",
-                    mobileSheetOpen ? "bg-[#E15A2B]/12 text-[#E15A2B]" : "bg-transparent"
+                    "flex h-7 w-full max-w-[40px] min-[360px]:max-w-[48px] items-center justify-center rounded-full transition-colors",
+                    mobileSheetOpen || isMoreRouteActive
+                      ? "bg-[#FDF0E9] text-[#E15A2B]"
+                      : "bg-transparent"
                   )}
                 >
                   <Menu className="h-[19px] w-[19px]" />
                 </span>
-                <span className="leading-tight">More</span>
+                <span className="truncate max-w-full px-0.5 leading-tight">More</span>
               </button>
             </div>
           </nav>

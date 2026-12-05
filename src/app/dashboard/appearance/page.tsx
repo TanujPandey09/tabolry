@@ -211,13 +211,13 @@ export default function AppearancePage() {
       </div>
 
       {/* Mobile Sticky Segmented Tab Bar: Customize | Live Preview */}
-      <div className="sticky top-[var(--dashboard-mobile-header-height)] z-20 -mx-4 px-4 py-2.5 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-stone-200/80 lg:hidden">
+      <div className="sticky top-[var(--dashboard-mobile-header-height)] z-[var(--z-sticky)] -mx-3 min-[360px]:-mx-4 px-3 min-[360px]:px-4 py-2.5 bg-[#FAF8F5]/95 backdrop-blur-md border-b border-stone-200/80 sm:-mx-6 sm:px-6 lg:hidden">
         <div className="grid grid-cols-2 rounded-xl border border-stone-200 bg-white p-1 text-xs font-bold">
           <button
             type="button"
             onClick={() => setMobileTab("customize")}
             className={cn(
-              "flex items-center justify-center gap-1.5 rounded-lg py-2 transition-all active:scale-95 cursor-pointer",
+              "flex min-h-[var(--touch-target-min)] items-center justify-center gap-1.5 rounded-lg py-2 transition-all active:scale-95 cursor-pointer",
               mobileTab === "customize"
                 ? "bg-stone-900 text-white"
                 : "text-stone-600"
@@ -230,7 +230,7 @@ export default function AppearancePage() {
             type="button"
             onClick={() => setMobileTab("preview")}
             className={cn(
-              "flex items-center justify-center gap-1.5 rounded-lg py-2 transition-all active:scale-95 cursor-pointer",
+              "flex min-h-[var(--touch-target-min)] items-center justify-center gap-1.5 rounded-lg py-2 transition-all active:scale-95 cursor-pointer",
               mobileTab === "preview"
                 ? "bg-stone-900 text-white"
                 : "text-stone-600"
@@ -243,16 +243,16 @@ export default function AppearancePage() {
       </div>
 
       {/* Main Responsive Grid */}
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-12">
         {/* Controls Column — Clean Flat Divided Sections (Zero Nested Card Clutter) */}
         <div
           className={cn(
-            "lg:col-span-5 space-y-5",
+            "min-w-0 lg:col-span-5 space-y-5",
             mobileTab === "preview" ? "hidden lg:block" : "block"
           )}
         >
           {/* Section 1: Template Picker — Compact 3-Column Visual Selector */}
-          <section className="-mx-4 bg-white border-y border-stone-200/80 px-4 py-4 sm:mx-0 sm:rounded-2xl sm:border sm:shadow-2xs lg:p-5 space-y-3.5">
+          <section className="min-w-0 rounded-[var(--radius-card)] bg-white border border-stone-200/80 p-4 shadow-2xs lg:p-5 space-y-3.5">
             <div>
               <h2 className="text-sm font-extrabold text-stone-900">Menu Template</h2>
               <p className="text-xs text-stone-500">
@@ -329,7 +329,7 @@ export default function AppearancePage() {
           </section>
 
           {/* Section 2: Brand Color + Visibility (One Clean Divided Panel) */}
-          <section className="-mx-4 bg-white border-y border-stone-200/80 divide-y divide-stone-100 sm:mx-0 sm:rounded-2xl sm:border sm:shadow-2xs">
+          <section className="min-w-0 rounded-[var(--radius-card)] bg-white border border-stone-200/80 divide-y divide-stone-100 shadow-2xs">
             <div className="px-4 py-4 lg:p-5 space-y-3.5">
               <div>
                 <h2 className="text-sm font-extrabold text-stone-900">Brand Accent Color</h2>
@@ -398,12 +398,12 @@ export default function AppearancePage() {
         {/* Live Preview Column — Native Full-Width on Mobile, iPhone Frame on Desktop */}
         <div
           className={cn(
-            "lg:col-span-7",
+            "min-w-0 lg:col-span-7",
             mobileTab === "customize" ? "hidden lg:block" : "block"
           )}
         >
-          {/* Mobile: Direct Edge-to-Edge Live Preview (No Fake Phone Inside a Phone!) */}
-          <div className="-mx-4 border-y border-stone-200 bg-white lg:hidden overflow-hidden">
+          {/* Mobile: Bounded Live Preview (Zero horizontal overflow on 320px–1023px) */}
+          <div className="min-w-0 w-full max-w-full rounded-[var(--radius-card)] border border-stone-200 bg-white lg:hidden overflow-hidden">
             <div className="flex items-center justify-between px-4 py-2.5 bg-stone-50 border-b border-stone-200/80 text-xs">
               <span className="font-bold text-stone-700">
                 {TEMPLATES.find((t) => t.id === template)?.name} Preview
@@ -465,10 +465,10 @@ export default function AppearancePage() {
         </div>
       </div>
 
-      {/* Sticky Mobile Bottom Save Bar (Always 1 Thumb Tap Away) */}
-      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-stone-200/90 bg-white/95 backdrop-blur-xl px-4 py-2.5 lg:hidden">
+      {/* Sticky Mobile Bottom Save Bar (Respects DashboardShell Mobile Nav Height & Safe Area) */}
+      <div className="fixed inset-x-0 bottom-[var(--dashboard-mobile-nav-height)] z-[var(--z-sticky)] border-t border-stone-200/90 bg-white/95 backdrop-blur-xl px-3 min-[360px]:px-4 py-2.5 lg:hidden">
         <div className="flex items-center gap-2.5">
-          <Button variant="outline" size="sm" asChild className="h-10 rounded-xl bg-white px-3.5 shrink-0">
+          <Button variant="outline" size="sm" asChild className="min-h-[var(--touch-target-min)] rounded-xl bg-white px-3.5 shrink-0">
             <Link href={`/menu/${restaurant.slug}`} target="_blank">
               <ExternalLink className="h-4 w-4" />
               <span>Live</span>
@@ -478,7 +478,7 @@ export default function AppearancePage() {
             size="sm"
             onClick={handleSave}
             disabled={saving}
-            className="h-10 flex-1 rounded-xl font-bold"
+            className="min-h-[var(--touch-target-min)] flex-1 rounded-xl font-bold"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             <span>{saving ? "Saving..." : "Save Appearance"}</span>

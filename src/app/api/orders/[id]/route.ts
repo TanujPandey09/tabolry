@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireRestaurantContext, handleApiError, ApiError } from "@/lib/tenant";
+import {
+  requireRestaurantContext,
+  requireRestaurantRole,
+  handleApiError,
+  ApiError,
+} from "@/lib/tenant";
 import {
   recordCompletedOrderUsage,
   recordRefundUsage,
@@ -33,6 +38,7 @@ export async function GET(
     return NextResponse.json({
       order: {
         ...order,
+        deliveryFee: Number(order.deliveryFee),
         subtotal: Number(order.subtotal),
         taxAmount: Number(order.taxAmount),
         totalAmount: Number(order.totalAmount),
@@ -54,15 +60,8 @@ export async function PATCH(
 ) {
   try {
     const ctx = await requireRestaurantContext();
+    requireRestaurantRole(ctx, ["OWNER", "MANAGER", "STAFF"]);
     const { id } = await params;
-
-    const existing = await prisma.order.findUnique({
-      where: { id },
-    });
-
-    if (!existing || existing.restaurantId !== ctx.restaurant.id) {
-      throw new ApiError(404, "Order not found");
-    }
 
     const body = await request.json();
     const parsed = updateOrderStatusSchema.safeParse(body);
@@ -74,11 +73,69 @@ export async function PATCH(
     }
 
     const updated = await prisma.$transaction(async (tx) => {
+      const existing = await tx.order.findUnique({
+        where: { id },
+        include: {
+          session: { select: { id: true, status: true } },
+        },
+      });
+
+      if (!existing || existing.restaurantId !== ctx.restaurant.id) {
+        throw new ApiError(404, "Order not found", "ORDER_NOT_FOUND");
+      }
+
+      if (existing.session && existing.session.status !== "ACTIVE") {
+        throw new ApiError(
+          409,
+          "This order belongs to a closed table session and can no longer be modified.",
+          "SESSION_CLOSED"
+        );
+      }
+
+      const nextStatus = parsed.data.status;
+      const nextPaymentStatus = parsed.data.paymentStatus;
+
+      if (nextStatus !== undefined && nextStatus !== existing.status) {
+        if (existing.status === "CANCELLED") {
+          throw new ApiError(
+            409,
+            "Cancelled orders cannot be moved back into active service.",
+            "ORDER_CANCELLED"
+          );
+        }
+        if (existing.status === "COMPLETED") {
+          throw new ApiError(
+            409,
+            "Completed orders cannot be moved backwards.",
+            "ORDER_ALREADY_COMPLETED"
+          );
+        }
+      }
+
+      const effectiveStatus = nextStatus ?? existing.status;
+      if (effectiveStatus === "CANCELLED" && nextPaymentStatus === "PAID") {
+        throw new ApiError(
+          400,
+          "Cannot confirm payment on a cancelled order.",
+          "INVALID_PAYMENT"
+        );
+      }
+
       const order = await tx.order.update({
         where: { id },
         data: parsed.data,
         include: {
           table: { select: { id: true, tableNumber: true, label: true } },
+          session: {
+            select: {
+              id: true,
+              sessionToken: true,
+              status: true,
+              openedAt: true,
+              closedAt: true,
+              table: { select: { tableNumber: true, label: true } },
+            },
+          },
           items: true,
         },
       });
@@ -112,6 +169,7 @@ export async function PATCH(
       success: true,
       order: {
         ...updated,
+        deliveryFee: Number(updated.deliveryFee),
         subtotal: Number(updated.subtotal),
         taxAmount: Number(updated.taxAmount),
         totalAmount: Number(updated.totalAmount),

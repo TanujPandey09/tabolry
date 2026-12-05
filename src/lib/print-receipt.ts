@@ -32,11 +32,20 @@ export interface PrintableReceiptData {
   createdAt: string;
   items: PrintableOrderItem[];
   subtotal: number;
+  taxAmount?: number;
   deliveryFee?: number;
   totalAmount: number;
   paymentStatus?: string;
   paymentMethod?: string;
   notes?: string | null;
+}
+
+function formatPaymentMethodText(method?: string): string {
+  if (!method) return "";
+  if (method === "CASH_AT_COUNTER") return "Cash";
+  if (method === "UPI_ONLINE") return "UPI";
+  if (method === "CARD") return "Card";
+  return method.replace(/_/g, " ");
 }
 
 function escapeHtml(input: string): string {
@@ -182,6 +191,11 @@ export function buildThermalPrintHtml(
     <div class="hr"></div>
     <div class="total-row"><span>Subtotal</span><span>${escapeHtml(formatMoney(data.subtotal, data.currency))}</span></div>
     ${
+      data.taxAmount && data.taxAmount > 0
+        ? `<div class="total-row"><span>Tax</span><span>${escapeHtml(formatMoney(data.taxAmount, data.currency))}</span></div>`
+        : ""
+    }
+    ${
       data.deliveryFee && data.deliveryFee > 0
         ? `<div class="total-row"><span>Delivery</span><span>${escapeHtml(formatMoney(data.deliveryFee, data.currency))}</span></div>`
         : ""
@@ -189,7 +203,9 @@ export function buildThermalPrintHtml(
     <div class="total-row grand"><span>TOTAL</span><span>${escapeHtml(formatMoney(data.totalAmount, data.currency))}</span></div>
     ${
       data.paymentStatus
-        ? `<div class="meta" style="margin-top:4px;"><strong>Payment:</strong> ${escapeHtml(data.paymentStatus)}${data.paymentMethod ? ` (${escapeHtml(data.paymentMethod.replace(/_/g, " "))})` : ""}</div>`
+        ? `<div class="meta" style="margin-top:4px;"><strong>Payment:</strong> ${escapeHtml(
+            data.paymentStatus === "PAID" ? "Paid" : data.paymentStatus === "PENDING" ? "Unpaid" : data.paymentStatus
+          )}${data.paymentMethod ? ` (${escapeHtml(formatPaymentMethodText(data.paymentMethod))})` : ""}</div>`
         : ""
     }
     <div class="hr"></div>
@@ -275,13 +291,22 @@ export function buildWhatsAppReceiptUrl(
   });
 
   const paymentLabel = data.paymentStatus
-    ? `${data.paymentStatus === "PAID" ? "Paid" : data.paymentStatus}${
-        data.paymentMethod ? ` (${data.paymentMethod.replace(/_/g, " ")})` : ""
+    ? `${
+        data.paymentStatus === "PAID"
+          ? "Paid"
+          : data.paymentStatus === "PENDING"
+            ? "Unpaid"
+            : data.paymentStatus
+      }${
+        data.paymentMethod ? ` (${formatPaymentMethodText(data.paymentMethod)})` : ""
       }`
     : null;
 
   const footerLines: string[] = [
     divider,
+    ...(data.taxAmount && data.taxAmount > 0
+      ? [`Tax      : ${formatMoney(data.taxAmount, data.currency)}`]
+      : []),
     ...(data.deliveryFee && data.deliveryFee > 0
       ? [
           `Subtotal : ${formatMoney(data.subtotal, data.currency)}`,

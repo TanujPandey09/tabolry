@@ -15,8 +15,6 @@ import {
   BookOpen,
   SlidersHorizontal,
   Info,
-  Navigation,
-  Sparkles,
   CheckCircle2,
   XCircle,
   ArrowLeft,
@@ -25,13 +23,10 @@ import {
   ShoppingBag,
   Plus,
   Minus,
-  Clock,
-  CreditCard,
   ArrowRight,
   QrCode as QrIcon,
   Receipt,
   Loader2,
-  User,
   Copy,
   Check,
   AlertTriangle,
@@ -1151,53 +1146,21 @@ export function PublicMenuView({
       {/* Editorial Hero Header */}
       <header className="relative">
         {/* Cover Banner (compact on 320x538 screens so dishes appear above the fold) */}
-        <div className="relative h-36 w-full overflow-hidden sm:h-56">
-          {restaurant.coverImageUrl ? (
-            <>
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={restaurant.coverImageUrl}
-                alt={restaurant.name}
-                className="h-full w-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-900/30 to-slate-950/20" />
-            </>
-          ) : (
-            <div
-              className="h-full w-full relative overflow-hidden"
-              style={{
-                background: isClassic
-                  ? "linear-gradient(135deg, #292524 0%, #44403C 100%)"
-                  : `linear-gradient(135deg, ${accent} 0%, #0F172A 100%)`,
-              }}
-            >
-              <div
-                className="absolute inset-0 opacity-10"
-                style={{
-                  backgroundImage:
-                    "radial-gradient(circle at 25% 25%, white 1px, transparent 1px)",
-                  backgroundSize: "24px 24px",
-                }}
-              />
-            </div>
-          )}
-
-          {/* Top Floating Badges & Quick Actions */}
-          <div className="absolute inset-x-0 top-3.5 z-10 flex items-center justify-between px-4">
-            {table ? (
-              <div className="inline-flex items-center gap-1.5 rounded-full bg-slate-950/75 px-3 py-1 text-xs font-bold text-white shadow-lg backdrop-blur-md border border-white/20">
-                <Utensils className="h-3 w-3 text-amber-400" />
-                <span>{`Table ${table.tableNumber}`}</span>
-              </div>
-            ) : (
-              <div />
-            )}
-
-            <div className="flex items-center gap-2">
+        {/* Optional Real Cover Photo ONLY (no artificial gradient bloat when unconfigured) */}
+        {restaurant.coverImageUrl && !isMinimal && (
+          <div className="relative h-32 w-full overflow-hidden sm:h-48">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={restaurant.coverImageUrl}
+              alt={restaurant.name}
+              className="h-full w-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-black/10 to-black/25" />
+            <div className="absolute right-3 top-3 z-10 flex items-center gap-2">
               <button
                 type="button"
                 onClick={handleShare}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-950/55 text-white backdrop-blur-md transition-all hover:bg-slate-950/75 active:scale-95 cursor-pointer shadow-md border border-white/15"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md transition-colors hover:bg-black/70 active:scale-95 cursor-pointer"
                 aria-label="Share Menu"
               >
                 <Share2 className="h-4 w-4" />
@@ -1205,111 +1168,142 @@ export function PublicMenuView({
               <button
                 type="button"
                 onClick={() => setInfoOpen(true)}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-950/55 text-white backdrop-blur-md transition-all hover:bg-slate-950/75 active:scale-95 cursor-pointer shadow-md border border-white/15"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-md transition-colors hover:bg-black/70 active:scale-95 cursor-pointer"
                 aria-label="Restaurant Details"
               >
                 <Info className="h-4 w-4" />
               </button>
             </div>
           </div>
-        </div>
+        )}
 
-        {/* Restaurant Identity Card - Cleanly protected on elevated white surface */}
-        <div className="relative mx-auto max-w-2xl px-3 sm:px-4 -mt-7 sm:-mt-8 z-20">
+        {/* Restaurant Identity Header — Compact, food-first, table context shown ONCE */}
+        <div
+          className={cn(
+            "relative mx-auto max-w-2xl px-4 z-20",
+            restaurant.coverImageUrl && !isMinimal
+              ? "-mt-6 sm:-mt-8"
+              : "pt-[max(0.875rem,env(safe-area-inset-top))] pb-1"
+          )}
+        >
           <div
             className={cn(
-              "rounded-2xl sm:rounded-3xl border border-stone-200/80 bg-white p-3.5 sm:p-6 shadow-md",
-              isClassic && "border-stone-200 bg-[#FAF7F2]"
+              isMinimal
+                ? "py-2"
+                : restaurant.coverImageUrl
+                  ? "rounded-2xl border border-[#E7E2DD] bg-white p-4 shadow-sm sm:p-5"
+                  : "rounded-2xl border border-[#E7E2DD] bg-white p-4 sm:p-5",
+              isClassic && !isMinimal && "border-stone-200 bg-[#FAF7F2]"
             )}
           >
-            {/* Top row: Logo overlapping card edge on left, Dine-In Badge on right */}
-            <div className="flex items-center justify-between gap-2.5">
-              <div
-                className={cn(
-                  "relative -mt-10 sm:-mt-14 flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-white shadow-md sm:h-22 sm:w-22",
-                  isClassic && "rounded-full border-stone-100"
-                )}
-              >
-                {restaurant.logoUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={restaurant.logoUrl}
-                    alt={restaurant.name}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <span
-                    className="flex h-full w-full items-center justify-center text-2xl font-black text-white"
-                    style={{ backgroundColor: accent }}
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <div
+                  className={cn(
+                    "relative flex shrink-0 items-center justify-center overflow-hidden border bg-white",
+                    isMinimal
+                      ? "h-11 w-11 rounded-xl border-[#E7E2DD]"
+                      : restaurant.coverImageUrl
+                        ? "-mt-9 h-14 w-14 rounded-2xl border-2 border-white shadow-sm sm:-mt-11 sm:h-16 sm:w-16"
+                        : "h-12 w-12 rounded-xl border-[#E7E2DD] sm:h-14 sm:w-14",
+                    isClassic && "rounded-full border-stone-200"
+                  )}
+                >
+                  {restaurant.logoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={restaurant.logoUrl}
+                      alt={restaurant.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <span
+                      className="flex h-full w-full items-center justify-center text-lg font-bold text-white"
+                      style={{ backgroundColor: accent }}
+                    >
+                      {restaurant.name.charAt(0).toUpperCase()}
+                    </span>
+                  )}
+                </div>
+
+                <div className="min-w-0">
+                  <h1
+                    className={cn(
+                      "truncate font-bold tracking-tight text-[#18181B] leading-tight",
+                      isMinimal
+                        ? "text-lg sm:text-xl"
+                        : isClassic
+                          ? "font-serif text-xl sm:text-2xl tracking-normal text-stone-900"
+                          : "text-lg sm:text-2xl"
+                    )}
                   >
-                    {restaurant.name.charAt(0).toUpperCase()}
-                  </span>
-                )}
+                    {restaurant.name}
+                  </h1>
+                  {locationLine && (
+                    <p className="mt-0.5 flex items-center gap-1 text-xs text-[#78716C]">
+                      <MapPin className="h-3.5 w-3.5 shrink-0 text-[#78716C]" />
+                      <span className="truncate">{locationLine}</span>
+                    </p>
+                  )}
+                </div>
               </div>
 
-              {table && (
-                <div
-                  className="inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold shadow-xs border"
-                  style={{
-                    backgroundColor: `${accent}15`,
-                    borderColor: `${accent}35`,
-                    color: accent,
-                  }}
-                >
-                  <Utensils className="h-3.5 w-3.5" />
-                  <span className="font-extrabold">{`Table ${table.tableNumber}`}</span>
-                  {table.label && (
-                    <span className="opacity-80 font-medium text-[11px]">({table.label})</span>
-                  )}
+              {/* Compact Utility Controls when no cover image is rendered */}
+              {(!restaurant.coverImageUrl || isMinimal) && (
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={handleShare}
+                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E7E2DD] bg-[#FAF8F5] text-[#57534E] active:scale-95 cursor-pointer"
+                    aria-label="Share Menu"
+                  >
+                    <Share2 className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setInfoOpen(true)}
+                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#E7E2DD] bg-[#FAF8F5] text-[#57534E] active:scale-95 cursor-pointer"
+                    aria-label="Restaurant Details"
+                  >
+                    <Info className="h-4 w-4" />
+                  </button>
                 </div>
               )}
             </div>
 
-            {/* Title, Address & Description with Full Width on clean white surface */}
-            <div className="mt-3 space-y-1.5">
-              <h1
-                className={cn(
-                  "text-xl sm:text-2xl font-black tracking-tight text-slate-950 leading-snug",
-                  isClassic && "font-serif tracking-normal text-stone-900 text-2xl sm:text-3xl"
-                )}
-              >
-                {restaurant.name}
-              </h1>
+            {restaurant.description && !isMinimal && (
+              <p className="mt-2.5 text-xs sm:text-sm leading-relaxed text-[#57534E] line-clamp-2">
+                {restaurant.description}
+              </p>
+            )}
 
-              {locationLine && (
-                <p className="flex items-center gap-1.5 text-xs font-medium text-slate-500">
-                  <MapPin className="h-3.5 w-3.5 shrink-0 text-[#E15A2B]" />
-                  <span className="line-clamp-1">{locationLine}</span>
-                </p>
-              )}
-
-              {restaurant.description && (
-                <p className="text-xs sm:text-sm leading-relaxed text-slate-600 pt-0.5 line-clamp-2">
-                  {restaurant.description}
-                </p>
-              )}
-
-              {/* Tags & Badges */}
-              <div className="flex flex-wrap items-center gap-2 pt-1.5">
-                {isPureVeg && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800">
-                    <span className="h-2 w-2 rounded-full bg-emerald-600" />
-                    100% Pure Veg
-                  </span>
-                )}
+            {/* Single Contextual Meta Strip (Table shown ONCE + Pure Veg only when authoritative) */}
+            {(table || isPureVeg) && (
+              <div className="mt-2.5 flex flex-wrap items-center gap-2">
                 {table && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200/80 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
-                    <Utensils className="h-3 w-3 text-[#E15A2B]" />
-                    <span>Dine-In Menu</span>
-                    <span className="font-bold">{`Table ${table.tableNumber}`}</span>
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold"
+                    style={{
+                      backgroundColor: `${accent}12`,
+                      borderColor: `${accent}30`,
+                      color: accent,
+                    }}
+                  >
+                    <Utensils className="h-3.5 w-3.5" />
+                    <span>{`Table ${table.tableNumber}`}</span>
+                    {table.label && (
+                      <span className="opacity-80 font-medium">· {table.label}</span>
+                    )}
                   </span>
                 )}
-                <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-medium text-slate-600 shadow-2xs">
-                  <Sparkles className="h-3 w-3 text-amber-500" />
-                  Live Digital Menu
-                </span>
+                {isPureVeg && (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                    <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                    Pure Veg
+                  </span>
+                )}
               </div>
-            </div>
+            )}
           </div>
         </div>
       </header>
@@ -3160,24 +3154,27 @@ export function PublicMenuView({
                               </p>
                             </div>
                           ) : (
-                            <div className="pt-1 border-t border-stone-100 space-y-2">
+                            <div className="pt-2 border-t border-stone-100 space-y-2">
                               <input
                                 type="text"
                                 value={upiRefInput}
                                 onChange={(e) => setUpiRefInput(e.target.value)}
                                 placeholder="Optional: Last 4 digits of UTR / Ref No."
-                                className="w-full rounded-xl bg-[#FAF8F5] px-3 py-2 text-sm text-stone-900 placeholder:text-stone-400 transition-colors hover:bg-stone-100 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/20"
+                                className="h-11 w-full rounded-lg border border-[#E7E2DD] bg-white px-3 text-sm text-[#18181B] placeholder:text-[#78716C] transition-colors focus:border-[#E15A2B] focus:outline-none focus:ring-2 focus:ring-[#E15A2B]/15"
                               />
                               <button
                                 type="button"
                                 onClick={handleNotifyUpiPaid}
                                 disabled={payingNow}
-                                className="w-full rounded-xl bg-emerald-600 py-2.5 px-4 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 cursor-pointer disabled:opacity-50 transition"
+                                className="h-11 w-full rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white shadow-xs hover:bg-emerald-700 cursor-pointer disabled:opacity-50 transition"
                               >
                                 {payingNow
                                   ? "Notifying Staff..."
-                                  : "I've Completed UPI Payment"}
+                                  : "Notify Staff of UPI Payment"}
                               </button>
+                              <p className="text-[11px] text-stone-500 text-center">
+                                Payment stays awaiting confirmation until verified by restaurant staff.
+                              </p>
                             </div>
                           )}
                         </div>

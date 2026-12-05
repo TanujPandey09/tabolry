@@ -126,8 +126,7 @@ export const HERO_DISHES: Readonly<Record<HeroDish["id"], HeroDish>> = {
     },
     price: 190,
     quantity: 1,
-    image:
-      "https://images.unsplash.com/photo-1567188040759-fb8a883dc6d8?auto=format&fit=crop&w=180&q=75",
+    image: "/assets/landing/hero-indian-table.jpg",
     tag: {
       "en-IN": "Bestseller",
       "hi-IN": "बेस्टसेलर",
@@ -174,8 +173,7 @@ export const HERO_DISHES: Readonly<Record<HeroDish["id"], HeroDish>> = {
     },
     price: 160,
     quantity: 1,
-    image:
-      "https://images.unsplash.com/photo-1546833999-b9f581a1996d?auto=format&fit=crop&w=180&q=75",
+    image: "/assets/landing/usecase-thali.jpg",
     tag: {
       "en-IN": "Chef's Special",
       "hi-IN": "शेफ स्पेशल",

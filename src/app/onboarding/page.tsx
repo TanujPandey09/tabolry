@@ -1,361 +1,260 @@
 "use client";
 
 import * as React from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
-import {
-  MARKETING_EVENTS,
-  trackMarketingEventAsync,
-} from "@/lib/analytics/marketing-events";
-import {
-  Check,
-  Plus,
-  Trash2,
-  Loader2,
-  ExternalLink,
-  Sparkles,
-  ArrowRight,
-  ArrowLeft,
-} from "@/components/ui/icons";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  ExternalLink,
+  Loader2,
+  Palette,
+  Plus,
+  QrCode,
+  ScanLine,
+  Sparkles,
+  Store,
+  Table2,
+  UtensilsCrossed,
+} from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { ImageUpload } from "@/components/ui/image-upload";
-import { DietaryIndicator } from "@/components/ui/states";
-import { AuthBrandLoader } from "@/components/ui/auth-loader";
 import { TabloryLogo } from "@/components/ui/tablory-logo";
-import { CityAutocomplete } from "@/components/ui/city-autocomplete";
-import {
-  onboardingRestaurantSchema,
-  onboardingCategorySchema,
-  onboardingMenuItemSchema,
-  onboardingTableSchema,
-} from "@/lib/validators";
-import { validateAndNormalizeIndianPhone } from "@/lib/phone";
-import { formatCurrency, slugify, cn } from "@/lib/utils";
+import { AiMenuImport } from "@/components/menu/ai-menu-import";
+import { cn, formatCurrency } from "@/lib/utils";
+import { BILLING_CONFIG } from "@/lib/billing-config";
 
 const STEPS = [
-  { num: 1, label: "Restaurant" },
-  { num: 2, label: "Categories" },
-  { num: 3, label: "Menu Items" },
-  { num: 4, label: "Tables & QR" },
-  { num: 5, label: "Publish" },
-];
-
-const FIELD_CLASS = "h-11 text-base sm:h-10 sm:text-sm";
-const FIELD_ERROR_CLASS = "bg-red-50 ring-2 ring-red-200 focus-visible:bg-red-50 focus-visible:ring-red-300";
-const SELECT_CLASS =
-  "h-11 w-full rounded-xl bg-[#FAF8F5] px-3.5 text-base text-stone-900 transition-colors hover:bg-stone-100 focus-visible:outline-none focus-visible:bg-white focus-visible:ring-2 focus-visible:ring-brand/20 sm:h-10 sm:text-sm";
-const CARD_HEADER_CLASS = "p-5 sm:p-6";
-const CARD_CONTENT_CLASS = "p-5 pt-0 sm:p-6 sm:pt-0";
+  { num: 1, label: "Essentials", title: "Restaurant essentials" },
+  { num: 2, label: "Menu", title: "Build your menu" },
+  { num: 3, label: "Appearance", title: "Customize appearance" },
+  { num: 4, label: "Ordering & QR", title: "Ordering & QR" },
+  { num: 5, label: "Publish", title: "Review & publish" },
+] as const;
 
 interface Category {
   id: string;
   name: string;
-  description: string | null;
 }
 
-interface MenuItem {
+interface MenuItemEntry {
   id: string;
   name: string;
   price: number;
-  dietaryType: "VEG" | "NON_VEG" | "EGG" | "UNKNOWN";
-  isAvailable: boolean;
-  category?: { id: string; name: string } | null;
+  categoryId: string;
+  dietaryType: "VEG" | "NON_VEG" | "EGG" | "NONE";
 }
 
 interface TableEntry {
   id: string;
   tableNumber: string;
   label: string | null;
-  qrCode: { id: string; url: string; qrDataUrl: string };
+  qrCode: { qrDataUrl: string };
 }
+
+type TemplateChoice = "MODERN" | "CLASSIC" | "MINIMAL";
+
+const TEMPLATES: Array<{ id: TemplateChoice; name: string; desc: string }> = [
+  { id: "MODERN", name: "Modern", desc: "Photo-forward cards for casual dining and cafés." },
+  { id: "CLASSIC", name: "Classic", desc: "Warm editorial serif styling for family restaurants." },
+  { id: "MINIMAL", name: "Minimal", desc: "Fast, scannable list for QSRs, dhabas, and hostels." },
+];
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const [initializing, setInitializing] = React.useState(true);
   const [step, setStep] = React.useState(1);
+  const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
-  const [stepError, setStepError] = React.useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>({});
-
-  function clearFieldError(field: string) {
-    setFieldErrors((prev) => {
-      if (!prev[field]) return prev;
-      const next = { ...prev };
-      delete next[field];
-      return next;
-    });
-  }
-
-  // Step 1: Restaurant fields
   const [restaurantId, setRestaurantId] = React.useState<string | null>(null);
-  const [wasOnboardingCompleted, setWasOnboardingCompleted] = React.useState(false);
-  const [name, setName] = React.useState("");
   const [slug, setSlug] = React.useState("");
-  const [slugEdited, setSlugEdited] = React.useState(false);
-  const [logoUrl, setLogoUrl] = React.useState("");
-  const [description, setDescription] = React.useState("");
+
+  // Step 1: Restaurant Essentials
+  const [name, setName] = React.useState("");
+  const [cuisine, setCuisine] = React.useState("");
+  const [city, setCity] = React.useState("");
   const [phone, setPhone] = React.useState("");
-  const [address, setAddress] = React.useState("");
-  const [city, setCity] = React.useState("Meerut");
-  const [stateName, setStateName] = React.useState("Uttar Pradesh");
-  const [country, setCountry] = React.useState("India");
   const [currency, setCurrency] = React.useState("INR");
+  const [menuMode, setMenuMode] = React.useState<"ORDERING" | "VIEW_ONLY">("ORDERING");
+
+  // Step 2: Build Your Menu (Import + Inline Categories & Dishes)
+  const [categories, setCategories] = React.useState<Category[]>([]);
+  const [items, setItems] = React.useState<MenuItemEntry[]>([]);
+  const [aiImportOpen, setAiImportOpen] = React.useState(false);
+  const [newCatName, setNewCatName] = React.useState("");
+  const [dishName, setDishName] = React.useState("");
+  const [dishPrice, setDishPrice] = React.useState("");
+  const [dishCategoryId, setDishCategoryId] = React.useState("");
+  const [dishDietary, setDishDietary] = React.useState<"VEG" | "NON_VEG" | "EGG" | "NONE">("VEG");
+
+  // Step 3: Customize Appearance
+  const [template, setTemplate] = React.useState<TemplateChoice>("MODERN");
   const [primaryColor, setPrimaryColor] = React.useState("#E15A2B");
 
-  // Step 2: Categories
-  const [categories, setCategories] = React.useState<Category[]>([]);
-  const [newCatName, setNewCatName] = React.useState("");
-
-  // Step 3: Menu Items
-  const [items, setItems] = React.useState<MenuItem[]>([]);
-  const [itemName, setItemName] = React.useState("");
-  const [itemDesc, setItemDesc] = React.useState("");
-  const [itemPrice, setItemPrice] = React.useState("");
-  const [itemCategoryId, setItemCategoryId] = React.useState("");
-  const [itemDiet, setItemDiet] = React.useState<"VEG" | "NON_VEG" | "EGG" | "UNKNOWN">("VEG");
-  const [itemImage, setItemImage] = React.useState("");
-
-  // Step 4: Tables
+  // Step 4: Ordering & QR
   const [tables, setTables] = React.useState<TableEntry[]>([]);
-  const [generalQr, setGeneralQr] = React.useState<{
-    id: string;
-    url: string;
-    qrDataUrl: string;
-  } | null>(null);
-  const [tableNumber, setTableNumber] = React.useState("");
-  const [tableLabel, setTableLabel] = React.useState("");
+  const [tableNumber, setTableNumber] = React.useState("1");
+  const [upiId, setUpiId] = React.useState("");
+
+  const loadMenuAndTables = React.useCallback(async () => {
+    const [catRes, itemRes, tableRes] = await Promise.all([
+      fetch("/api/categories"),
+      fetch("/api/menu-items"),
+      fetch("/api/tables"),
+    ]);
+    if (catRes.ok) {
+      const catJson = await catRes.json();
+      const cats: Category[] = catJson.categories || [];
+      setCategories(cats);
+      if (cats.length > 0) {
+        setDishCategoryId((prev) => prev || cats[0].id);
+      }
+    }
+    if (itemRes.ok) {
+      const itemJson = await itemRes.json();
+      setItems(
+        (itemJson.items || []).map((i: { id: string; name: string; price: number | string; categoryId: string; dietaryType: MenuItemEntry["dietaryType"] }) => ({
+          ...i,
+          price: Number(i.price),
+        }))
+      );
+    }
+    if (tableRes.ok) {
+      const tableJson = await tableRes.json();
+      const list: TableEntry[] = tableJson.tables || [];
+      setTables(list);
+      setTableNumber(String(list.length + 1));
+    }
+  }, []);
 
   React.useEffect(() => {
-    async function loadExisting() {
+    let cancelled = false;
+    async function init() {
       try {
         const res = await fetch("/api/restaurants/current");
         if (res.ok) {
-          const data = await res.json();
-          const r = data.restaurant;
-          setRestaurantId(r.id);
-          setWasOnboardingCompleted(Boolean(r.onboardingCompleted));
-          setName(r.name);
-          setSlug(r.slug);
-          setSlugEdited(true);
-          setLogoUrl(r.logoUrl || "");
-          setDescription(r.description || "");
-          setPhone(r.phone || "");
-          setAddress(r.address || "");
-          setCity(r.city || "Meerut");
-          setStateName(r.state || "Uttar Pradesh");
-          setCountry(r.country || "India");
-          setCurrency(r.currency || "INR");
-          const normalizedColor = !r.primaryColor || r.primaryColor.toUpperCase() === "#2563EB" ? "#E15A2B" : r.primaryColor;
-          setPrimaryColor(normalizedColor);
-          setStep(Math.min(5, Math.max(2, r.onboardingStep || 2)));
-          await Promise.all([loadCategories(), loadItems(), loadTables()]);
+          const json = await res.json();
+          const r = json.restaurant;
+          if (r && !cancelled) {
+            setRestaurantId(r.id);
+            setSlug(r.slug || "");
+            setName(r.name || "");
+            setCuisine(r.description || "");
+            setCity(r.city || "");
+            setPhone(r.phone || "");
+            setCurrency(r.currency || "INR");
+            setMenuMode(r.menuMode === "VIEW_ONLY" ? "VIEW_ONLY" : "ORDERING");
+            setTemplate((r.template as TemplateChoice) || "MODERN");
+            setPrimaryColor(r.primaryColor || "#E15A2B");
+            setUpiId(r.upiId || "");
+            setStep(Math.min(5, Math.max(1, r.onboardingStep || 1)));
+            await loadMenuAndTables();
+          }
         }
+      } catch {
+        // Fresh onboarding start
       } finally {
-        setInitializing(false);
+        if (!cancelled) setLoading(false);
       }
     }
-    loadExisting();
-  }, []);
+    void init();
+    return () => {
+      cancelled = true;
+    };
+  }, [loadMenuAndTables]);
 
-  async function loadCategories() {
-    const res = await fetch("/api/categories");
-    if (res.ok) {
-      const data = await res.json();
-      setCategories(data.categories || []);
-      if (data.categories?.[0] && !itemCategoryId) {
-        setItemCategoryId(data.categories[0].id);
-      }
-    }
-  }
-
-  async function loadItems() {
-    const res = await fetch("/api/menu-items");
-    if (res.ok) {
-      const data = await res.json();
-      setItems(data.items || []);
-    }
-  }
-
-  async function loadTables() {
-    const res = await fetch("/api/tables");
-    if (res.ok) {
-      const data = await res.json();
-      setTables(data.tables || []);
-      setGeneralQr(data.generalQr || null);
-    }
-  }
-
-  async function handleStep1Submit(e: React.FormEvent) {
+  async function saveStep1(e: React.FormEvent) {
     e.preventDefault();
-    setStepError(null);
-    setFieldErrors({});
-
-    const candidateSlug = (slug || slugify(name)).trim().toLowerCase();
-    const parsed = onboardingRestaurantSchema.safeParse({
-      name,
-      slug: candidateSlug,
-      phone,
-      city,
-      state: stateName,
-      country,
-      currency,
-      primaryColor,
-    });
-
-    if (!parsed.success) {
-      const nextErrors: Record<string, string> = {};
-      for (const issue of parsed.error.issues) {
-        const key = String(issue.path[0] || "form");
-        if (!nextErrors[key]) nextErrors[key] = issue.message;
-      }
-      setFieldErrors(nextErrors);
-      const firstMsg = parsed.error.issues[0]?.message || "Please check the highlighted fields.";
-      setStepError(firstMsg);
-      toast.error(firstMsg);
+    if (!name.trim()) {
+      toast.error("Please enter your restaurant name");
       return;
     }
-
     setSaving(true);
     try {
-      const isNewRestaurantTrial = !restaurantId;
-      const normalizedPhone = validateAndNormalizeIndianPhone(parsed.data.phone).normalized || parsed.data.phone;
       const payload = {
-        name: parsed.data.name,
-        slug: parsed.data.slug,
-        logoUrl,
-        description,
-        phone: normalizedPhone,
-        address,
-        city: parsed.data.city,
-        state: parsed.data.state || "",
-        country: parsed.data.country,
-        currency: parsed.data.currency,
-        primaryColor: parsed.data.primaryColor,
+        name: name.trim(),
+        description: cuisine.trim() || undefined,
+        city: city.trim() || undefined,
+        phone: phone.trim() || undefined,
+        currency,
+        menuMode,
+        onboardingStep: 2,
       };
-
-      const res = await fetch(
-        restaurantId ? "/api/restaurants/current" : "/api/restaurants",
-        {
-          method: restaurantId ? "PATCH" : "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        }
-      );
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to save restaurant");
-
-      setRestaurantId(data.restaurant.id);
-      setSlug(data.restaurant.slug);
-      setStepError(null);
-      setFieldErrors({});
-      if (
-        isNewRestaurantTrial &&
-        data?.restaurant?.id &&
-        data?.restaurant?.subscription?.status === "TRIALING"
-      ) {
-        await trackMarketingEventAsync(
-          MARKETING_EVENTS.TRIAL_START,
-          {
-            event_category: "conversion",
-            status: "active",
-            plan_id: data.restaurant.subscription.planId,
-            plan_name: data.restaurant.subscription.plan?.name || "Free Trial",
-            billing_cycle: "TRIAL",
-            currency: data.restaurant.currency || "INR",
-            value: 0,
-          },
-          {
-            dedupeKey: `restaurant:${data.restaurant.id}`,
-            scope: "local",
-            timeoutMs: 350,
-          },
-        );
+      const res = await fetch(restaurantId ? "/api/restaurants/current" : "/api/restaurants", {
+        method: restaurantId ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Could not save restaurant details");
+      if (json.restaurant) {
+        setRestaurantId(json.restaurant.id);
+        setSlug(json.restaurant.slug || "");
       }
-      toast.success("Restaurant profile saved!", {
-        description: "Now let's organize your menu categories.",
-      });
-      await loadTables();
+      await loadMenuAndTables();
       setStep(2);
+      toast.success("Restaurant essentials saved");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not save restaurant";
-      setStepError(msg);
-      toast.error(msg);
+      toast.error(err instanceof Error ? err.message : "Failed to save essentials");
     } finally {
       setSaving(false);
     }
   }
 
-  async function seedDefaultCategories() {
+  async function seedSuggestedCategories() {
     setSaving(true);
     try {
-      const res = await fetch("/api/categories", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ seedDefaults: true }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to add default categories");
-      setCategories(data.categories);
-      if (data.categories[0]) setItemCategoryId(data.categories[0].id);
-      toast.success("Default categories added!");
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Error adding categories");
+      for (const catName of ["Starters", "Main Course", "Breads", "Beverages"]) {
+        if (!categories.some((c) => c.name.toLowerCase() === catName.toLowerCase())) {
+          await fetch("/api/categories", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ name: catName }),
+          });
+        }
+      }
+      await loadMenuAndTables();
+      toast.success("Suggested categories added");
+    } catch {
+      toast.error("Could not add categories");
     } finally {
       setSaving(false);
     }
   }
 
-  async function addCategory(e: React.FormEvent) {
+  async function addCategoryInline(e: React.FormEvent) {
     e.preventDefault();
-    const parsed = onboardingCategorySchema.safeParse({ name: newCatName });
-    if (!parsed.success) {
-      const msg = parsed.error.issues[0]?.message || "Enter a valid category name";
-      toast.error(msg);
-      return;
-    }
+    if (!newCatName.trim()) return;
     setSaving(true);
     try {
       const res = await fetch("/api/categories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: parsed.data.name }),
+        body: JSON.stringify({ name: newCatName.trim() }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to add category");
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to add category");
       setNewCatName("");
-      await loadCategories();
-      toast.success("Category added");
+      await loadMenuAndTables();
+      if (json.category?.id) setDishCategoryId(json.category.id);
+      toast.success("Category created");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to add category");
+      toast.error(err instanceof Error ? err.message : "Could not create category");
     } finally {
       setSaving(false);
     }
   }
 
-  async function deleteCategory(id: string) {
-    const res = await fetch(`/api/categories/${id}`, { method: "DELETE" });
-    if (res.ok) {
-      await loadCategories();
-      toast.success("Category removed");
-    }
-  }
-
-  async function addMenuItem(e: React.FormEvent) {
+  async function addDishInline(e: React.FormEvent) {
     e.preventDefault();
-    const parsed = onboardingMenuItemSchema.safeParse({
-      name: itemName,
-      price: itemPrice,
-    });
-    if (!parsed.success) {
-      const msg = parsed.error.issues[0]?.message || "Enter a valid dish name and price";
-      toast.error(msg);
+    const numericPrice = Number(dishPrice);
+    if (!dishName.trim() || !dishCategoryId || !Number.isFinite(numericPrice) || numericPrice <= 0) {
+      toast.error("Enter dish name, category, and valid price");
       return;
     }
     setSaving(true);
@@ -364,56 +263,83 @@ export default function OnboardingPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: parsed.data.name,
-          description: itemDesc.trim() || null,
-          price: parsed.data.price,
-          categoryId: itemCategoryId || null,
-          dietaryType: itemDiet,
-          imageUrl: itemImage || null,
+          name: dishName.trim(),
+          categoryId: dishCategoryId,
+          price: numericPrice,
+          dietaryType: dishDietary,
           isAvailable: true,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to add dish");
-      setItemName("");
-      setItemDesc("");
-      setItemPrice("");
-      setItemImage("");
-      await loadItems();
-      toast.success("Menu item added");
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to add dish");
+      setDishName("");
+      setDishPrice("");
+      await loadMenuAndTables();
+      toast.success("Dish added to menu");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to add menu item");
+      toast.error(err instanceof Error ? err.message : "Could not add dish");
     } finally {
       setSaving(false);
     }
   }
 
-  async function addTable(e: React.FormEvent) {
-    e.preventDefault();
-    const parsed = onboardingTableSchema.safeParse({ tableNumber });
-    if (!parsed.success) {
-      const msg = parsed.error.issues[0]?.message || "Enter a valid table number";
-      toast.error(msg);
-      return;
+  async function saveAppearanceAndContinue() {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/restaurants/current", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ template, primaryColor, onboardingStep: 4 }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to save appearance");
+      toast.success("Menu appearance saved");
+      setStep(4);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not save appearance");
+    } finally {
+      setSaving(false);
     }
+  }
+
+  async function addTableQr(e: React.FormEvent) {
+    e.preventDefault();
+    if (!tableNumber.trim()) return;
     setSaving(true);
     try {
       const res = await fetch("/api/tables", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tableNumber: tableNumber.trim() }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to create table");
+      await loadMenuAndTables();
+      toast.success(`Table ${tableNumber.trim()} QR created`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not create table");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveOrderingAndContinue() {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/restaurants/current", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          tableNumber: parsed.data.tableNumber,
-          label: tableLabel.trim() || null,
+          menuMode,
+          upiId: upiId.trim() || null,
+          onboardingStep: 5,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to add table");
-      setTableNumber("");
-      setTableLabel("");
-      await loadTables();
-      toast.success("Table & unique QR code created");
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to save ordering settings");
+      setStep(5);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to create table");
+      toast.error(err instanceof Error ? err.message : "Could not save settings");
     } finally {
       setSaving(false);
     }
@@ -431,29 +357,10 @@ export default function OnboardingPage() {
           onboardingStep: 5,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to publish menu");
-      if (!wasOnboardingCompleted) {
-        await trackMarketingEventAsync(
-          MARKETING_EVENTS.ONBOARDING_COMPLETE,
-          {
-            event_category: "conversion",
-            status: "published",
-            item_count: items.length,
-            table_count: tables.length,
-            currency,
-          },
-          {
-            dedupeKey: `restaurant:${restaurantId || slug || "onboarding"}`,
-            scope: "local",
-            timeoutMs: 400,
-          },
-        );
-        setWasOnboardingCompleted(true);
-      }
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Could not publish menu");
       toast.success("Your digital menu is now live!");
       router.push("/dashboard");
-      router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not publish menu");
     } finally {
@@ -461,356 +368,177 @@ export default function OnboardingPage() {
     }
   }
 
-  if (initializing) {
+  if (loading) {
     return (
-      <AuthBrandLoader
-        title="Preparing your setup"
-        description="Loading your restaurant onboarding workspace..."
-      />
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF8F5]">
+        <Loader2 className="h-7 w-7 animate-spin text-[#E15A2B]" />
+      </div>
     );
   }
 
+  const hasProfile = Boolean(name.trim() && restaurantId);
+  const hasMenuItems = items.length > 0;
+  const hasTables = tables.length > 0;
+  const canPublish = hasProfile && hasMenuItems;
+
   return (
-    <div className="min-h-screen bg-slate-50 safe-area-pb-16">
-      <header className="sticky top-0 z-40 border-b border-stone-200 bg-white">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between gap-2 px-3 sm:px-4">
-          <div className="flex min-w-0 items-center gap-2.5">
+    <div className="min-h-screen bg-[#FAF8F5] text-[#18181B]">
+      {/* Clean Top Bar */}
+      <header className="sticky top-0 z-30 border-b border-[#E7E2DD] bg-[#FAF8F5]/95 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
+          <Link href="/dashboard" className="inline-flex items-center">
             <TabloryLogo size="sm" />
-            <span className="rounded-md bg-stone-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-stone-600">
-              Setup
+          </Link>
+          <div className="flex items-center gap-3">
+            <span className="hidden text-xs font-medium text-[#78716C] sm:inline">
+              Step {step} of {STEPS.length}
             </span>
-          </div>
-          {restaurantId && (
-            <Button variant="ghost" size="sm" asChild className="h-10 shrink-0 rounded-lg px-3 text-xs sm:h-9">
-              <Link href="/dashboard">
-                <span className="sm:hidden">Dashboard</span>
-                <span className="hidden sm:inline">Skip to Dashboard</span>
-              </Link>
+            <Button variant="outline" size="sm" asChild className="bg-white">
+              <Link href="/dashboard">Save &amp; Exit</Link>
             </Button>
-          )}
+          </div>
         </div>
       </header>
 
-      <div className="mx-auto max-w-4xl px-4 pt-5 sm:pt-8 pb-12">
-        <div className="sticky top-16 z-30 mb-5 rounded-2xl border border-stone-200/80 bg-slate-50 px-1 py-2 shadow-2xs sm:hidden">
-          <div className="mx-2.5 rounded-2xl border border-stone-200/80 bg-white p-3.5">
-            <div className="flex items-center justify-between gap-2 text-xs font-bold">
-              <span className="text-brand">
-                Step {step} of {STEPS.length}
-              </span>
-              <span className="truncate text-stone-900">{STEPS[step - 1]?.label}</span>
-            </div>
-            <div
-              role="progressbar"
-              aria-label="Onboarding progress"
-              aria-valuemin={1}
-              aria-valuemax={STEPS.length}
-              aria-valuenow={step}
-              className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-stone-100"
-            >
-              <div
-                className="h-full rounded-full bg-brand transition-all duration-300"
-                style={{ width: `${(step / STEPS.length) * 100}%` }}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* Desktop Stepper */}
-        <ol className="mb-8 hidden sm:grid grid-cols-5 gap-2">
+      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
+        {/* Clean 5-Step Progress Navigation */}
+        <ol className="mb-8 grid grid-cols-5 gap-2">
           {STEPS.map((s) => {
-            const done = step > s.num;
-            const active = step === s.num;
+            const isCurrent = s.num === step;
+            const isCompleted = s.num < step;
+            const clickable = Boolean(restaurantId) || s.num === 1;
             return (
-              <li key={s.num} className="flex flex-col items-center text-center">
-                <div
+              <li key={s.num}>
+                <button
+                  type="button"
+                  disabled={!clickable}
+                  onClick={() => clickable && setStep(s.num)}
                   className={cn(
-                    "flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold border transition-colors",
-                    done && "border-[#E15A2B] bg-[#E15A2B] text-white",
-                    active && "border-[#E15A2B] bg-[#E15A2B]/10 text-[#E15A2B]",
-                    !done && !active && "border-slate-300 bg-white text-slate-400"
+                    "flex w-full flex-col gap-1.5 rounded-xl border p-2.5 text-left transition-colors sm:flex-row sm:items-center sm:gap-2.5 sm:px-3.5 sm:py-2.5",
+                    isCurrent
+                      ? "border-[#E15A2B] bg-[#FDF0E9] text-[#C94A1E]"
+                      : isCompleted
+                        ? "border-[#E7E2DD] bg-white text-[#18181B]"
+                        : "border-transparent bg-transparent text-[#78716C]",
+                    clickable ? "cursor-pointer" : "cursor-not-allowed opacity-60"
                   )}
                 >
-                  {done ? <Check className="h-4 w-4" /> : s.num}
-                </div>
-                <span
-                  className={cn(
-                    "mt-1.5 text-xs font-medium",
-                    active ? "text-slate-900" : "text-slate-500"
-                  )}
-                >
-                  {s.label}
-                </span>
+                  <span
+                    className={cn(
+                      "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                      isCurrent
+                        ? "bg-[#E15A2B] text-white"
+                        : isCompleted
+                          ? "bg-[#18181B] text-white"
+                          : "border border-[#E7E2DD] bg-white text-[#78716C]"
+                    )}
+                  >
+                    {isCompleted ? <Check className="h-3.5 w-3.5" /> : s.num}
+                  </span>
+                  <span className="truncate text-xs font-semibold">{s.label}</span>
+                </button>
               </li>
             );
           })}
         </ol>
 
-        {/* STEP 1: Create Restaurant */}
+        {/* STEP 1 — RESTAURANT ESSENTIALS */}
         {step === 1 && (
-          <Card>
-            <CardHeader className={CARD_HEADER_CLASS}>
-              <CardTitle className="text-lg text-balance sm:text-xl">Step 1: Create your restaurant profile</CardTitle>
+          <Card className="mx-auto max-w-2xl">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-xl">
+                <Store className="h-5 w-5 text-[#E15A2B]" />
+                Step 1: Restaurant essentials
+              </CardTitle>
               <CardDescription>
-                This information appears at the top of your public QR menu.
+                Set up your core restaurant details and choose how guests will use your QR menu.
               </CardDescription>
             </CardHeader>
-            <CardContent className={CARD_CONTENT_CLASS}>
-              <form onSubmit={handleStep1Submit} noValidate className="space-y-5">
-                {stepError && (
-                  <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-                    {stepError}
-                  </div>
-                )}
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="r-name">
-                      Restaurant name <span className="text-brand">*</span>
-                    </Label>
-                    <Input
-                      id="r-name"
-                      required
-                      placeholder="e.g. Spice Garden"
-                      className={cn(FIELD_CLASS, fieldErrors.name && FIELD_ERROR_CLASS)}
-                      value={name}
-                      onChange={(e) => {
-                        clearFieldError("name");
-                        setName(e.target.value);
-                        if (!slugEdited) {
-                          clearFieldError("slug");
-                          setSlug(slugify(e.target.value));
-                        }
-                      }}
-                    />
-                    {fieldErrors.name && (
-                      <p className="text-xs font-medium text-red-600">{fieldErrors.name}</p>
-                    )}
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="r-slug">
-                      Menu URL slug <span className="text-brand">*</span>
-                    </Label>
-                    <div className="flex min-w-0 items-center">
-                        <span className="inline-flex h-11 shrink-0 items-center rounded-l-xl bg-stone-100 px-3 text-sm font-medium text-stone-500 sm:h-10 sm:text-xs">
-                        /menu/
-                      </span>
-                      <Input
-                        id="r-slug"
-                        required
-                        className={cn(FIELD_CLASS, "rounded-l-none", fieldErrors.slug && FIELD_ERROR_CLASS)}
-                        placeholder="spice-garden"
-                        value={slug}
-                        onChange={(e) => {
-                          clearFieldError("slug");
-                          setSlugEdited(true);
-                          setSlug(slugify(e.target.value));
-                        }}
-                      />
-                    </div>
-                    {fieldErrors.slug && (
-                      <p className="text-xs font-medium text-red-600">{fieldErrors.slug}</p>
-                    )}
-                  </div>
-                </div>
-
+            <CardContent>
+              <form onSubmit={saveStep1} className="space-y-5">
                 <div className="space-y-1.5">
-                  <Label>
-                    Restaurant logo <span className="text-xs font-normal text-stone-400">(Optional)</span>
-                  </Label>
-                  <ImageUpload
-                    value={logoUrl}
-                    onChange={setLogoUrl}
-                    folder="branding"
-                    label="Upload restaurant logo"
+                  <Label htmlFor="ob-name">Restaurant name *</Label>
+                  <Input
+                    id="ob-name"
+                    required
+                    placeholder="e.g. Spice Garden Kitchen"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="r-desc">
-                    Short description <span className="text-xs font-normal text-stone-400">(Optional)</span>
-                  </Label>
-                  <Textarea
-                    id="r-desc"
-                    className={FIELD_CLASS}
-                    placeholder="e.g. Authentic North Indian cuisine and tandoor specialties."
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                  />
+                <div className="space-y-2">
+                  <Label>Operating mode</Label>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {(
+                      [
+                        {
+                          id: "ORDERING",
+                          title: "QR Menu + Live Ordering",
+                          desc: "Guests order from tables, kitchen receives KOTs, and bills run live.",
+                        },
+                        {
+                          id: "VIEW_ONLY",
+                          title: "View-Only Digital Menu",
+                          desc: "Guests browse dishes, prices, and languages with cart hidden.",
+                        },
+                      ] as const
+                    ).map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setMenuMode(m.id)}
+                        className={cn(
+                          "rounded-xl border p-4 text-left transition-colors cursor-pointer",
+                          menuMode === m.id
+                            ? "border-[#E15A2B] bg-[#FDF0E9]"
+                            : "border-[#E7E2DD] bg-white hover:border-stone-300"
+                        )}
+                      >
+                        <p className="text-sm font-bold text-[#18181B]">{m.title}</p>
+                        <p className="mt-1 text-xs leading-5 text-[#57534E]">{m.desc}</p>
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                      <Label htmlFor="r-phone">
-                        Phone number <span className="text-brand">*</span>
-                      </Label>
-                      {phone.trim().length > 0 && (
-                        <span
-                          className={cn(
-                            "text-[11px] font-medium sm:text-xs",
-                            validateAndNormalizeIndianPhone(phone).isValid
-                              ? "text-emerald-600"
-                              : "text-stone-400"
-                          )}
-                        >
-                          {validateAndNormalizeIndianPhone(phone).isValid
-                            ? "✓ Valid 10-digit mobile"
-                            : "10-digit Indian number (starts 6-9)"}
-                        </span>
-                      )}
-                    </div>
+                    <Label htmlFor="ob-city">City</Label>
                     <Input
-                      id="r-phone"
-                      type="tel"
-                      inputMode="tel"
-                      required
-                      placeholder="+91 98100 00000"
-                      className={cn(FIELD_CLASS, fieldErrors.phone && FIELD_ERROR_CLASS)}
-                      value={phone}
-                      onChange={(e) => {
-                        clearFieldError("phone");
-                        setPhone(e.target.value.replace(/[^0-9+\s\-()]/g, ""));
-                      }}
-                      onBlur={() => {
-                        if (phone.trim()) {
-                          const check = validateAndNormalizeIndianPhone(phone);
-                          if (!check.isValid) {
-                            setFieldErrors((prev) => ({ ...prev, phone: check.error || "Invalid phone number." }));
-                          } else {
-                            clearFieldError("phone");
-                            setPhone(check.formatted);
-                          }
-                        }
-                      }}
-                    />
-                    {fieldErrors.phone && (
-                      <p className="text-xs font-medium text-red-600">{fieldErrors.phone}</p>
-                    )}
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="r-address">
-                      Street address <span className="text-xs font-normal text-stone-400">(Optional)</span>
-                    </Label>
-                    <Input
-                      id="r-address"
-                      className={FIELD_CLASS}
-                      placeholder="Shop 12, Main Market"
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="r-city">
-                      City <span className="text-brand">*</span>
-                    </Label>
-                    <CityAutocomplete
-                      id="r-city"
-                      required
-                      className={cn(FIELD_CLASS, fieldErrors.city && FIELD_ERROR_CLASS)}
+                      id="ob-city"
+                      placeholder="e.g. Jaipur, Bengaluru..."
                       value={city}
-                      onChange={(val) => {
-                        clearFieldError("city");
-                        setCity(val.replace(/[^a-zA-Z\s.\-']/g, ""));
-                      }}
-                      onSelectLocation={(loc) => {
-                        clearFieldError("city");
-                        clearFieldError("state");
-                        clearFieldError("country");
-                        clearFieldError("currency");
-                        setCity(loc.city);
-                        if (loc.state) setStateName(loc.state);
-                        if (loc.country) setCountry(loc.country);
-                        if (loc.currency) setCurrency(loc.currency);
-                      }}
+                      onChange={(e) => setCity(e.target.value)}
                     />
-                    {fieldErrors.city && (
-                      <p className="text-xs font-medium text-red-600">{fieldErrors.city}</p>
-                    )}
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="r-state">State</Label>
+                    <Label htmlFor="ob-phone">Contact phone</Label>
                     <Input
-                      id="r-state"
-                      className={cn(FIELD_CLASS, fieldErrors.state && FIELD_ERROR_CLASS)}
-                      value={stateName}
-                      onChange={(e) => {
-                        clearFieldError("state");
-                        setStateName(e.target.value.replace(/[^a-zA-Z\s.\-']/g, ""));
-                      }}
+                      id="ob-phone"
+                      type="tel"
+                      placeholder="+91 98765 43210"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
                     />
-                    {fieldErrors.state && (
-                      <p className="text-xs font-medium text-red-600">{fieldErrors.state}</p>
-                    )}
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="r-country">Country</Label>
-                    <Input
-                      id="r-country"
-                      className={cn(FIELD_CLASS, fieldErrors.country && FIELD_ERROR_CLASS)}
-                      value={country}
-                      onChange={(e) => {
-                        clearFieldError("country");
-                        setCountry(e.target.value.replace(/[^a-zA-Z\s.\-']/g, ""));
-                      }}
-                    />
-                    {fieldErrors.country && (
-                      <p className="text-xs font-medium text-red-600">{fieldErrors.country}</p>
-                    )}
                   </div>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="r-currency">Currency (3-letter code)</Label>
-                    <Input
-                      id="r-currency"
-                      className={cn(FIELD_CLASS, "uppercase", fieldErrors.currency && FIELD_ERROR_CLASS)}
-                      value={currency}
-                      onChange={(e) => {
-                        clearFieldError("currency");
-                        setCurrency(e.target.value.replace(/[^a-zA-Z]/g, "").toUpperCase().slice(0, 3));
-                      }}
-                    />
-                    {fieldErrors.currency && (
-                      <p className="text-xs font-medium text-red-600">{fieldErrors.currency}</p>
-                    )}
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="r-color">Primary brand color</Label>
-                    <div className="flex min-w-0 items-center gap-3">
-                      <input
-                        id="r-color"
-                        type="color"
-                        value={primaryColor}
-                        onChange={(e) => {
-                          clearFieldError("primaryColor");
-                          setPrimaryColor(e.target.value);
-                        }}
-                        className="h-11 w-16 shrink-0 cursor-pointer rounded-xl bg-[#FAF8F5] p-1 sm:h-10"
-                      />
-                      <Input
-                        value={primaryColor}
-                        onChange={(e) => {
-                          clearFieldError("primaryColor");
-                          setPrimaryColor(e.target.value);
-                        }}
-                        className={cn(FIELD_CLASS, "min-w-0 flex-1 font-mono", fieldErrors.primaryColor && FIELD_ERROR_CLASS)}
-                      />
-                    </div>
-                    {fieldErrors.primaryColor && (
-                      <p className="text-xs font-medium text-red-600">{fieldErrors.primaryColor}</p>
-                    )}
-                  </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="ob-desc">Short cuisine description (optional)</Label>
+                  <Textarea
+                    id="ob-desc"
+                    rows={2}
+                    placeholder="e.g. North Indian family kitchen & tandoor"
+                    value={cuisine}
+                    onChange={(e) => setCuisine(e.target.value)}
+                  />
                 </div>
 
                 <div className="flex justify-end pt-2">
-                  <Button type="submit" disabled={saving} className="w-full sm:w-auto h-11 rounded-xl font-bold">
+                  <Button type="submit" disabled={saving} className="h-11 px-6">
                     {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                    Save &amp; Continue
+                    Save &amp; Build Menu
                     <ArrowRight className="h-4 w-4" />
                   </Button>
                 </div>
@@ -819,331 +547,389 @@ export default function OnboardingPage() {
           </Card>
         )}
 
-        {/* STEP 2: Categories */}
+        {/* STEP 2 — BUILD YOUR MENU (Import Existing Menu OR Add Manually with Inline Categories) */}
         {step === 2 && (
-          <Card>
-            <CardHeader className={CARD_HEADER_CLASS}>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <CardTitle className="text-lg text-balance sm:text-xl">Step 2: Add menu categories</CardTitle>
+          <div className="space-y-6">
+            <div className="grid gap-5 lg:grid-cols-12">
+              {/* Path A: Import Printed Menu */}
+              <Card className="lg:col-span-5 flex flex-col justify-between border-[#E15A2B]/30 bg-white">
+                <CardHeader>
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#FDF0E9] text-[#E15A2B]">
+                    <ScanLine className="h-5 w-5" />
+                  </div>
+                  <CardTitle className="mt-3 text-lg">Import your printed menu</CardTitle>
                   <CardDescription>
-                    Organize your menu into clear sections for guests.
+                    Upload a clear photo or PDF of your current menu. Review every extracted dish
+                    and price before saving.
                   </CardDescription>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={saving}
-                  onClick={seedDefaultCategories}
-                  className="h-10 w-full shrink-0 rounded-lg px-3 text-xs sm:h-9 sm:w-auto"
-                >
-                  <Sparkles className="h-4 w-4 text-[#E15A2B]" />
-                  Add Suggested Categories
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent className={cn(CARD_CONTENT_CLASS, "space-y-5")}>
-              <form onSubmit={addCategory} className="flex flex-col gap-2 sm:flex-row">
-                <Input
-                  placeholder="e.g. Tandoor, Chinese, South Indian..."
-                  className={FIELD_CLASS}
-                  value={newCatName}
-                  onChange={(e) => setNewCatName(e.target.value)}
-                />
-                <Button type="submit" disabled={saving || !newCatName.trim()} className="h-11 w-full shrink-0 sm:h-10 sm:w-auto">
-                  <Plus className="h-4 w-4" />
-                  Add
-                </Button>
-              </form>
+                </CardHeader>
+                <CardContent>
+                  <Button
+                    type="button"
+                    onClick={() => setAiImportOpen(true)}
+                    className="h-11 w-full bg-[#E15A2B] font-bold text-white hover:bg-[#C94A1E]"
+                  >
+                    <Sparkles className="h-4 w-4" />
+                    Upload Menu Photo or PDF
+                  </Button>
+                </CardContent>
+              </Card>
 
-              {categories.length === 0 ? (
-                <div className="rounded-lg border border-dashed border-slate-300 p-6 text-center text-sm text-slate-500 sm:p-8">
-                  No categories yet. Click <strong>Add Suggested Categories</strong> (Starters, Main
-                  Course, Beverages, Desserts) or add your own above.
-                </div>
-              ) : (
-                <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-                  {categories.map((cat) => (
-                    <li
-                      key={cat.id}
-                      className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
-                    >
-                      <span className="min-w-0 flex-1 break-words font-medium text-slate-900">{cat.name}</span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Delete ${cat.name}`}
-                        onClick={() => deleteCategory(cat.id)}
-                        className="h-11 w-11 shrink-0 sm:h-9 sm:w-9"
-                      >
-                        <Trash2 className="h-4 w-4 text-slate-400 hover:text-red-600" />
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-
-              <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:items-center sm:justify-between">
-                <Button variant="outline" onClick={() => { setStepError(null); setStep(1); }} className="h-11 w-full sm:h-10 sm:w-auto">
-                  <ArrowLeft className="h-4 w-4" />
-                  Back
-                </Button>
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              {/* Path B: Add Dishes Manually (with Inline Categories) */}
+              <Card className="lg:col-span-7">
+                <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
+                  <div>
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                      <UtensilsCrossed className="h-5 w-5 text-[#E15A2B]" />
+                      Add dishes manually
+                    </CardTitle>
+                    <CardDescription>
+                      Create categories inline and add your signature dishes right away.
+                    </CardDescription>
+                  </div>
                   {categories.length === 0 && (
                     <Button
                       type="button"
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
-                      onClick={() => {
-                        setStepError(null);
-                        setStep(3);
-                      }}
-                      className="h-11 w-full sm:h-9 sm:w-auto"
+                      disabled={saving}
+                      onClick={seedSuggestedCategories}
                     >
-                      Skip for now
+                      Add Suggested Categories
                     </Button>
                   )}
-                  <Button
-                    onClick={() => {
-                      if (categories.length === 0) {
-                        toast.error("Please add at least 1 category or click 'Add Suggested Categories' first.");
-                        return;
-                      }
-                      if (categories[0] && !itemCategoryId) setItemCategoryId(categories[0].id);
-                      setStepError(null);
-                      setStep(3);
-                    }}
-                    className="h-11 w-full sm:h-10 sm:w-auto"
-                  >
-                    Continue to Menu Items
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+                </CardHeader>
+                <CardContent className="space-y-5">
+                  {/* Inline Category Bar */}
+                  <form onSubmit={addCategoryInline} className="flex gap-2">
+                    <Input
+                      placeholder="New category (e.g. Starters, Main Course)..."
+                      value={newCatName}
+                      onChange={(e) => setNewCatName(e.target.value)}
+                    />
+                    <Button type="submit" variant="outline" disabled={saving || !newCatName.trim()} className="h-11 shrink-0">
+                      <Plus className="h-4 w-4" />
+                      Category
+                    </Button>
+                  </form>
+
+                  {categories.length > 0 && (
+                    <form onSubmit={addDishInline} className="space-y-3 rounded-xl border border-[#E7E2DD] bg-[#FAF8F5] p-4">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <Input
+                          placeholder="Dish name (e.g. Paneer Tikka)"
+                          value={dishName}
+                          onChange={(e) => setDishName(e.target.value)}
+                        />
+                        <Input
+                          type="number"
+                          min="1"
+                          placeholder="Price (INR)"
+                          value={dishPrice}
+                          onChange={(e) => setDishPrice(e.target.value)}
+                        />
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <select
+                          value={dishCategoryId}
+                          onChange={(e) => setDishCategoryId(e.target.value)}
+                          className="h-11 rounded-lg border border-[#E7E2DD] bg-white px-3 text-sm text-[#18181B]"
+                        >
+                          {categories.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.name}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          value={dishDietary}
+                          onChange={(e) => setDishDietary(e.target.value as MenuItemEntry["dietaryType"])}
+                          className="h-11 rounded-lg border border-[#E7E2DD] bg-white px-3 text-sm text-[#18181B]"
+                        >
+                          <option value="VEG">Veg</option>
+                          <option value="NON_VEG">Non-Veg</option>
+                          <option value="EGG">Egg</option>
+                          <option value="NONE">None</option>
+                        </select>
+                        <Button type="submit" disabled={saving} className="h-11">
+                          <Plus className="h-4 w-4" />
+                          Add Dish
+                        </Button>
+                      </div>
+                    </form>
+                  )}
+
+                  {/* Added Dishes Summary */}
+                  <div className="rounded-xl border border-[#E7E2DD] bg-white">
+                    <div className="flex items-center justify-between border-b border-[#E7E2DD] px-4 py-2.5 text-xs font-semibold text-[#57534E]">
+                      <span>Added dishes ({items.length})</span>
+                      <span>{categories.length} categories</span>
+                    </div>
+                    {items.length === 0 ? (
+                      <p className="p-4 text-center text-xs text-[#78716C]">
+                        No dishes added yet. Upload your menu photo on the left or add your first dish above.
+                      </p>
+                    ) : (
+                      <ul className="max-h-48 divide-y divide-[#E7E2DD] overflow-y-auto px-4">
+                        {items.slice(0, 8).map((item) => (
+                          <li key={item.id} className="flex items-center justify-between py-2.5 text-sm">
+                            <span className="font-medium text-[#18181B]">{item.name}</span>
+                            <span className="font-semibold tabular-nums text-[#18181B]">
+                              {formatCurrency(item.price, currency)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <Button variant="outline" onClick={() => setStep(1)} className="h-11 bg-white">
+                <ArrowLeft className="h-4 w-4" />
+                Back
+              </Button>
+              <Button onClick={() => setStep(3)} className="h-11 px-6">
+                Continue to Appearance
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
+
+            <AiMenuImport
+              open={aiImportOpen}
+              onOpenChange={setAiImportOpen}
+              categories={categories}
+              existingItemNames={items.map((i) => i.name)}
+              onImported={() => void loadMenuAndTables()}
+            />
+          </div>
         )}
 
-        {/* STEP 3: Menu Items */}
+        {/* STEP 3 — CUSTOMIZE APPEARANCE (Template + Live Mobile Preview) */}
         {step === 3 && (
-          <Card>
-            <CardHeader className={CARD_HEADER_CLASS}>
-              <CardTitle className="text-lg text-balance sm:text-xl">Step 3: Add menu items</CardTitle>
+          <div className="space-y-6">
+            <div className="grid gap-6 lg:grid-cols-12 lg:items-start">
+              <Card className="lg:col-span-7">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-xl">
+                    <Palette className="h-5 w-5 text-[#E15A2B]" />
+                    Step 3: Customize appearance
+                  </CardTitle>
+                  <CardDescription>
+                    Choose your guest-facing menu template and primary brand accent color.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="grid gap-3">
+                    {TEMPLATES.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setTemplate(t.id)}
+                        className={cn(
+                          "flex items-center justify-between rounded-xl border p-4 text-left transition-colors cursor-pointer",
+                          template === t.id
+                            ? "border-[#E15A2B] bg-[#FDF0E9]"
+                            : "border-[#E7E2DD] bg-white hover:border-stone-300"
+                        )}
+                      >
+                        <div>
+                          <p className="text-sm font-bold text-[#18181B]">{t.name}</p>
+                          <p className="mt-0.5 text-xs text-[#57534E]">{t.desc}</p>
+                        </div>
+                        {template === t.id && (
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#E15A2B] text-white">
+                            <Check className="h-3.5 w-3.5" />
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="ob-color">Brand accent color</Label>
+                    <div className="flex items-center gap-3">
+                      <input
+                        id="ob-color"
+                        type="color"
+                        value={primaryColor}
+                        onChange={(e) => setPrimaryColor(e.target.value)}
+                        className="h-11 w-14 cursor-pointer rounded-lg border border-[#E7E2DD] bg-white p-1"
+                      />
+                      <Input
+                        value={primaryColor}
+                        onChange={(e) => setPrimaryColor(e.target.value)}
+                        className="max-w-[180px] font-mono"
+                      />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Contextual Live Mobile Preview */}
+              <div className="lg:col-span-5">
+                <div className="mx-auto max-w-[300px] overflow-hidden rounded-[2rem] border-[6px] border-[#18181B] bg-white shadow-md">
+                  <div
+                    className={cn(
+                      "px-4 py-4",
+                      template === "MODERN"
+                        ? "bg-[#18181B] text-white"
+                        : template === "CLASSIC"
+                          ? "bg-[#FAF7F2] text-[#18181B] border-b border-stone-200"
+                          : "bg-white text-[#18181B] border-b border-stone-200"
+                    )}
+                  >
+                    <p
+                      className={cn(
+                        "text-lg font-bold leading-tight",
+                        template === "CLASSIC" && "font-serif"
+                      )}
+                    >
+                      {name || "Your Restaurant"}
+                    </p>
+                    <p className="mt-0.5 text-xs opacity-70">
+                      {cuisine || "Digital QR Menu"}
+                    </p>
+                  </div>
+                  <div
+                    className={cn(
+                      "min-h-[260px] p-4",
+                      template === "CLASSIC" ? "bg-[#FAF7F2]" : "bg-white"
+                    )}
+                  >
+                    {items.length === 0 ? (
+                      <p className="py-12 text-center text-xs text-[#78716C]">
+                        Add dishes in Step 2 to preview your real menu here.
+                      </p>
+                    ) : (
+                      <ul className="divide-y divide-stone-200/80">
+                        {items.slice(0, 4).map((item) => (
+                          <li key={item.id} className="flex items-center justify-between py-3 text-sm">
+                            <span
+                              className={cn(
+                                "font-semibold text-[#18181B]",
+                                template === "CLASSIC" && "font-serif"
+                              )}
+                            >
+                              {item.name}
+                            </span>
+                            <span className="font-bold tabular-nums text-[#18181B]">
+                              {formatCurrency(item.price, currency)}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                  <div className="p-3">
+                    <div
+                      className="rounded-xl px-3 py-2 text-center text-xs font-bold text-white"
+                      style={{ backgroundColor: primaryColor }}
+                    >
+                      {menuMode === "VIEW_ONLY" ? "View-Only Menu" : "Order from Table"}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between">
+              <Button variant="outline" onClick={() => setStep(2)} className="h-11 bg-white">
+                <ArrowLeft className="h-4 w-4" />
+                Back
+              </Button>
+              <Button onClick={saveAppearanceAndContinue} disabled={saving} className="h-11 px-6">
+                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+                Save &amp; Continue
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* STEP 4 — ORDERING & QR (Operating-Mode-Aware) */}
+        {step === 4 && (
+          <Card className="mx-auto max-w-3xl">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-xl">
+                <QrCode className="h-5 w-5 text-[#E15A2B]" />
+                Step 4: Ordering &amp; QR configuration
+              </CardTitle>
               <CardDescription>
-                Add a few dishes now — you can always add or update items later from the dashboard.
+                {menuMode === "VIEW_ONLY"
+                  ? "Your View-Only menu uses one general restaurant QR code — no table setup or UPI required."
+                  : "Create table QR codes for dine-in ordering and optionally add your merchant UPI ID."}
               </CardDescription>
             </CardHeader>
-            <CardContent className={cn(CARD_CONTENT_CLASS, "space-y-6")}>
-              <form
-                onSubmit={addMenuItem}
-                className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-4 sm:p-5"
-              >
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="m-name">Dish name *</Label>
-                    <Input
-                      id="m-name"
-                      required
-                      placeholder="e.g. Paneer Butter Masala"
-                      className={FIELD_CLASS}
-                      value={itemName}
-                      onChange={(e) => setItemName(e.target.value)}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="m-price">Price (₹ {currency}) *</Label>
-                    <Input
-                      id="m-price"
-                      required
-                      type="number"
-                      inputMode="decimal"
-                      min="1"
-                      step="0.5"
-                      placeholder="260"
-                      className={FIELD_CLASS}
-                      value={itemPrice}
-                      onChange={(e) => setItemPrice(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="m-category">Category</Label>
-                    <select
-                      id="m-category"
-                      value={itemCategoryId}
-                      onChange={(e) => setItemCategoryId(e.target.value)}
-                      className={SELECT_CLASS}
-                    >
-                      <option value="">Uncategorized</option>
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label htmlFor="m-diet">Dietary type</Label>
-                    <select
-                      id="m-diet"
-                      value={itemDiet}
-                      onChange={(e) =>
-                        setItemDiet(e.target.value as "VEG" | "NON_VEG" | "EGG" | "UNKNOWN")
-                      }
-                      className={SELECT_CLASS}
-                    >
-                      <option value="VEG">Vegetarian</option>
-                      <option value="NON_VEG">Non-Vegetarian</option>
-                      <option value="EGG">Contains Egg</option>
-                      <option value="UNKNOWN">Not specified</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="m-desc">Description (optional)</Label>
-                  <Input
-                    id="m-desc"
-                    placeholder="Short appetizing description..."
-                    className={FIELD_CLASS}
-                    value={itemDesc}
-                    onChange={(e) => setItemDesc(e.target.value)}
-                  />
-                </div>
-
-                <ImageUpload
-                  value={itemImage}
-                  onChange={setItemImage}
-                  folder="menu"
-                  label="Upload dish photo (optional)"
-                />
-
-                <Button type="submit" disabled={saving} className="h-11 w-full sm:h-10 sm:w-auto">
-                  <Plus className="h-4 w-4" />
-                  Add Menu Item
-                </Button>
-              </form>
-
-              {items.length > 0 && (
-                <div className="space-y-2">
-                  <p className="text-sm font-medium text-slate-700">
-                    Added items ({items.length})
+            <CardContent className="space-y-6">
+              {menuMode === "VIEW_ONLY" ? (
+                <div className="rounded-xl border border-[#E7E2DD] bg-[#FAF8F5] p-5 text-sm text-[#57534E]">
+                  <p className="font-semibold text-[#18181B]">General Menu QR Ready</p>
+                  <p className="mt-1">
+                    Guests scanning your restaurant QR will open{" "}
+                    <span className="font-mono text-xs text-[#C94A1E]">/menu/{slug}</span> in
+                    View-Only mode. You can download your printable QR anytime from Tables &amp; QR.
                   </p>
-                  <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-                    {items.map((it) => (
-                      <li
-                        key={it.id}
-                        className="flex items-center justify-between gap-3 px-4 py-3 text-sm"
-                      >
-                        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                          <DietaryIndicator type={it.dietaryType} />
-                          <div className="min-w-0">
-                            <p className="truncate font-medium text-slate-900">{it.name}</p>
-                            <p className="truncate text-xs text-slate-500">
-                              {it.category?.name || "Uncategorized"}
-                            </p>
-                          </div>
-                        </div>
-                        <span className="shrink-0 font-semibold tabular-nums text-slate-900">
-                          {formatCurrency(it.price, currency)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
                 </div>
+              ) : (
+                <>
+                  <form onSubmit={addTableQr} className="flex gap-2">
+                    <Input
+                      placeholder="Table number (e.g. 1, 2, Patio-1)"
+                      value={tableNumber}
+                      onChange={(e) => setTableNumber(e.target.value)}
+                    />
+                    <Button type="submit" disabled={saving || !tableNumber.trim()} className="h-11 shrink-0">
+                      <Plus className="h-4 w-4" />
+                      Add Table QR
+                    </Button>
+                  </form>
+
+                  {tables.length > 0 && (
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      {tables.map((t) => (
+                        <div
+                          key={t.id}
+                          className="flex flex-col items-center rounded-xl border border-[#E7E2DD] bg-[#FAF8F5] p-3"
+                        >
+                          <span className="text-xs font-bold text-[#18181B]">
+                            Table {t.tableNumber}
+                          </span>
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={t.qrCode.qrDataUrl}
+                            alt={`Table ${t.tableNumber} QR`}
+                            className="mt-2 h-24 w-24 rounded-lg border border-[#E7E2DD] bg-white p-1"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5 border-t border-[#E7E2DD] pt-5">
+                    <Label htmlFor="ob-upi">Merchant UPI ID (optional)</Label>
+                    <Input
+                      id="ob-upi"
+                      placeholder="e.g. spicegarden@okaxis"
+                      value={upiId}
+                      onChange={(e) => setUpiId(e.target.value)}
+                    />
+                    <p className="text-xs text-[#78716C]">
+                      Guest UPI payments go directly to your merchant account with 0% commission.
+                    </p>
+                  </div>
+                </>
               )}
 
-              <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:items-center sm:justify-between">
-                <Button variant="outline" onClick={() => setStep(2)} className="h-11 w-full sm:h-10 sm:w-auto">
+              <div className="flex items-center justify-between pt-2">
+                <Button variant="outline" onClick={() => setStep(3)} className="h-11 bg-white">
                   <ArrowLeft className="h-4 w-4" />
                   Back
                 </Button>
-                <Button onClick={() => setStep(4)} className="h-11 w-full sm:h-10 sm:w-auto">
-                  Continue to Tables &amp; QR
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* STEP 4: Tables & QR */}
-        {step === 4 && (
-          <Card>
-            <CardHeader className={CARD_HEADER_CLASS}>
-              <CardTitle className="text-lg text-balance sm:text-xl">Step 4: Add restaurant tables &amp; QR codes</CardTitle>
-              <CardDescription>
-                Each table gets its own permanent QR code that identifies the table when scanned.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className={cn(CARD_CONTENT_CLASS, "space-y-6")}>
-              <form onSubmit={addTable} className="grid gap-3 sm:grid-cols-3">
-                <Input
-                  id="t-number"
-                  aria-label="Table number"
-                  required
-                  placeholder="Table number (e.g. 1, 2, A1)"
-                  className={FIELD_CLASS}
-                  value={tableNumber}
-                  onChange={(e) => setTableNumber(e.target.value)}
-                />
-                <Input
-                  id="t-label"
-                  aria-label="Optional table label"
-                  placeholder="Optional label (e.g. Window Seat)"
-                  className={FIELD_CLASS}
-                  value={tableLabel}
-                  onChange={(e) => setTableLabel(e.target.value)}
-                />
-                <Button type="submit" disabled={saving} className="h-11 w-full sm:h-10">
-                  <Plus className="h-4 w-4" />
-                  Add Table
-                </Button>
-              </form>
-
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {generalQr && (
-                  <div className="flex flex-col items-center rounded-xl border border-amber-200/80 bg-amber-50/40 p-4 text-center">
-                    <Badge className="mb-2">General Restaurant QR</Badge>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={generalQr.qrDataUrl}
-                      alt="General Menu QR"
-                      className="h-32 w-32 rounded-lg border border-slate-200 bg-white p-1"
-                    />
-                    <p className="mt-2 text-xs text-slate-500">Works for entrance / counter</p>
-                  </div>
-                )}
-
-                {tables.map((t) => (
-                  <div
-                    key={t.id}
-                    className="flex flex-col items-center rounded-xl border border-slate-200 bg-white p-4 text-center"
-                  >
-                    <p className="text-sm font-semibold text-slate-900">
-                      Table {t.tableNumber}
-                    </p>
-                    {t.label && <p className="text-xs text-slate-500">{t.label}</p>}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={t.qrCode.qrDataUrl}
-                      alt={`Table ${t.tableNumber} QR`}
-                      className="mt-2 h-32 w-32 rounded-lg border border-slate-200 bg-white p-1"
-                    />
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:items-center sm:justify-between">
-                <Button variant="outline" onClick={() => setStep(3)} className="h-11 w-full sm:h-10 sm:w-auto">
-                  <ArrowLeft className="h-4 w-4" />
-                  Back
-                </Button>
-                <Button onClick={() => setStep(5)} className="h-11 w-full sm:h-10 sm:w-auto">
+                <Button onClick={saveOrderingAndContinue} disabled={saving} className="h-11 px-6">
+                  {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                   Review &amp; Publish
                   <ArrowRight className="h-4 w-4" />
                 </Button>
@@ -1152,54 +938,106 @@ export default function OnboardingPage() {
           </Card>
         )}
 
-        {/* STEP 5: Preview & Publish */}
+        {/* STEP 5 — REVIEW & PUBLISH (Accurate Readiness Validation) */}
         {step === 5 && (
-          <Card>
-            <CardHeader className={CARD_HEADER_CLASS}>
-              <CardTitle className="text-lg text-balance sm:text-xl">Step 5: Publish your digital menu</CardTitle>
+          <Card className="mx-auto max-w-2xl">
+            <CardHeader>
+              <CardTitle className="text-xl">Step 5: Review &amp; publish</CardTitle>
               <CardDescription>
-                Everything is set! Publish your menu so customers scanning your QR codes can browse
-                it immediately.
+                {canPublish
+                  ? "Your restaurant meets all publishing requirements. Publish now to make your QR menu live."
+                  : "Complete the required items below before publishing, or save as a draft."}
               </CardDescription>
             </CardHeader>
-            <CardContent className={cn(CARD_CONTENT_CLASS, "space-y-6")}>
-              <div className="grid grid-cols-3 gap-2 sm:gap-4">
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 sm:p-4">
-                  <p className="text-[10px] font-medium leading-tight text-slate-500 sm:text-xs">Categories</p>
-                  <p className="mt-1 text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">{categories.length}</p>
-                </div>
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 sm:p-4">
-                  <p className="text-[10px] font-medium leading-tight text-slate-500 sm:text-xs">Menu Items</p>
-                  <p className="mt-1 text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">{items.length}</p>
-                </div>
-                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 sm:p-4">
-                  <p className="text-[10px] font-medium leading-tight text-slate-500 sm:text-xs">Table QR codes</p>
-                  <p className="mt-1 text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">{tables.length}</p>
-                </div>
-              </div>
+            <CardContent className="space-y-6">
+              <ul className="divide-y divide-[#E7E2DD] rounded-xl border border-[#E7E2DD] bg-white">
+                {[
+                  {
+                    ok: hasProfile,
+                    label: "Restaurant essentials completed",
+                    detail: name || "Missing restaurant name",
+                    targetStep: 1,
+                  },
+                  {
+                    ok: hasMenuItems,
+                    label: "At least one publishable menu item (Required)",
+                    detail: `${items.length} dishes across ${categories.length} categories`,
+                    targetStep: 2,
+                  },
+                  {
+                    ok: true,
+                    label: "Menu appearance configured",
+                    detail: `${template} template selected`,
+                    targetStep: 3,
+                  },
+                  {
+                    ok: menuMode === "VIEW_ONLY" ? true : hasTables,
+                    label:
+                      menuMode === "VIEW_ONLY"
+                        ? "General QR ready (View-Only mode)"
+                        : "Table QR codes configured (Recommended)",
+                    detail:
+                      menuMode === "VIEW_ONLY"
+                        ? "No table setup required"
+                        : `${tables.length} table QR codes created`,
+                    targetStep: 4,
+                  },
+                ].map((check) => (
+                  <li
+                    key={check.label}
+                    className="flex items-center justify-between gap-3 px-4 py-3.5 text-sm"
+                  >
+                    <div className="flex items-start gap-3">
+                      <CheckCircle2
+                        className={cn(
+                          "mt-0.5 h-4 w-4 shrink-0",
+                          check.ok ? "text-[#059669]" : "text-[#D97706]"
+                        )}
+                      />
+                      <div>
+                        <p className="font-semibold text-[#18181B]">{check.label}</p>
+                        <p className="text-xs text-[#78716C]">{check.detail}</p>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setStep(check.targetStep)}
+                      className="text-xs text-[#C94A1E]"
+                    >
+                      Edit
+                    </Button>
+                  </li>
+                ))}
+              </ul>
 
-              <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-4 text-sm text-slate-700">
-                <p className="font-semibold text-slate-900">Your public menu link:</p>
-                <p className="mt-1 break-all font-mono text-xs text-[#E15A2B]">/menu/{slug}</p>
-                <p className="mt-2 text-xs text-slate-500">
-                  Your 14-day Free Trial is active. You can customize templates, download printable
-                  PDFs, and track QR scans from your dashboard anytime.
+              <div className="rounded-xl border border-[#E7E2DD] bg-[#FAF8F5] p-4 text-sm">
+                <p className="font-semibold text-[#18181B]">Public menu URL</p>
+                <p className="mt-1 break-all font-mono text-xs text-[#C94A1E]">/menu/{slug}</p>
+                <p className="mt-2 text-xs text-[#78716C]">
+                  Your {BILLING_CONFIG.trialDays}-day free trial is active with 0% order commission.
                 </p>
               </div>
 
-              <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:items-center sm:justify-between">
-                <Button variant="outline" onClick={() => setStep(4)} className="h-11 w-full sm:h-10 sm:w-auto">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <Button variant="outline" onClick={() => setStep(4)} className="h-11 bg-white">
                   <ArrowLeft className="h-4 w-4" />
                   Back
                 </Button>
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  <Button variant="outline" asChild className="h-11 w-full sm:h-10 sm:w-auto">
-                    <Link href="/dashboard/appearance">
-                      Preview Templates
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Button variant="outline" asChild className="h-11 bg-white">
+                    <Link href="/dashboard">
+                      Save as Draft
                       <ExternalLink className="h-4 w-4" />
                     </Link>
                   </Button>
-                  <Button onClick={handlePublish} disabled={saving} className="h-11 w-full sm:h-10 sm:w-auto">
+                  <Button
+                    type="button"
+                    onClick={handlePublish}
+                    disabled={saving || !canPublish}
+                    className="h-11 bg-[#E15A2B] px-6 font-bold text-white hover:bg-[#C94A1E]"
+                  >
                     {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                     Publish Digital Menu
                   </Button>
@@ -1208,7 +1046,7 @@ export default function OnboardingPage() {
             </CardContent>
           </Card>
         )}
-      </div>
+      </main>
     </div>
   );
 }

@@ -1,65 +1,57 @@
 "use client";
 
 import * as React from "react";
-import { Check, Loader2, Save, Shield, CreditCard, Clock, Globe, IndianRupee } from "@/components/ui/icons";
+import Link from "next/link";
 import { toast } from "sonner";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bell,
+  ChevronRight,
+  CreditCard,
+  ExternalLink,
+  Info,
+  Loader2,
+  Mail,
+  Save,
+  Shield,
+  User,
+  Volume2,
+  VolumeX,
+} from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { SettingsSkeleton, ErrorState } from "@/components/ui/states";
-import { formatCurrency, getTrialDaysRemaining, cn } from "@/lib/utils";
-import { fetchCachedJson, getCachedData } from "@/lib/client-cache";
+import { Switch } from "@/components/ui/switch";
 import {
-  MARKETING_EVENTS,
-  trackMarketingEventAsync,
-} from "@/lib/analytics/marketing-events";
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { SettingsSkeleton, ErrorState } from "@/components/ui/states";
+import { BILLING_CONFIG } from "@/lib/billing-config";
+import { chimeEngine } from "@/lib/audio-chime";
+import { cn } from "@/lib/utils";
+import {
+  resolveSubscriptionState,
+  type ResolvedSubscriptionState,
+} from "@/lib/subscription-state";
 
-const SETTINGS_BILLING_URL = "/api/restaurants/current?include=billing";
-const PENDING_LS_PURCHASE_KEY = "tablory_pending_ls_purchase_v1";
-
-type PendingLsPurchase = {
-  token: string;
-  planId: string;
-  planName: string;
-  billingCycle: "MONTHLY" | "YEARLY";
-  value: number;
-  currency: string;
-};
-
-declare global {
-  interface Window {
-    Razorpay?: new (options: Record<string, unknown>) => {
-      open: () => void;
-    };
-  }
-}
-
-function loadRazorpayScript(): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (typeof window === "undefined") return resolve(false);
-    if (window.Razorpay) return resolve(true);
-    const script = document.createElement("script");
-    script.src = "https://checkout.razorpay.com/v1/checkout.js";
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-}
-
-interface Plan {
-  id: string;
-  code: string;
-  name: string;
-  description: string | null;
-  monthlyPrice: number;
-  yearlyPrice: number;
-  currency: string;
-  maxTables: number;
-  maxMenuItems: number;
-  features: string[];
+interface BillingStatusSummary {
+  billingModel: string;
+  resolvedState?: ResolvedSubscriptionState;
+  subscription?: {
+    status: string;
+    billingCycle?: string;
+    trialEndsAt?: string | null;
+    currentPeriodEnd?: string | null;
+    plan?: { id: string; code: string; name: string } | null;
+  } | null;
 }
 
 export default function SettingsPage() {
@@ -75,269 +67,41 @@ export default function SettingsPage() {
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [savingPassword, setSavingPassword] = React.useState(false);
 
-  const [subscription, setSubscription] = React.useState<{
-    status: string;
-    billingCycle: string;
-    trialEndsAt: string | null;
-    currentPeriodEnd: string | null;
-    paymentProvider?: string | null;
-    plan: { id: string; code: string; name: string };
-  } | null>(null);
-  const [plans, setPlans] = React.useState<Plan[]>([]);
-  const [billingView, setBillingView] = React.useState<"MONTHLY" | "YEARLY">("MONTHLY");
-  const [paymentRegion, setPaymentRegion] = React.useState<"INDIA" | "GLOBAL">("INDIA");
-  const [gateways, setGateways] = React.useState<{
-    razorpayEnabled: boolean;
-    lemonSqueezyEnabled: boolean;
-  }>({ razorpayEnabled: false, lemonSqueezyEnabled: false });
-  const [checkoutPlanId, setCheckoutPlanId] = React.useState<string | null>(null);
+  const [soundEnabled, setSoundEnabled] = React.useState(true);
+  const [billingSummary, setBillingSummary] = React.useState<BillingStatusSummary | null>(null);
+  const [mobileSection, setMobileSection] = React.useState<
+    null | "account" | "security" | "notifications" | "billing" | "support"
+  >(null);
 
   const load = React.useCallback(async () => {
-    const apply = (
-      accJson: { user: { name?: string; email?: string } },
-      restJson: {
-        restaurant?: {
-          subscription?: {
-            status: string;
-            billingCycle: string;
-            trialEndsAt: string | null;
-            currentPeriodEnd: string | null;
-            paymentProvider?: string | null;
-            plan: { id: string; code: string; name: string };
-          } | null;
-        };
-        billingGateways?: { razorpayEnabled: boolean; lemonSqueezyEnabled: boolean };
-        plans?: Plan[];
-      }
-    ) => {
-      setUserName(accJson.user.name || "");
-      setUserEmail(accJson.user.email || "");
-      setSubscription(restJson.restaurant?.subscription || null);
-      if (restJson.billingGateways) {
-        setGateways(restJson.billingGateways);
-      }
-      setPlans(
-        (restJson.plans || []).map((p: Plan) => ({
-          ...p,
-          monthlyPrice: Number(p.monthlyPrice),
-          yearlyPrice: Number(p.yearlyPrice),
-          features: Array.isArray(p.features) ? p.features : [],
-        }))
-      );
-    };
-
-    const cachedAcc = getCachedData<{ user: { name?: string; email?: string } }>("/api/account");
-    const cachedRest = getCachedData<{
-      restaurant?: {
-        subscription?: {
-          status: string;
-          billingCycle: string;
-          trialEndsAt: string | null;
-          currentPeriodEnd: string | null;
-          paymentProvider?: string | null;
-          plan: { id: string; code: string; name: string };
-        } | null;
-      };
-      billingGateways?: { razorpayEnabled: boolean; lemonSqueezyEnabled: boolean };
-      plans?: Plan[];
-    }>(SETTINGS_BILLING_URL);
-
-    const hasCache = Boolean(cachedAcc?.user && cachedRest);
-    if (hasCache && cachedAcc && cachedRest) {
-      apply(cachedAcc, cachedRest);
-      setLoading(false);
-    } else {
-      setLoading(true);
-    }
     setError(null);
+    setLoading(true);
     try {
-      const [accJson, restJson] = await Promise.all([
-        fetchCachedJson<{ user: { name?: string; email?: string } }>("/api/account", {
-          force: true,
-        }),
-        fetchCachedJson<{
-          restaurant?: {
-            subscription?: {
-              status: string;
-              billingCycle: string;
-              trialEndsAt: string | null;
-              currentPeriodEnd: string | null;
-              paymentProvider?: string | null;
-              plan: { id: string; code: string; name: string };
-            } | null;
-          };
-          billingGateways?: { razorpayEnabled: boolean; lemonSqueezyEnabled: boolean };
-          plans?: Plan[];
-        }>(SETTINGS_BILLING_URL, { force: true }),
+      const [accRes, billingRes] = await Promise.all([
+        fetch("/api/account", { cache: "no-store" }),
+        fetch("/api/billing/status", { cache: "no-store" }),
       ]);
-      apply(accJson, restJson);
-      return restJson.restaurant?.subscription || null;
+      const accJson = await accRes.json();
+      const billingJson = await billingRes.json();
+      if (!accRes.ok) throw new Error(accJson.error || "Failed to load account");
+      if (!billingRes.ok) throw new Error(billingJson.error || "Failed to load billing settings");
+
+      setUserName(accJson.user?.name || "");
+      setUserEmail(accJson.user?.email || "");
+      setBillingSummary(billingJson);
     } catch (err) {
-      if (!hasCache) {
-        setError(err instanceof Error ? err.message : "Failed to load settings");
-      }
-      return null;
+      setError(err instanceof Error ? err.message : "Failed to load settings");
     } finally {
       setLoading(false);
     }
   }, []);
 
   React.useEffect(() => {
-    const search = typeof window !== "undefined" ? window.location.search : "";
-    const params = new URLSearchParams(search);
-    const isPaymentSuccessReturn = params.get("payment") === "success";
-
-    void load().then((liveSub) => {
-      if (!isPaymentSuccessReturn || typeof window === "undefined") return;
-
-      toast.success("Payment received! Your Tablory subscription is now active.");
-      window.history.replaceState({}, "", "/dashboard/settings");
-
-      if (liveSub?.status === "ACTIVE") {
-        try {
-          const raw = window.sessionStorage.getItem(PENDING_LS_PURCHASE_KEY);
-          if (raw) {
-            window.sessionStorage.removeItem(PENDING_LS_PURCHASE_KEY);
-            const pending = JSON.parse(raw) as Partial<PendingLsPurchase>;
-            if (pending.token && pending.planId && pending.planName) {
-              void trackMarketingEventAsync(
-                MARKETING_EVENTS.PURCHASE,
-                {
-                  event_category: "conversion",
-                  status: "confirmed",
-                  transaction_id: pending.token,
-                  plan_id: pending.planId,
-                  plan_name: pending.planName,
-                  billing_cycle: pending.billingCycle,
-                  payment_provider: "lemonsqueezy",
-                  currency: pending.currency || "USD",
-                  value: pending.value,
-                },
-                {
-                  dedupeKey: `ls:${pending.token}`,
-                  scope: "local",
-                },
-              );
-            }
-          }
-        } catch {}
-      }
-    });
+    setSoundEnabled(chimeEngine.isEnabled());
+    const unsubscribe = chimeEngine.subscribe(setSoundEnabled);
+    void load();
+    return unsubscribe;
   }, [load]);
-
-  async function handleCheckout(plan: Plan) {
-    setCheckoutPlanId(plan.id);
-    try {
-      if (paymentRegion === "INDIA") {
-        const sdkLoaded = await loadRazorpayScript();
-        if (!sdkLoaded || !window.Razorpay) {
-          throw new Error("Could not load Razorpay Checkout. Please check your connection.");
-        }
-
-        const res = await fetch("/api/billing/razorpay/create-order", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ planId: plan.id, billingCycle: billingView }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Failed to start Razorpay checkout");
-
-        const rzp = new window.Razorpay({
-          key: data.keyId,
-          amount: data.amount,
-          currency: data.currency,
-          name: "Tablory",
-          description: `${data.planName} (${billingView === "YEARLY" ? "Yearly" : "Monthly"})`,
-          order_id: data.orderId,
-          prefill: {
-            name: data.userName,
-            email: data.userEmail,
-          },
-          theme: { color: "#E15A2B" },
-          handler: async (response: {
-            razorpay_order_id: string;
-            razorpay_payment_id: string;
-            razorpay_signature: string;
-          }) => {
-            try {
-              const verifyRes = await fetch("/api/billing/razorpay/verify", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  ...response,
-                  planId: plan.id,
-                  billingCycle: billingView,
-                }),
-              });
-              const verifyJson = await verifyRes.json();
-              if (!verifyRes.ok) {
-                throw new Error(verifyJson.error || "Payment verification failed");
-              }
-              if (verifyJson.success && !verifyJson.alreadyProcessed) {
-                const paidAmount =
-                  billingView === "YEARLY" ? plan.yearlyPrice : plan.monthlyPrice;
-                void trackMarketingEventAsync(
-                  MARKETING_EVENTS.PURCHASE,
-                  {
-                    event_category: "conversion",
-                    status: "confirmed",
-                    transaction_id: response.razorpay_payment_id,
-                    plan_id: plan.id,
-                    plan_name: plan.name,
-                    billing_cycle: billingView,
-                    payment_provider: "razorpay",
-                    currency: plan.currency || "INR",
-                    value: paidAmount,
-                  },
-                  {
-                    dedupeKey: `rzp:${response.razorpay_payment_id}`,
-                    scope: "local",
-                  },
-                );
-              }
-              toast.success(`${plan.name} plan activated!`);
-              await load();
-            } catch (err) {
-              toast.error(err instanceof Error ? err.message : "Verification failed");
-            } finally {
-              setCheckoutPlanId(null);
-            }
-          },
-          modal: {
-            ondismiss: () => setCheckoutPlanId(null),
-          },
-        });
-
-        rzp.open();
-        return;
-      }
-
-      const res = await fetch("/api/billing/lemonsqueezy/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId: plan.id, billingCycle: billingView }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data.checkoutUrl) {
-        throw new Error(data.error || "Failed to start Lemon Squeezy checkout");
-      }
-      try {
-        const lsPending: PendingLsPurchase = {
-          token: `ls_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`,
-          planId: plan.id,
-          planName: plan.name,
-          billingCycle: billingView,
-          value: billingView === "YEARLY" ? plan.yearlyPrice : plan.monthlyPrice,
-          currency: plan.currency || "INR",
-        };
-        window.sessionStorage.setItem(PENDING_LS_PURCHASE_KEY, JSON.stringify(lsPending));
-      } catch {}
-      window.location.href = data.checkoutUrl;
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Checkout failed");
-      setCheckoutPlanId(null);
-    }
-  }
 
   async function handleAccountSave(e: React.FormEvent) {
     e.preventDefault();
@@ -350,9 +114,9 @@ export default function SettingsPage() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Failed to update account");
-      toast.success("Account information updated");
+      toast.success("Account updated");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Update failed");
+      toast.error(err instanceof Error ? err.message : "Could not update account");
     } finally {
       setSavingAccount(false);
     }
@@ -372,8 +136,8 @@ export default function SettingsPage() {
         body: JSON.stringify({ currentPassword, newPassword }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Password update failed");
-      toast.success("Password updated successfully");
+      if (!res.ok) throw new Error(json.error || "Failed to change password");
+      toast.success("Password updated");
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
@@ -384,26 +148,149 @@ export default function SettingsPage() {
     }
   }
 
+  function handleSoundToggle(checked: boolean) {
+    setSoundEnabled(checked);
+    chimeEngine.setEnabled(checked);
+    if (checked) {
+      chimeEngine.playOrderBell({ force: true });
+      toast.success("Order alert chime enabled across this device");
+    } else {
+      toast.success("Order alert chime muted on this device");
+    }
+  }
+
+  function handleTestChime() {
+    if (!soundEnabled) {
+      toast.info("Turn on audio order alerts first to test the chime.");
+      return;
+    }
+    chimeEngine.playOrderBell({ force: true });
+  }
+
   if (loading) return <SettingsSkeleton />;
   if (error) return <ErrorState message={error} onRetry={load} />;
 
-  const trialDaysLeft = getTrialDaysRemaining(subscription?.trialEndsAt);
+  const resolvedBilling =
+    billingSummary?.resolvedState ??
+    resolveSubscriptionState({
+      billingModel: billingSummary?.billingModel,
+      subscription: billingSummary?.subscription,
+    });
+
+  const passwordTooShort = newPassword.length > 0 && newPassword.length < 8;
+  const passwordMismatch =
+    confirmPassword.length > 0 && newPassword !== confirmPassword;
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      <div className="hidden lg:block">
-        <h1 className="text-2xl font-bold tracking-tight text-stone-900">Settings</h1>
-        <p className="text-sm text-stone-500">
-          Manage your owner account, password, and restaurant subscription plan.
-        </p>
-      </div>
+    <div className="space-y-6 pb-8">
+      <PageHeader
+        title="Settings"
+        description="Manage your owner account, password, live order sound alerts, and subscription."
+        secondaryActions={
+          <Button variant="outline" size="sm" asChild>
+            <Link href="/dashboard/profile">
+              Restaurant Profile
+              <ExternalLink className="h-3.5 w-3.5" />
+            </Link>
+          </Button>
+        }
+      />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        {/* Account Info */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Account Information</CardTitle>
-            <CardDescription>Your restaurant owner profile details</CardDescription>
+      {/* Mobile Section Back Header (< lg) */}
+      {mobileSection && (
+        <div className="lg:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileSection(null)}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-[#18181B] active:bg-white cursor-pointer"
+          >
+            <ArrowLeft className="h-4 w-4 text-[#E15A2B]" />
+            <span>Back to Settings</span>
+          </button>
+        </div>
+      )}
+
+      {/* Mobile Compact Grouped Settings Index (< lg) */}
+      {!mobileSection && (
+        <div className="space-y-3 lg:hidden">
+          <div className="overflow-hidden rounded-xl border border-[#E7E2DD] bg-white divide-y divide-[#E7E2DD]">
+            {(
+              [
+                {
+                  id: "account" as const,
+                  title: "Account Information",
+                  subtitle: userName || userEmail,
+                  icon: User,
+                },
+                {
+                  id: "security" as const,
+                  title: "Security",
+                  subtitle: "Update account password",
+                  icon: Shield,
+                },
+                {
+                  id: "notifications" as const,
+                  title: "Notification Preferences",
+                  subtitle: soundEnabled ? "Order chime enabled" : "Order chime muted",
+                  icon: Bell,
+                },
+                {
+                  id: "billing" as const,
+                  title: "Billing & Subscription",
+                  subtitle: resolvedBilling.headline,
+                  icon: CreditCard,
+                },
+                {
+                  id: "support" as const,
+                  title: "Help & Support",
+                  subtitle: "Contact Tablory support",
+                  icon: Info,
+                },
+              ] as const
+            ).map((row) => {
+              const Icon = row.icon;
+              return (
+                <button
+                  key={row.id}
+                  type="button"
+                  onClick={() => setMobileSection(row.id)}
+                  className="flex min-h-[60px] w-full items-center justify-between gap-3 px-4 py-3 text-left active:bg-[#FAF8F5] cursor-pointer"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#FAF8F5] border border-[#E7E2DD] text-[#E15A2B]">
+                      <Icon className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#18181B]">{row.title}</p>
+                      <p className="truncate text-xs text-[#78716C]">{row.subtitle}</p>
+                    </div>
+                  </div>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-stone-400" />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Row 1: Account & Security */}
+      <div
+        className={cn(
+          "grid gap-6 lg:grid-cols-2",
+          (!mobileSection || (mobileSection !== "account" && mobileSection !== "security")) &&
+            "hidden lg:grid"
+        )}
+      >
+        {/* Account Information */}
+        <Card className={cn(mobileSection && mobileSection !== "account" && "hidden lg:block")}>
+          <CardHeader className="pb-4">
+            <CardTitle className="flex items-center gap-2 text-base">
+              <User className="h-4 w-4 text-[#E15A2B]" />
+              Account Information
+            </CardTitle>
+            <CardDescription>
+              Owner identity used for sign-in and account notifications.
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleAccountSave} className="space-y-4">
@@ -414,11 +301,20 @@ export default function SettingsPage() {
                   required
                   value={userName}
                   onChange={(e) => setUserName(e.target.value)}
+                  placeholder="Your full name"
                 />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="acc-email">Email address</Label>
-                <Input id="acc-email" value={userEmail} disabled className="bg-slate-50" />
+                <Input
+                  id="acc-email"
+                  value={userEmail}
+                  disabled
+                  className="bg-[#FAF8F5] text-[#57534E]"
+                />
+                <p className="text-xs text-[#78716C]">
+                  Your sign-in email is fixed for security. Contact support to transfer ownership.
+                </p>
               </div>
               <Button type="submit" disabled={savingAccount}>
                 {savingAccount ? (
@@ -426,20 +322,22 @@ export default function SettingsPage() {
                 ) : (
                   <Save className="h-4 w-4" />
                 )}
-                Update Account
+                Save Account
               </Button>
             </form>
           </CardContent>
         </Card>
 
-        {/* Password Change */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
+        {/* Security / Password Change */}
+        <Card className={cn(mobileSection && mobileSection !== "security" && "hidden lg:block")}>
+          <CardHeader className="pb-4">
+            <CardTitle className="flex items-center gap-2 text-base">
               <Shield className="h-4 w-4 text-[#E15A2B]" />
-              Change Password
+              Security
             </CardTitle>
-            <CardDescription>Use a strong password of at least 8 characters</CardDescription>
+            <CardDescription>
+              Update your password regularly. Use at least 8 characters.
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handlePasswordSave} className="space-y-4">
@@ -452,224 +350,196 @@ export default function SettingsPage() {
                   onChange={(e) => setCurrentPassword(e.target.value)}
                 />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="new-pw">New password</Label>
-                <PasswordInput
-                  id="new-pw"
-                  required
-                  minLength={8}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                />
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="new-pw">New password</Label>
+                  <PasswordInput
+                    id="new-pw"
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                  />
+                  {passwordTooShort && (
+                    <p className="text-xs text-amber-700">
+                      Use at least 8 characters.
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="conf-pw">Confirm password</Label>
+                  <PasswordInput
+                    id="conf-pw"
+                    required
+                    minLength={8}
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                  />
+                  {passwordMismatch && (
+                    <p className="text-xs text-red-600">
+                      Passwords do not match.
+                    </p>
+                  )}
+                </div>
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="conf-pw">Confirm new password</Label>
-                <PasswordInput
-                  id="conf-pw"
-                  required
-                  minLength={8}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                />
-              </div>
-              <Button type="submit" disabled={savingPassword}>
+              <Button
+                type="submit"
+                disabled={savingPassword || passwordTooShort || passwordMismatch}
+              >
                 {savingPassword && <Loader2 className="h-4 w-4 animate-spin" />}
-                Change Password
+                Update Password
               </Button>
             </form>
           </CardContent>
         </Card>
       </div>
 
-      {/* Subscription & Upgrade Plans */}
-      <Card id="billing" className="scroll-mt-24">
-        <CardHeader>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle className="flex items-center gap-2">
-                <CreditCard className="h-4 w-4 text-[#E15A2B]" />
-                Subscription &amp; Plans
-              </CardTitle>
-              <CardDescription className="mt-1">
-                Pay securely via Razorpay (India: UPI, Cards, Netbanking) or Lemon Squeezy
-                (International: Cards, Apple Pay, PayPal).
-              </CardDescription>
+      {/* Row 2: Notification Preferences */}
+      <Card
+        className={cn(
+          (!mobileSection || mobileSection !== "notifications") && "hidden lg:block"
+        )}
+      >
+        <CardHeader className="pb-4">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Bell className="h-4 w-4 text-[#E15A2B]" />
+            Notification Preferences
+          </CardTitle>
+          <CardDescription>
+            Audio alerts for incoming guest orders on Live Orders and Kitchen Display.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col gap-4 rounded-xl border border-[#E7E2DD] bg-[#FAF8F5] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E7E2DD] bg-white text-[#18181B]">
+                {soundEnabled ? (
+                  <Volume2 className="h-4 w-4 text-[#E15A2B]" />
+                ) : (
+                  <VolumeX className="h-4 w-4 text-[#78716C]" />
+                )}
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-[#18181B]">
+                  Order alert chime on this device
+                </p>
+                <p className="mt-0.5 text-xs text-[#57534E]">
+                  Plays a desk-bell chime whenever a new table order arrives. Saved locally in this
+                  browser for counter and kitchen tablets.
+                </p>
+              </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1 text-xs font-medium">
-                <button
-                  type="button"
-                  onClick={() => setPaymentRegion("INDIA")}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 cursor-pointer transition-colors",
-                    paymentRegion === "INDIA"
-                      ? "bg-white text-slate-900 shadow-2xs"
-                      : "text-slate-500"
-                  )}
-                >
-                  <IndianRupee className="h-3 w-3" />
-                  India (Razorpay)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPaymentRegion("GLOBAL")}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 cursor-pointer transition-colors",
-                    paymentRegion === "GLOBAL"
-                      ? "bg-white text-slate-900 shadow-2xs"
-                      : "text-slate-500"
-                  )}
-                >
-                  <Globe className="h-3 w-3" />
-                  Global (Lemon Squeezy)
-                </button>
-              </div>
-              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-1 text-xs font-medium">
-                {(["MONTHLY", "YEARLY"] as const).map((cycle) => (
-                  <button
-                    key={cycle}
-                    type="button"
-                    onClick={() => setBillingView(cycle)}
-                    className={cn(
-                      "rounded-md px-3 py-1.5 cursor-pointer transition-colors",
-                      billingView === cycle
-                        ? "bg-white text-slate-900 shadow-2xs"
-                        : "text-slate-500"
-                    )}
-                  >
-                    {cycle === "MONTHLY" ? "Monthly" : "Yearly (Save ~17%)"}
-                  </button>
-                ))}
-              </div>
+            <div className="flex shrink-0 items-center gap-3 self-end sm:self-center">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleTestChime}
+                disabled={!soundEnabled}
+              >
+                Test chime
+              </Button>
+              <Switch
+                id="sound-alerts-switch"
+                checked={soundEnabled}
+                onCheckedChange={handleSoundToggle}
+                aria-label="Toggle order alert chime on this device"
+              />
             </div>
           </div>
-        </CardHeader>
+        </CardContent>
+      </Card>
 
-        <CardContent className="space-y-6">
-          {subscription && (
-            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50/50 p-4">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold text-slate-900">
-                    Current Plan: {subscription.plan.name}
-                  </span>
-                  <Badge variant={subscription.status === "ACTIVE" ? "success" : "default"}>
-                    {subscription.status}
-                  </Badge>
-                  {subscription.paymentProvider && (
-                    <Badge variant="outline" className="text-[10px]">
-                      {subscription.paymentProvider === "LEMON_SQUEEZY" ? "Lemon Squeezy" : "Razorpay"}
-                    </Badge>
-                  )}
-                </div>
-                {subscription.status === "TRIALING" && subscription.trialEndsAt && (
-                  <p className="flex items-center gap-1.5 text-xs text-slate-600">
-                    <Clock className="h-3.5 w-3.5 text-[#E15A2B]" />
-                    {trialDaysLeft} days remaining · Trial ends on{" "}
-                    {new Date(subscription.trialEndsAt).toLocaleDateString("en-IN")}
-                  </p>
-                )}
-                {subscription.status === "ACTIVE" && subscription.currentPeriodEnd && (
-                  <p className="flex items-center gap-1.5 text-xs text-slate-600">
-                    <Clock className="h-3.5 w-3.5 text-[#E15A2B]" />
-                    Renews on{" "}
-                    {new Date(subscription.currentPeriodEnd).toLocaleDateString("en-IN")}
-                  </p>
-                )}
-              </div>
-              <span className="text-xs text-slate-500">
-                {paymentRegion === "INDIA"
-                  ? gateways.razorpayEnabled
-                    ? "Razorpay live/test checkout ready"
-                    : "Razorpay keys pending in .env"
-                  : gateways.lemonSqueezyEnabled
-                    ? "Lemon Squeezy global checkout ready"
-                    : "Lemon Squeezy keys pending in .env"}
-              </span>
+      {/* Row 3: Billing & Subscription — Single Source of Truth */}
+      <Card
+        id="billing"
+        className={cn(
+          "scroll-mt-24",
+          (!mobileSection || mobileSection !== "billing") && "hidden lg:block"
+        )}
+      >
+        <CardHeader className="pb-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <CreditCard className="h-4 w-4 text-[#E15A2B]" />
+                Billing &amp; Subscription
+              </CardTitle>
+              <CardDescription className="mt-1">
+                Switch between {BILLING_CONFIG.standard.name} (₹
+                {BILLING_CONFIG.standard.monthlyPrice}/month) and Pay Per Use (₹
+                {BILLING_CONFIG.payPerUse.tableRate}/table + ₹
+                {BILLING_CONFIG.payPerUse.orderRate}/order), view usage, and download invoices.
+              </CardDescription>
             </div>
-          )}
+            <StatusBadge
+              status={resolvedBilling.badgeStatus}
+              label={resolvedBilling.badgeLabel}
+              className="w-fit"
+            />
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col gap-4 rounded-xl border border-[#E7E2DD] bg-[#FAF8F5] p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#78716C]">
+                Current Status
+              </p>
+              <p className="mt-1 text-base font-bold text-[#18181B]">
+                {resolvedBilling.headline}
+              </p>
+              <p className="mt-0.5 text-xs text-[#57534E]">
+                {resolvedBilling.summary}
+              </p>
+            </div>
+            <Button asChild variant="brand" className="shrink-0">
+              <Link href="/dashboard/billing">
+                Manage Billing
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
-          <div className="grid gap-4 md:grid-cols-3">
-            {plans.map((plan) => {
-              const isCurrent =
-                subscription?.plan.id === plan.id && subscription?.status === "ACTIVE";
-              const isFreeTrial = plan.code === "FREE_TRIAL";
-              const price =
-                billingView === "YEARLY" ? plan.yearlyPrice : plan.monthlyPrice;
-              const isCheckingOut = checkoutPlanId === plan.id;
-              return (
-                <div
-                  key={plan.id}
-                  className={cn(
-                    "flex flex-col justify-between rounded-xl border p-5",
-                    isCurrent
-                      ? "border-[#E15A2B] bg-[#E15A2B]/5 ring-1 ring-[#E15A2B]"
-                      : "border-slate-200 bg-white"
-                  )}
-                >
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <h3 className="font-semibold text-slate-900">{plan.name}</h3>
-                      {isCurrent && <Badge>Current</Badge>}
-                    </div>
-                    <div className="mt-2 flex items-baseline gap-1">
-                      <span className="text-2xl font-bold text-slate-900">
-                        {formatCurrency(price, plan.currency)}
-                      </span>
-                      <span className="text-xs text-slate-500">
-                        {isFreeTrial
-                          ? "/ 14 days"
-                          : billingView === "YEARLY"
-                            ? "/ year"
-                            : "/ month"}
-                      </span>
-                    </div>
-                    {plan.description && (
-                      <p className="mt-2 text-xs text-slate-500">{plan.description}</p>
-                    )}
-
-                    <ul className="mt-4 space-y-2 text-xs text-slate-700">
-                      {plan.features.map((feat) => (
-                        <li key={feat} className="flex items-center gap-2">
-                          <Check className="h-3.5 w-3.5 shrink-0 text-[#E15A2B]" />
-                          <span>{feat}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="mt-5">
-                    {isCurrent ? (
-                      <Button variant="outline" size="sm" className="w-full" disabled>
-                        Active Plan
-                      </Button>
-                    ) : isFreeTrial ? (
-                      <Button variant="outline" size="sm" className="w-full" disabled>
-                        Included on Signup
-                      </Button>
-                    ) : (
-                      <Button
-                        size="sm"
-                        className="w-full bg-[#E15A2B] text-white hover:bg-[#c94b20]"
-                        disabled={checkoutPlanId !== null}
-                        onClick={() => handleCheckout(plan)}
-                      >
-                        {isCheckingOut ? (
-                          <>
-                            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                            Opening Checkout...
-                          </>
-                        ) : paymentRegion === "INDIA" ? (
-                          `Pay with Razorpay`
-                        ) : (
-                          `Pay with Lemon Squeezy`
-                        )}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
+      {/* Row 4: Help & Support */}
+      <Card
+        className={cn(
+          (!mobileSection || mobileSection !== "support") && "hidden lg:block"
+        )}
+      >
+        <CardHeader className="pb-4">
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Info className="h-4 w-4 text-[#E15A2B]" />
+            Help &amp; Support
+          </CardTitle>
+          <CardDescription>
+            Need help with QR printing, UPI setup, or menu imports? Reach Tablory support by email
+            or via the contact form.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-[#E7E2DD] bg-[#FAF8F5] p-4">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#E7E2DD] bg-white text-[#18181B]">
+                <Mail className="h-4 w-4 text-[#E15A2B]" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold text-[#18181B]">Tablory Support</p>
+                <p className="text-xs text-[#57534E]">tanujp09@gmail.com</p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="sm" asChild>
+                <a href="mailto:tanujp09@gmail.com">Email Support</a>
+              </Button>
+              <Button variant="outline" size="sm" asChild>
+                <Link href="/contact">
+                  Contact Page
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </Button>
+            </div>
           </div>
         </CardContent>
       </Card>

@@ -1,15 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { Decimal } from "@prisma/client/runtime/library";
 import {
   requireRestaurantContext,
   requireRestaurantRole,
   handleApiError,
   ApiError,
 } from "@/lib/tenant";
+import { recalculateTableSessionTotals } from "@/lib/table-session";
+import { recordCompletedOrderUsage } from "@/lib/pay-per-use-billing";
 
 export async function POST(
-  request: Request,
+  _request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
@@ -17,62 +18,87 @@ export async function POST(
     requireRestaurantRole(ctx, ["OWNER", "MANAGER", "STAFF"]);
     const { id } = await params;
 
-    const session = await prisma.tableSession.findFirst({
-      where: { id, restaurantId: ctx.restaurant.id },
-      include: {
-        orders: {
-          where: { status: { not: "CANCELLED" } },
+    const updated = await prisma.$transaction(async (tx) => {
+      const session = await tx.tableSession.findFirst({
+        where: { id, restaurantId: ctx.restaurant.id },
+        include: {
+          orders: {
+            where: { status: { not: "CANCELLED" } },
+          },
         },
-      },
-    });
+      });
 
-    if (!session) {
-      throw new ApiError(404, "Session not found.", "SESSION_NOT_FOUND");
-    }
+      if (!session) {
+        throw new ApiError(404, "Session not found.", "SESSION_NOT_FOUND");
+      }
 
-    if (session.status !== "ACTIVE") {
-      throw new ApiError(
-        400,
-        "Session is already settled or closed.",
-        "SESSION_NOT_ACTIVE"
+      if (session.status !== "ACTIVE") {
+        throw new ApiError(
+          409,
+          "Session is already settled or closed.",
+          "SESSION_NOT_ACTIVE"
+        );
+      }
+
+      const unresolvedOrders = session.orders.filter((o) =>
+        ["PENDING", "CONFIRMED", "PREPARING", "OUT_FOR_DELIVERY"].includes(o.status)
       );
-    }
+      if (unresolvedOrders.length > 0) {
+        throw new ApiError(
+          400,
+          `Cannot settle session: ${unresolvedOrders.length} order(s) are still pending or in kitchen.`,
+          "UNRESOLVED_ORDERS"
+        );
+      }
 
-    // Check for unpaid orders
-    const unpaidOrders = session.orders.filter(
-      (o) => o.paymentStatus !== "PAID"
-    );
-    if (unpaidOrders.length > 0) {
-      throw new ApiError(
-        400,
-        `Cannot settle session: ${unpaidOrders.length} order(s) still pending payment.`,
-        "UNPAID_ORDERS"
+      const unpaidOrders = session.orders.filter(
+        (o) => o.paymentStatus !== "PAID"
       );
-    }
+      if (unpaidOrders.length > 0) {
+        throw new ApiError(
+          400,
+          `Cannot settle session: ${unpaidOrders.length} order(s) still pending payment.`,
+          "UNPAID_ORDERS"
+        );
+      }
 
-    // Calculate session totals from orders
-    const sessionSubtotal = session.orders.reduce(
-      (sum, o) => sum + Number(o.subtotal),
-      0
-    );
-    const sessionTotal = session.orders.reduce(
-      (sum, o) => sum + Number(o.totalAmount),
-      0
-    );
+      const ordersToComplete = session.orders.filter(
+        (o) => o.status !== "COMPLETED"
+      );
+      if (ordersToComplete.length > 0) {
+        await tx.order.updateMany({
+          where: { id: { in: ordersToComplete.map((o) => o.id) } },
+          data: { status: "COMPLETED" },
+        });
+        for (const ord of ordersToComplete) {
+          await recordCompletedOrderUsage({
+            restaurant: ctx.restaurant,
+            order: {
+              id: ord.id,
+              tableId: ord.tableId,
+              sessionId: ord.sessionId,
+              status: "COMPLETED",
+              paymentStatus: ord.paymentStatus,
+            },
+            db: tx,
+          });
+        }
+      }
 
-    const updated = await prisma.tableSession.update({
-      where: { id },
-      data: {
-        status: "SETTLED",
-        closedAt: new Date(),
-        subtotal: new Decimal(sessionSubtotal),
-        totalAmount: new Decimal(sessionTotal),
-      },
-      include: {
-        table: {
-          select: { id: true, tableNumber: true, label: true },
+      await recalculateTableSessionTotals(tx, id);
+
+      return tx.tableSession.update({
+        where: { id },
+        data: {
+          status: "SETTLED",
+          closedAt: new Date(),
         },
-      },
+        include: {
+          table: {
+            select: { id: true, tableNumber: true, label: true },
+          },
+        },
+      });
     });
 
     return NextResponse.json({

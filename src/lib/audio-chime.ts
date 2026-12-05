@@ -1,15 +1,49 @@
 // Professional Web Audio API Synthesizer for Restaurant Service Bells & Alerts
 // Does not depend on external audio URLs or MP3 files that could fail to load or be blocked.
 
+const SOUND_STORAGE_KEY = "menuqr_sound_enabled";
+const LAST_ORDER_CHIME_KEY = "tablory_last_order_chime_at";
+const ORDER_CHIME_DEDUPE_MS = 2500;
+
+type SoundListener = (enabled: boolean) => void;
+
 class AudioChimeEngine {
   private ctx: AudioContext | null = null;
   private soundEnabled: boolean = true;
+  private listeners: Set<SoundListener> = new Set();
+  private lastOrderChimeLocalAt: number = 0;
 
   constructor() {
     if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("menuqr_sound_enabled");
+      const stored = localStorage.getItem(SOUND_STORAGE_KEY);
       this.soundEnabled = stored !== null ? stored === "true" : true;
+      window.addEventListener("storage", (e) => {
+        if (e.key === SOUND_STORAGE_KEY) {
+          const next = e.newValue !== null ? e.newValue === "true" : true;
+          if (next !== this.soundEnabled) {
+            this.soundEnabled = next;
+            this.emit();
+          }
+        }
+      });
     }
+  }
+
+  private emit(): void {
+    for (const listener of this.listeners) {
+      try {
+        listener(this.soundEnabled);
+      } catch {
+        // ignore listener failure
+      }
+    }
+  }
+
+  public subscribe(listener: SoundListener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
   }
 
   public isEnabled(): boolean {
@@ -19,8 +53,13 @@ class AudioChimeEngine {
   public setEnabled(enabled: boolean): void {
     this.soundEnabled = enabled;
     if (typeof window !== "undefined") {
-      localStorage.setItem("menuqr_sound_enabled", String(enabled));
+      try {
+        localStorage.setItem(SOUND_STORAGE_KEY, String(enabled));
+      } catch {
+        // ignore storage quota / privacy mode
+      }
     }
+    this.emit();
   }
 
   private getAudioContext(): AudioContext | null {
@@ -44,8 +83,25 @@ class AudioChimeEngine {
   }
 
   // Classic restaurant desk call-bell: rich dual-tone chime (Ding-Dong)
-  public playOrderBell(): void {
+  // Deduplicates rapid calls across Live Service, Kitchen Display, and Notification Center
+  public playOrderBell(options?: { force?: boolean }): void {
     if (!this.soundEnabled) return;
+    const nowMs = Date.now();
+    if (!options?.force) {
+      if (nowMs - this.lastOrderChimeLocalAt < ORDER_CHIME_DEDUPE_MS) return;
+      if (typeof window !== "undefined") {
+        try {
+          const lastGlobal = Number(localStorage.getItem(LAST_ORDER_CHIME_KEY) || "0");
+          if (Number.isFinite(lastGlobal) && nowMs - lastGlobal < ORDER_CHIME_DEDUPE_MS) {
+            return;
+          }
+          localStorage.setItem(LAST_ORDER_CHIME_KEY, String(nowMs));
+        } catch {
+          // ignore storage restrictions
+        }
+      }
+    }
+    this.lastOrderChimeLocalAt = nowMs;
     const ctx = this.getAudioContext();
     if (!ctx) return;
 

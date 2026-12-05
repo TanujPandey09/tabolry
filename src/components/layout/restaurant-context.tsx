@@ -7,6 +7,9 @@ export interface ActiveRestaurantMeta {
   name: string;
   slug: string;
   currency: string;
+  timezone?: string;
+  phone?: string | null;
+  address?: string | null;
   isPublished: boolean;
 }
 

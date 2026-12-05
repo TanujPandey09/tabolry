@@ -54,12 +54,14 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const ctx = await requireRestaurantContext();
     const { id } = await params;
+    const { searchParams } = new URL(request.url);
+    const reassignTo = searchParams.get("reassignTo")?.trim() || null;
 
     const existing = await prisma.category.findFirst({
       where: { id, restaurantId: ctx.restaurant.id },
@@ -69,10 +71,31 @@ export async function DELETE(
       throw new ApiError(404, "Category not found.", "NOT_FOUND");
     }
 
-    // MenuItems referencing this category safely have categoryId set to null (onDelete: SetNull)
-    await prisma.category.delete({
-      where: { id: existing.id },
-    });
+    if (reassignTo) {
+      if (reassignTo === existing.id) {
+        throw new ApiError(400, "Choose a different category for reassignment.", "INVALID_TARGET");
+      }
+      const target = await prisma.category.findFirst({
+        where: { id: reassignTo, restaurantId: ctx.restaurant.id },
+        select: { id: true },
+      });
+      if (!target) {
+        throw new ApiError(404, "Target category not found.", "TARGET_NOT_FOUND");
+      }
+
+      await prisma.$transaction(async (tx) => {
+        await tx.menuItem.updateMany({
+          where: { restaurantId: ctx.restaurant.id, categoryId: existing.id },
+          data: { categoryId: target.id },
+        });
+        await tx.category.delete({ where: { id: existing.id } });
+      });
+    } else {
+      // MenuItems referencing this category safely have categoryId set to null (onDelete: SetNull)
+      await prisma.category.delete({
+        where: { id: existing.id },
+      });
+    }
 
     revalidateMenuCache(ctx.restaurant.slug);
     return NextResponse.json({ success: true });

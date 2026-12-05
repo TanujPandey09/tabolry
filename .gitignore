@@ -29,6 +29,7 @@ Desktop.ini
 /coverage/
 /playwright-report/
 /test-results/
+/.visual-qa/
 
 # local audit scratch
 TABLORY_PRODUCT_AUDIT.md

@@ -55,6 +55,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
 
   React.useEffect(() => {
     setSoundOn(chimeEngine.isEnabled());
+    const unsubscribe = chimeEngine.subscribe(setSoundOn);
     try {
       const storedRead = localStorage.getItem("menuqr_read_notifications");
       if (storedRead) {
@@ -63,6 +64,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     } catch {
       // ignore storage parse error
     }
+    return unsubscribe;
   }, []);
 
   const fetchNotifications = React.useCallback(async () => {
@@ -273,7 +275,7 @@ export function NotificationCenter() {
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         className={cn(
-          "relative flex h-9 w-9 items-center justify-center rounded-xl border transition-all cursor-pointer",
+          "relative flex min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] lg:min-h-0 lg:min-w-0 lg:h-9 lg:w-9 items-center justify-center rounded-xl border transition-all cursor-pointer",
           open
             ? "border-stone-400 bg-stone-100 text-stone-900 shadow-xs"
             : "border-stone-200/90 bg-white text-stone-600 hover:border-stone-300 hover:bg-stone-50 hover:text-stone-900 shadow-2xs"

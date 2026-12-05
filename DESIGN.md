@@ -32,3 +32,11 @@ Powered by **Solar Icons V2 (`@solar-icons/react`)** in three intentional weight
 - No generic gradient text on headlines; use weight, scale, or `font-serif italic` terracotta emphasis.
 - Declare elevation once (crisp `1px` border OR soft shadow, not stacked ghost shadows). Card radii stay `12px–16px` (`rounded-2xl`).
 - Zero heavy `blur-3xl` neon glow blobs on dark CTA cards; use crisp `1px` architectural grid lines.
+
+
+## Landing Page Architecture & Motion Standards (Reference-Driven Redesign)
+- **Container & Grid:** `max-w-[1280px]` container with `px-4 sm:px-6 lg:px-8` across header, sections, and footer.
+- **Section Rhythm:** Alternate Warm Alabaster (`#FAF8F5`), crisp White (`#FFFFFF`), and Obsidian (`#18181B`) bands separated by `1px` `stone-200` hairlines. Avoid repetitive 4-equal-card SaaS grids; use asymmetric editorial hospitality grids (`lg:grid-cols-12`) for use cases.
+- **Photography & Product Composition:** Use project-owned Indian hospitality photography (`/assets/landing/*.jpg`) with realistic device frames and zero external hotlink dependencies.
+- **Motion Restraint:** Product motion studies (`HeroProductMotion`, `WorkflowMotion`, `CapabilitiesMotion`, `TemplateMotion`, `PaperImportMotion`) auto-play smoothly when visible, pause offscreen and on tab blur, respect `prefers-reduced-motion`, and hide video-player `Pause`/`Replay` control bars by default (`showControls = false`) on marketing pages.
+- **Visual QA Gate:** Verify desktop, tablet, and mobile viewports (`1920x1080`, `1440x900`, `1366x768`, `1280x800`, `1024x768`, `768x1024`, `390x844`, `360x800`) via `pnpm audit:visual` with `0` horizontal overflow, `0` broken images, and `0` console errors.

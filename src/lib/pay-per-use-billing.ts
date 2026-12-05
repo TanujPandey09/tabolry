@@ -155,39 +155,28 @@ export async function recordUsageEvent(
 ) {
   const period = getBillingPeriod(input.occurredAt ?? new Date());
 
-  try {
-    return await db.billingUsageEvent.create({
-      data: {
+  return db.billingUsageEvent.upsert({
+    where: {
+      restaurantId_eventType_referenceId: {
         restaurantId: input.restaurantId,
         eventType: input.eventType,
         referenceId: input.referenceId,
-        quantity: input.quantity,
-        unitPrice: toMoney(toDecimal(input.unitPrice) ?? new Decimal(0)),
-        amount: toMoney(toDecimal(input.amount) ?? new Decimal(0)),
-        periodStart: period.start,
-        periodEnd: period.end,
-        occurredAt: input.occurredAt ?? new Date(),
-        metadata: input.metadata,
       },
-    });
-  } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002"
-    ) {
-      const existing = await db.billingUsageEvent.findUnique({
-        where: {
-          restaurantId_eventType_referenceId: {
-            restaurantId: input.restaurantId,
-            eventType: input.eventType,
-            referenceId: input.referenceId,
-          },
-        },
-      });
-      if (existing) return existing;
-    }
-    throw error;
-  }
+    },
+    update: {},
+    create: {
+      restaurantId: input.restaurantId,
+      eventType: input.eventType,
+      referenceId: input.referenceId,
+      quantity: input.quantity,
+      unitPrice: toMoney(toDecimal(input.unitPrice) ?? new Decimal(0)),
+      amount: toMoney(toDecimal(input.amount) ?? new Decimal(0)),
+      periodStart: period.start,
+      periodEnd: period.end,
+      occurredAt: input.occurredAt ?? new Date(),
+      metadata: input.metadata,
+    },
+  });
 }
 
 export async function recordTableUsage(input: {

@@ -114,9 +114,25 @@ export async function PATCH(request: Request) {
     if (data.isPublished === true && !isSubscriptionLive(ctx.restaurant.subscription)) {
       throw new ApiError(
         403,
-        "Your free trial or subscription has expired. Upgrade your plan in Settings to publish your QR menu.",
+        "Your free trial or subscription has expired. Manage your plan in Billing to publish your QR menu.",
         "SUBSCRIPTION_EXPIRED"
       );
+    }
+
+    if (data.isPublished === true) {
+      const availableMenuItemCount = await prisma.menuItem.count({
+        where: {
+          restaurantId: ctx.restaurant.id,
+          isAvailable: true,
+        },
+      });
+      if (availableMenuItemCount === 0) {
+        throw new ApiError(
+          400,
+          "Add at least one available menu item before publishing your digital menu.",
+          "PUBLISH_REQUIRES_MENU_ITEMS"
+        );
+      }
     }
 
     // Gate Classic and Minimal templates to Growth plan (or active 14-day Free Trial preview)

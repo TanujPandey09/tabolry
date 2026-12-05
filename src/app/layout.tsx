@@ -31,11 +31,11 @@ const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "https://www.tablory.online";
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
   title: {
-    default: "Tablory — QR Menu & Table Ordering Software for Restaurants",
+    default: "QR Menu & Table Ordering Software for Restaurants | Tablory",
     template: "%s | Tablory",
   },
   description:
-    "Create digital QR menus, receive table orders, manage your kitchen, and accept direct UPI payments with Tablory. Start your 14-day free trial.",
+    "QR menus and table ordering for Indian restaurants. Manage live bills, kitchen tickets, multilingual menus and direct UPI payments. Start a 14-day free trial.",
   alternates: {
     canonical: "/",
   },
@@ -54,9 +54,9 @@ export const metadata: Metadata = {
     apple: "/assets/favicon.png?v=2",
   },
   openGraph: {
-    title: "Tablory — QR Menu & Table Ordering Software for Restaurants",
+    title: "QR Menu & Table Ordering Software for Restaurants | Tablory",
     description:
-      "Create digital QR menus, receive table orders, manage your kitchen, and accept direct UPI payments with Tablory. Start your 14-day free trial.",
+      "QR menus and table ordering for Indian restaurants. Manage live bills, kitchen tickets, multilingual menus and direct UPI payments. Start a 14-day free trial.",
     url: APP_URL,
     siteName: "Tablory",
     type: "website",
@@ -72,9 +72,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Tablory — QR Menu & Table Ordering Software for Restaurants",
+    title: "QR Menu & Table Ordering Software for Restaurants | Tablory",
     description:
-      "Create digital QR menus, receive table orders, manage your kitchen, and accept direct UPI payments with Tablory. Start your 14-day free trial.",
+      "QR menus and table ordering for Indian restaurants. Manage live bills, kitchen tickets, multilingual menus and direct UPI payments. Start a 14-day free trial.",
     images: ["/assets/og-image.png"],
   },
 };

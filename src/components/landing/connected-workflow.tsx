@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Check, QrCode, Receipt, ShoppingBag, Utensils } from "@/components/ui/icons";
 
 type StageId = "scan" | "order" | "prepare" | "settle";
@@ -78,8 +79,9 @@ export function ConnectedWorkflow({ qrDataUrl }: ConnectedWorkflowProps) {
   const current = STAGES.find((s) => s.id === active) ?? STAGES[0];
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="space-y-8">
-      {/* Horizontal 4-stage selector */}
+      {/* Horizontal 4-stage selector with spring layoutId pill */}
       <div
         role="tablist"
         aria-label="Restaurant workflow stages"
@@ -94,13 +96,16 @@ export function ConnectedWorkflow({ qrDataUrl }: ConnectedWorkflowProps) {
               role="tab"
               aria-selected={isSelected}
               onClick={() => setActive(stage.id)}
-              className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-left transition-colors cursor-pointer ${
-                isSelected
-                  ? "bg-[#18181B] text-white"
-                  : "bg-transparent text-stone-700 hover:bg-stone-100"
-              }`}
+              className="relative flex items-center justify-between rounded-xl px-3.5 py-3 text-left transition-colors cursor-pointer"
             >
-              <span className="flex items-baseline gap-2.5">
+              {isSelected && (
+                <motion.span
+                  layoutId="workflow-active-pill"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                  className="absolute inset-0 rounded-xl bg-[#18181B]"
+                />
+              )}
+              <span className="relative z-10 flex items-baseline gap-2.5">
                 <span
                   className={`font-mono text-xs font-bold tabular-nums ${
                     isSelected ? "text-[#E15A2B]" : "text-stone-400"
@@ -108,15 +113,29 @@ export function ConnectedWorkflow({ qrDataUrl }: ConnectedWorkflowProps) {
                 >
                   {stage.step}
                 </span>
-                <span className="text-sm font-bold">{stage.label}</span>
+                <span
+                  className={`text-sm font-bold ${
+                    isSelected ? "text-white" : "text-stone-700 hover:text-[#18181B]"
+                  }`}
+                >
+                  {stage.label}
+                </span>
               </span>
             </button>
           );
         })}
       </div>
 
-      {/* Stage Content: Left Narrative + Right Authentic Product Preview */}
-      <div className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-12">
+      {/* Stage Content: Smooth AnimatePresence cross-fade */}
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={active}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -8 }}
+          transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+          className="grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-12"
+        >
         <div className="lg:col-span-5 space-y-4">
           <h3 className="text-2xl font-semibold leading-tight tracking-[-0.02em] text-[#18181B] sm:text-3xl">
             {current.title}
@@ -293,7 +312,9 @@ export function ConnectedWorkflow({ qrDataUrl }: ConnectedWorkflowProps) {
             )}
           </div>
         </div>
-      </div>
+      </motion.div>
+      </AnimatePresence>
     </div>
+    </MotionConfig>
   );
 }

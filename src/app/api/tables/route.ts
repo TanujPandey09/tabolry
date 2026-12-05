@@ -29,7 +29,7 @@ export async function GET(request: Request) {
         include: { _count: { select: { scanEvents: true } } },
       }),
       prisma.restaurantTable.findMany({
-        where: { restaurantId: ctx.restaurant.id },
+        where: { restaurantId: ctx.restaurant.id, isActive: true },
         orderBy: [{ createdAt: "asc" }],
         include: {
           qrCodes: {
@@ -102,6 +102,10 @@ export async function GET(request: Request) {
         slug: ctx.restaurant.slug,
         primaryColor: ctx.restaurant.primaryColor,
         isPublished: ctx.restaurant.isPublished,
+        menuMode: ctx.restaurant.menuMode,
+        isDineInEnabled: ctx.restaurant.isDineInEnabled,
+        isTakeawayEnabled: ctx.restaurant.isTakeawayEnabled,
+        isDeliveryEnabled: ctx.restaurant.isDeliveryEnabled,
       },
       generalQr: {
         id: generalQr.id,
@@ -125,11 +129,90 @@ export async function POST(request: Request) {
     const baseUrl = getAppBaseUrl(request.url);
     const body = await request.json();
 
+    // Optional sequential bulk table creation (e.g. Table 1..40) respecting plan limits
+    if (body && typeof body === "object" && body.bulk && typeof body.bulk === "object") {
+      const prefix = typeof body.bulk.prefix === "string" ? body.bulk.prefix.trim() : "";
+      const startNumber = Math.floor(Number(body.bulk.startNumber) || 1);
+      const endNumber = Math.floor(Number(body.bulk.endNumber) || startNumber);
+      const capacity = body.bulk.capacity ? Math.floor(Number(body.bulk.capacity)) : null;
+      const label = typeof body.bulk.label === "string" ? body.bulk.label.trim() || null : null;
+
+      if (startNumber < 1 || endNumber < startNumber || endNumber - startNumber + 1 > 100) {
+        throw new ApiError(
+          400,
+          "Bulk creation supports between 1 and 100 tables in a single range.",
+          "INVALID_BULK_RANGE"
+        );
+      }
+
+      const candidateNumbers: string[] = [];
+      for (let n = startNumber; n <= endNumber; n++) {
+        candidateNumbers.push(prefix ? `${prefix}${n}` : String(n));
+      }
+
+      const existingTables = await prisma.restaurantTable.findMany({
+        where: { restaurantId: ctx.restaurant.id },
+        select: { tableNumber: true, isActive: true },
+      });
+      const existingSet = new Set(existingTables.map((t) => t.tableNumber.toLowerCase()));
+      const activeCount = existingTables.filter((t) => t.isActive).length;
+      const toCreate = candidateNumbers.filter((num) => !existingSet.has(num.toLowerCase()));
+
+      if (toCreate.length === 0) {
+        throw new ApiError(
+          409,
+          "All tables in this range already exist in your restaurant.",
+          "DUPLICATE_TABLE"
+        );
+      }
+
+      if (getEffectiveBillingModel(ctx.restaurant) !== "PAY_PER_USE") {
+        const maxTables = ctx.restaurant.subscription?.plan?.maxTables ?? 50;
+        if (activeCount + toCreate.length > maxTables) {
+          throw new ApiError(
+            403,
+            `Your current plan supports up to ${maxTables} tables (${activeCount} configured). Switch to Pay Per Use in Billing for unlimited tables.`,
+            "PLAN_LIMIT_REACHED"
+          );
+        }
+      }
+
+      const created = await prisma.$transaction(
+        toCreate.map((tableNumber) =>
+          prisma.restaurantTable.create({
+            data: {
+              restaurantId: ctx.restaurant.id,
+              tableNumber,
+              label,
+              capacity,
+              isActive: true,
+              qrCodes: {
+                create: {
+                  restaurantId: ctx.restaurant.id,
+                  type: "TABLE",
+                  token: generateSecureToken(),
+                  isActive: true,
+                },
+              },
+            },
+          })
+        )
+      );
+
+      return NextResponse.json(
+        {
+          createdCount: created.length,
+          skippedCount: candidateNumbers.length - created.length,
+        },
+        { status: 201 }
+      );
+    }
+
     // Pay-per-use tables are billed per active table, not capped by a plan.
     if (getEffectiveBillingModel(ctx.restaurant) !== "PAY_PER_USE") {
       const maxTables = ctx.restaurant.subscription?.plan?.maxTables ?? 50;
       const currentCount = await prisma.restaurantTable.count({
-        where: { restaurantId: ctx.restaurant.id },
+        where: { restaurantId: ctx.restaurant.id, isActive: true },
       });
       if (currentCount >= maxTables) {
         throw new ApiError(

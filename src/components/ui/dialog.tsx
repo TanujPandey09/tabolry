@@ -35,7 +35,7 @@ const DialogContent = React.forwardRef<
       ref={ref}
       className={cn(
         // Mobile: native bottom sheet anchored cleanly with safe-area padding
-        "fixed inset-x-0 bottom-0 z-50 grid w-full max-w-none gap-4 rounded-t-3xl rounded-b-none border-t border-stone-200 bg-white px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl max-h-[92dvh] overflow-y-auto",
+        "fixed inset-x-0 bottom-0 z-[var(--z-modal)] grid w-full max-w-none gap-4 rounded-t-3xl rounded-b-none border-t border-stone-200 bg-white px-4 min-[360px]:px-5 pt-3 pb-[max(1.5rem,var(--safe-bottom))] shadow-2xl max-h-[92dvh] overflow-y-auto overflow-x-hidden",
         // Desktop (sm+): crisp centered modal
         "sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[calc(100%-2rem)] sm:max-w-lg sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-2xl sm:border sm:p-6 sm:max-h-[90vh]",
         className
@@ -49,7 +49,7 @@ const DialogContent = React.forwardRef<
 
       {children}
 
-      <DialogPrimitive.Close className="absolute right-3.5 top-3.5 sm:right-4 sm:top-4 flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-full sm:rounded-lg bg-stone-100/80 sm:bg-transparent text-stone-500 hover:bg-stone-100 hover:text-stone-800 focus:outline-none focus:ring-2 focus:ring-brand/30 cursor-pointer transition-all active:scale-95">
+      <DialogPrimitive.Close className="absolute right-3 top-3 sm:right-4 sm:top-4 flex min-h-[var(--touch-target-min)] min-w-[var(--touch-target-min)] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 items-center justify-center rounded-full sm:rounded-lg bg-stone-100/80 sm:bg-transparent text-stone-500 hover:bg-stone-100 hover:text-stone-800 focus:outline-none focus:ring-2 focus:ring-brand/30 cursor-pointer transition-all active:scale-95">
         <X className="h-4 w-4" />
         <span className="sr-only">Close</span>
       </DialogPrimitive.Close>
@@ -59,7 +59,7 @@ const DialogContent = React.forwardRef<
 DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex flex-col space-y-1.5 text-left pr-8", className)} {...props} />;
+  return <div className={cn("flex flex-col space-y-1.5 text-left pr-12 sm:pr-8", className)} {...props} />;
 }
 
 function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
@@ -77,7 +77,7 @@ const DialogTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <DialogPrimitive.Title
     ref={ref}
-    className={cn("text-lg font-bold leading-snug tracking-tight text-stone-900", className)}
+    className={cn("text-[length:var(--text-app-section)] font-bold leading-snug tracking-tight text-stone-900", className)}
     {...props}
   />
 ));

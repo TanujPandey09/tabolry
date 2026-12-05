@@ -7,7 +7,7 @@ export function MarketingConsentButton() {
     <button
       type="button"
       onClick={() => setMarketingConsent(null)}
-      className="text-xs font-medium text-stone-600 underline decoration-stone-300 underline-offset-2 hover:text-stone-900"
+      className="inline-flex min-h-7 items-center text-[15px] font-medium leading-6 text-stone-700 underline decoration-stone-300 underline-offset-2 hover:text-stone-950"
     >
       Cookie preferences
     </button>
