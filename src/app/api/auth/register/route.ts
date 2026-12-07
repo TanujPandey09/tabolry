@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { registerSchema } from "@/lib/validators";
 import { handleApiError, ApiError } from "@/lib/tenant";
 import { checkRateLimitDistributed, getClientIp } from "@/lib/rate-limit";
-import { sendWelcomeEmail, sendEmailVerificationEmail } from "@/lib/email";
+import { sendEmailVerificationEmail } from "@/lib/email";
 import { createEmailVerificationToken } from "@/lib/email-verification";
 import {
   canonicalizeEmail,

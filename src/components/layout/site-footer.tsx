@@ -27,9 +27,9 @@ const LEGAL_LINKS = [
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-stone-200 bg-[#FAF8F5]">
-      <div className="mx-auto max-w-[1280px] px-5 pt-10 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-16 lg:px-8">
-        <div className="grid gap-8 border-b border-stone-200 pb-8 sm:gap-10 sm:pb-10 lg:grid-cols-12 lg:gap-8">
+    <footer className="border-t border-[#E7E2DD] bg-[#FAF8F5]">
+      <div className="mx-auto max-w-[1280px] px-4 pt-12 pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-16 lg:px-8">
+        <div className="grid gap-8 border-b border-[#E7E2DD] pb-8 sm:gap-10 sm:pb-10 lg:grid-cols-12 lg:gap-8">
           <div className="lg:col-span-5">
             <Link href="/" aria-label="Tablory home" className="inline-flex">
               <TabloryLogo size="lg" />
@@ -63,7 +63,7 @@ export function SiteFooter() {
                   <li key={link.label}>
                     <Link
                       href={link.href}
-                      className="inline-flex min-h-7 items-center text-base leading-6 text-stone-700 transition-colors hover:text-stone-950"
+                      className="inline-flex min-h-7 items-center text-[14.5px] leading-6 text-stone-700 transition-colors hover:text-[#18181B]"
                     >
                       {link.label}
                     </Link>
@@ -83,7 +83,7 @@ export function SiteFooter() {
                       <TrackedTrialLink
                         href={link.href}
                         eventParams={{ placement: "footer" }}
-                        className="inline-flex min-h-7 items-center text-base leading-6 text-stone-700 transition-colors hover:text-stone-950"
+                        className="inline-flex min-h-7 items-center text-[14.5px] leading-6 text-stone-700 transition-colors hover:text-[#18181B]"
                       >
                         {link.label}
                       </TrackedTrialLink>
@@ -93,14 +93,14 @@ export function SiteFooter() {
                         target="_blank"
                         rel="noopener noreferrer"
                         eventParams={{ placement: "footer_menu" }}
-                        className="inline-flex min-h-7 items-center text-base leading-6 text-stone-700 transition-colors hover:text-stone-950"
+                        className="inline-flex min-h-7 items-center text-[14.5px] leading-6 text-stone-700 transition-colors hover:text-[#18181B]"
                       >
                         {link.label}
                       </TrackedDemoLink>
                     ) : (
                       <Link
                         href={link.href}
-                        className="inline-flex min-h-7 items-center text-base leading-6 text-stone-700 transition-colors hover:text-stone-950"
+                        className="inline-flex min-h-7 items-center text-[14.5px] leading-6 text-stone-700 transition-colors hover:text-[#18181B]"
                       >
                         {link.label}
                       </Link>
@@ -135,7 +135,7 @@ export function SiteFooter() {
                   <li key={link.label}>
                     <Link
                       href={link.href}
-                      className="inline-flex min-h-7 items-center text-base leading-6 text-stone-700 transition-colors hover:text-stone-950"
+                      className="inline-flex min-h-7 items-center text-[14.5px] leading-6 text-stone-700 transition-colors hover:text-[#18181B]"
                     >
                       {link.label}
                     </Link>
@@ -146,7 +146,7 @@ export function SiteFooter() {
           </div>
         </div>
 
-        <div className="flex flex-col gap-4 pt-6 text-[15px] leading-6 text-stone-500 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex flex-col gap-3 pt-6 text-[13.5px] leading-6 text-stone-500 sm:flex-row sm:items-end sm:justify-between">
           <p>© {new Date().getFullYear()} Tablory. All rights reserved.</p>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             <span>

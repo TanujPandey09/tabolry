@@ -6,6 +6,7 @@ import { Prisma } from "@prisma/client";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isSubscriptionLive } from "@/lib/trial-guard";
+import { hasVerifiedAdminMfaCookie } from "@/lib/admin-mfa";
 
 export const ACTIVE_RESTAURANT_COOKIE = "menuqr_active_restaurant";
 
@@ -42,6 +43,7 @@ export const getAuthenticatedUser = cache(async () => {
       email: true,
       role: true,
       isActive: true,
+      mfaEnabled: true,
       createdAt: true,
     },
   });
@@ -132,6 +134,16 @@ export async function requireSuperAdmin() {
   const user = await requireAuth();
   if (user.role !== "SUPER_ADMIN") {
     throw new ApiError(403, "Super admin access required", "FORBIDDEN");
+  }
+  if (user.mfaEnabled) {
+    const mfaVerified = await hasVerifiedAdminMfaCookie(user.id);
+    if (!mfaVerified) {
+      throw new ApiError(
+        403,
+        "Multi-factor authentication verification required",
+        "MFA_REQUIRED"
+      );
+    }
   }
   return user;
 }

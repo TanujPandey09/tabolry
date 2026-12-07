@@ -17,9 +17,9 @@ import {
   ScanLine,
   Sparkles,
   Store,
-  Table2,
   UtensilsCrossed,
 } from "@/components/ui/icons";
+import { AuthBrandLoader } from "@/components/ui/auth-loader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -370,9 +370,10 @@ export default function OnboardingPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAF8F5]">
-        <Loader2 className="h-7 w-7 animate-spin text-[#E15A2B]" />
-      </div>
+      <AuthBrandLoader
+        title="Opening restaurant setup"
+        description="Loading your onboarding progress..."
+      />
     );
   }
 
@@ -400,9 +401,65 @@ export default function OnboardingPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
-        {/* Clean 5-Step Progress Navigation */}
-        <ol className="mb-8 grid grid-cols-5 gap-2">
+      <main className="mx-auto max-w-5xl px-4 py-5 sm:px-6 sm:py-10">
+        {/* Mobile-First Progress Header (< sm): clean progress bar + scrollable step pills */}
+        <div className="mb-6 space-y-3 sm:hidden">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-[0.12em] text-[#C94A1E]">
+              Step {step} of {STEPS.length}
+            </span>
+            <span className="text-xs font-semibold text-[#18181B]">
+              {STEPS[step - 1]?.title}
+            </span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#E7E2DD]">
+            <div
+              className="h-full rounded-full bg-[#E15A2B] transition-all duration-300"
+              style={{ width: `${(step / STEPS.length) * 100}%` }}
+            />
+          </div>
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {STEPS.map((s) => {
+              const isCurrent = s.num === step;
+              const isCompleted = s.num < step;
+              const clickable = Boolean(restaurantId) || s.num === 1;
+              return (
+                <button
+                  key={s.num}
+                  type="button"
+                  disabled={!clickable}
+                  onClick={() => clickable && setStep(s.num)}
+                  className={cn(
+                    "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors",
+                    isCurrent
+                      ? "border-[#E15A2B] bg-[#FDF0E9] text-[#C94A1E]"
+                      : isCompleted
+                        ? "border-[#E7E2DD] bg-white text-[#18181B]"
+                        : "border-[#E7E2DD] bg-white/60 text-[#78716C]",
+                    clickable ? "cursor-pointer" : "cursor-not-allowed opacity-60"
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold",
+                      isCurrent
+                        ? "bg-[#E15A2B] text-white"
+                        : isCompleted
+                          ? "bg-[#18181B] text-white"
+                          : "bg-[#EFEAE4] text-[#78716C]"
+                    )}
+                  >
+                    {isCompleted ? <Check className="h-2.5 w-2.5" /> : s.num}
+                  </span>
+                  {s.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Desktop 5-Step Progress Navigation (sm+) */}
+        <ol className="mb-8 hidden sm:grid sm:grid-cols-5 sm:gap-2.5">
           {STEPS.map((s) => {
             const isCurrent = s.num === step;
             const isCompleted = s.num < step;
@@ -414,7 +471,7 @@ export default function OnboardingPage() {
                   disabled={!clickable}
                   onClick={() => clickable && setStep(s.num)}
                   className={cn(
-                    "flex w-full flex-col gap-1.5 rounded-xl border p-2.5 text-left transition-colors sm:flex-row sm:items-center sm:gap-2.5 sm:px-3.5 sm:py-2.5",
+                    "flex w-full items-center gap-2.5 rounded-[var(--radius-control)] border px-3.5 py-2.5 text-left transition-colors",
                     isCurrent
                       ? "border-[#E15A2B] bg-[#FDF0E9] text-[#C94A1E]"
                       : isCompleted
@@ -536,7 +593,7 @@ export default function OnboardingPage() {
                 </div>
 
                 <div className="flex justify-end pt-2">
-                  <Button type="submit" disabled={saving} className="h-11 px-6">
+                  <Button type="submit" disabled={saving} className="h-11 w-full px-6 sm:w-auto">
                     {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                     Save &amp; Build Menu
                     <ArrowRight className="h-4 w-4" />
@@ -577,7 +634,7 @@ export default function OnboardingPage() {
 
               {/* Path B: Add Dishes Manually (with Inline Categories) */}
               <Card className="lg:col-span-7">
-                <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
+                <CardHeader className="flex flex-col items-start justify-between gap-3 space-y-0 sm:flex-row">
                   <div>
                     <CardTitle className="flex items-center gap-2 text-lg">
                       <UtensilsCrossed className="h-5 w-5 text-[#E15A2B]" />

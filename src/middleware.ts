@@ -4,10 +4,46 @@ import { authConfig } from "@/lib/auth.config";
 
 const { auth } = NextAuth(authConfig);
 
-export default auth((req) => {
-  const { pathname } = req.nextUrl;
-  const session = req.auth;
+function isPrimaryAppHost(host: string): boolean {
+  const clean = host.toLowerCase().replace(/:\d+$/, "");
+  return (
+    !clean ||
+    clean === "localhost" ||
+    clean === "127.0.0.1" ||
+    clean === "tablory.online" ||
+    clean === "www.tablory.online" ||
+    clean.endsWith(".vercel.app")
+  );
+}
 
+export default auth(async (req) => {
+  const { pathname } = req.nextUrl;
+  const host = req.headers.get("host") || "";
+
+  // White-label custom domain routing for public guest menus (e.g. menu.restaurant.com -> /menu/<slug>)
+  if (!isPrimaryAppHost(host) && (pathname === "/" || pathname.startsWith("/t/"))) {
+    try {
+      const resolveUrl = new URL(
+        `/api/internal/resolve-domain?host=${encodeURIComponent(host)}`,
+        req.nextUrl.origin
+      );
+      const res = await fetch(resolveUrl.toString(), { cache: "no-store" });
+      if (res.ok) {
+        const json = (await res.json()) as { slug?: string | null };
+        if (json.slug) {
+          const targetPath =
+            pathname === "/"
+              ? `/menu/${json.slug}`
+              : `/menu/${json.slug}${pathname}`;
+          return NextResponse.rewrite(new URL(targetPath, req.url));
+        }
+      }
+    } catch {
+      // Fall through to normal routing if domain lookup fails
+    }
+  }
+
+  const session = req.auth;
   const isAuthPage = pathname === "/login" || pathname === "/register";
   const isAdminRoute = pathname.startsWith("/admin");
   const isOwnerRoute =
@@ -41,5 +77,13 @@ export default auth((req) => {
 });
 
 export const config = {
-  matcher: ["/dashboard/:path*", "/onboarding/:path*", "/admin/:path*", "/login", "/register"],
+  matcher: [
+    "/",
+    "/t/:path*",
+    "/dashboard/:path*",
+    "/onboarding/:path*",
+    "/admin/:path*",
+    "/login",
+    "/register",
+  ],
 };

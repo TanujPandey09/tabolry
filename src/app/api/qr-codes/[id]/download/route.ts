@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import QRCode from "qrcode";
 import { prisma } from "@/lib/prisma";
 import {
   requireRestaurantContext,
@@ -43,6 +44,28 @@ export async function GET(
     const tablePart = qrCode.table
       ? `table-${qrCode.table.tableNumber.replace(/[^a-zA-Z0-9_-]/g, "")}`
       : "general-menu";
+
+    if (format === "svg") {
+      // Crisp vector SVG with 4-module quiet zone & high error correction for print durability
+      const svg = await QRCode.toString(menuUrl, {
+        type: "svg",
+        margin: 4,
+        errorCorrectionLevel: "H",
+        color: {
+          dark: "#18181B",
+          light: "#FFFFFF",
+        },
+      });
+
+      return new NextResponse(svg, {
+        status: 200,
+        headers: {
+          "Content-Type": "image/svg+xml; charset=utf-8",
+          "Content-Disposition": `attachment; filename="${safeSlug}-${tablePart}-qr.svg"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
 
     if (format === "pdf") {
       const subtitle = qrCode.table

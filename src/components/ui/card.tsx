@@ -5,7 +5,7 @@ function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        "min-w-0 max-w-full rounded-[var(--radius-card)] border border-[#E7E2DD] bg-white text-[#18181B] shadow-[0_1px_2px_rgba(24,24,27,0.03)]",
+        "min-w-0 max-w-full rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-[0_1px_2px_rgba(24,24,27,0.03)]",
         className
       )}
       {...props}
@@ -39,7 +39,13 @@ function CardDescription({ className, ...props }: React.HTMLAttributes<HTMLParag
 }
 
 function CardContent({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("p-4 pt-0 sm:p-6 sm:pt-0", className)} {...props} />;
+  const isFlush = /\bp-0\b/.test(className || "");
+  return (
+    <div
+      className={cn(isFlush ? "p-0" : "p-4 pt-0 sm:p-6 sm:pt-0", className)}
+      {...props}
+    />
+  );
 }
 
 function CardFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {

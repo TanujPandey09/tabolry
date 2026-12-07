@@ -16,7 +16,7 @@ const SelectTrigger = React.forwardRef<
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex min-h-[var(--touch-target-min)] sm:min-h-0 sm:h-10 w-full min-w-0 max-w-full items-center justify-between gap-2 rounded-[var(--radius-control)] bg-[#FAF8F5] px-3.5 py-2 text-base sm:text-sm text-stone-900 placeholder:text-stone-400 transition-colors hover:bg-stone-100 focus:outline-none focus:bg-white focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer [&>span]:min-w-0 [&>span]:truncate",
+      "flex min-h-[var(--touch-target-min)] sm:min-h-0 sm:h-10 w-full min-w-0 max-w-full items-center justify-between gap-2 rounded-[var(--radius-control)] border border-[var(--input-border)] bg-[var(--surface)] px-3 py-2 text-base sm:text-sm text-[var(--foreground)] placeholder:text-[var(--text-muted)] transition-colors hover:border-[var(--input-border-hover)] focus:border-[var(--input-focus-border)] focus:outline-none focus:ring-1 focus:ring-[var(--input-focus-border)] disabled:cursor-not-allowed disabled:bg-[var(--background)] disabled:opacity-70 cursor-pointer [&>span]:min-w-0 [&>span]:truncate",
       className
     )}
     {...props}
@@ -37,7 +37,7 @@ const SelectContent = React.forwardRef<
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "relative z-[var(--z-modal)] max-h-96 min-w-[8rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[var(--radius-control)] border border-stone-200 bg-white text-stone-900 shadow-lg",
+        "relative z-[var(--z-modal)] max-h-96 min-w-[8rem] max-w-[calc(100vw-2rem)] overflow-hidden rounded-[var(--radius-control)] border border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] shadow-lg",
         position === "popper" && "translate-y-1",
         className
       )}
@@ -57,7 +57,7 @@ const SelectItem = React.forwardRef<
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex min-h-[var(--touch-target-min)] sm:min-h-0 w-full cursor-pointer select-none items-center rounded-lg py-2 pl-8 pr-3 text-sm outline-none focus:bg-stone-100 data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex min-h-[var(--touch-target-min)] sm:min-h-0 w-full cursor-pointer select-none items-center rounded-[calc(var(--radius-control)-2px)] py-2 pl-8 pr-3 text-sm outline-none focus:bg-stone-100 data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}
     {...props}

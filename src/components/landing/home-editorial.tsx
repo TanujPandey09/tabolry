@@ -5,14 +5,17 @@ import {
   Check,
   Clock,
   Globe,
+  IndianRupee,
   Printer,
   QrCode,
   Receipt,
+  Smartphone,
 } from "@/components/ui/icons";
 import { TrackedDemoLink } from "@/components/analytics/tracked-demo-link";
 import { TrackedTrialLink } from "@/components/analytics/tracked-trial-link";
 import { ImportLiveDemo } from "@/components/landing/import-live-demo";
 import { TemplateShowcaseGrid } from "@/components/landing/template-showcase";
+import { UseCaseShowcase, type UseCaseItem } from "@/components/landing/use-case-showcase";
 import {
   HeroReveal,
   Reveal,
@@ -24,41 +27,61 @@ import { HERO_DEMO, HERO_DISHES } from "@/components/motion/motion-config";
 
 const container = "mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8";
 
-const serifAccent = "inline-block font-serif font-medium italic tracking-[-0.01em]";
+const serifAccent = "font-serif font-medium italic tracking-[-0.015em]";
 
 const advantages = [
-  "0% order commission",
-  "22+ Indian languages",
-  "No guest app",
-  "Direct merchant UPI",
-];
+  { icon: IndianRupee, label: "0% order commission" },
+  { icon: Globe, label: "22+ Indian languages" },
+  { icon: Smartphone, label: "No guest app" },
+  { icon: QrCode, label: "Direct merchant UPI" },
+] as const;
 
-const useCases = [
+const useCases: readonly UseCaseItem[] = [
   {
+    id: "family",
+    index: "01",
     title: "Family restaurants & dhabas",
     body: "Repeat rounds and shared plates pile up on paper slips. Tablory keeps one running table bill, so every course stays attached until the table closes.",
-    image: "/assets/landing/hero-indian-table.jpg",
-    alt: "Tandoori starters, dal makhani, and naan on a warmly lit family restaurant table",
+    image: "/assets/landing/usecase-family.jpg",
+    alt: "Family dining table with shared North Indian curries, rotis, and starters",
+    capability: "Running table bill",
+    exampleLabel: "Table 04 · 2 rounds merged into 1 bill",
+    exampleMetric: "₹1,180 · Open",
   },
   {
+    id: "cafe",
+    index: "02",
     title: "Cafés & QSRs",
     body: "Handwritten chits slow the counter at peak hours. Tablory prints half/full portions and add-ons straight to a 58 mm or 80 mm kitchen ticket.",
     image: "/assets/landing/usecase-cafe.jpg",
     alt: "Masala chai, iced coffee, and sandwiches at an Indian café counter",
+    capability: "58mm / 80mm KOT",
+    exampleLabel: "KOT #42 · 2× Masala Chai, 1× Grilled Club",
+    exampleMetric: "Printed · 80mm",
   },
   {
+    id: "regional",
+    index: "03",
     title: "Regional & vegetarian restaurants",
     body: "One printed menu cannot speak to every regular. Tablory serves the same live menu in 22+ Indian languages, with Veg and Jain filters.",
     image: "/assets/landing/usecase-regional.jpg",
     alt: "Vegetarian Indian thali with roti, dal, and seasonal vegetables",
+    capability: "22+ languages · Veg & Jain",
+    exampleLabel: "Guest menu switched to हिन्दी · Jain filter on",
+    exampleMetric: "Instant · Live",
   },
   {
+    id: "hotel",
+    index: "04",
     title: "Hotels, hostels & PGs",
     body: "Room and hostel orders blur into dine-in service. A separate Tablory delivery QR captures room or flat details and keeps them out of table sessions.",
     image: "/assets/landing/usecase-hotel.jpg",
     alt: "Breakfast tray with poha, parathas, and chai in a hotel room",
+    capability: "Room & delivery QR",
+    exampleLabel: "Room 204 · Separate from dine-in tables",
+    exampleMetric: "UPI Verified",
   },
-] as const;
+];
 
 const heroBillRows = [
   { name: HERO_DISHES.paneer.name["en-IN"], qty: HERO_DISHES.paneer.quantity, price: HERO_DISHES.paneer.price },
@@ -121,46 +144,47 @@ export function HomeHero({ qrDataUrl, demoUrl }: { qrDataUrl: string; demoUrl: s
               </p>
             </HeroReveal>
             <HeroReveal delay={0.14}>
-              <div className="mt-5 flex flex-col gap-2.5 sm:mt-8 sm:flex-row sm:items-center sm:gap-3">
-                <TrackedTrialLink
-                  href="/register"
-                  eventParams={{ placement: "hero" }}
-                  className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#E15A2B] px-6 text-[15px] font-bold text-white shadow-[0_12px_28px_-16px_rgba(225,90,43,0.9)] transition-all duration-200 hover:bg-[#C94A1E] active:scale-[0.98]"
-                >
-                  Start 14-day free trial
-                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-                </TrackedTrialLink>
-                <TrackedDemoLink
-                  href={demoUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  eventParams={{ placement: "hero" }}
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-full border border-stone-300 bg-white px-6 text-[15px] font-semibold text-[#18181B] transition-all duration-200 hover:border-stone-400 hover:bg-stone-50 active:scale-[0.98]"
-                >
-                  Explore the live menu
-                </TrackedDemoLink>
-              </div>
-            </HeroReveal>
-            <HeroReveal delay={0.2}>
-              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] font-medium text-stone-600 sm:mt-6 sm:gap-x-6 sm:text-[15px]">
-                <span className="inline-flex items-center gap-1.5 sm:gap-2">
-                  <Check className="h-3.5 w-3.5 text-[#C94A1E] sm:h-4 sm:w-4" />
-                  14-day free trial
-                </span>
-                <span className="inline-flex items-center gap-1.5 sm:gap-2">
-                  <Check className="h-3.5 w-3.5 text-[#C94A1E] sm:h-4 sm:w-4" />
-                  No guest app
-                </span>
-                <span className="inline-flex items-center gap-1.5 sm:gap-2">
-                  <Check className="h-3.5 w-3.5 text-[#C94A1E] sm:h-4 sm:w-4" />
-                  0% order commission
-                </span>
+              <div className="mt-5 w-full sm:mt-8 sm:inline-flex sm:w-fit sm:flex-col">
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3">
+                  <TrackedTrialLink
+                    href="/register"
+                    eventParams={{ placement: "hero" }}
+                    className="group inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-control)] bg-[#E15A2B] px-6 text-[15px] font-bold text-white shadow-[0_12px_28px_-16px_rgba(225,90,43,0.9)] transition-all duration-200 hover:bg-[#C94A1E] active:scale-[0.98]"
+                  >
+                    Start 14-day free trial
+                    <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                  </TrackedTrialLink>
+                  <TrackedDemoLink
+                    href={demoUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    eventParams={{ placement: "hero" }}
+                    className="inline-flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--radius-control)] border border-[var(--input-border)] bg-white px-6 text-[15px] font-semibold text-[#18181B] transition-all duration-200 hover:border-[var(--input-border-hover)] hover:bg-stone-50 active:scale-[0.98]"
+                  >
+                    Explore the live menu
+                  </TrackedDemoLink>
+                </div>
+
+                <div className="mt-4 grid grid-cols-2 items-center gap-x-4 gap-y-2 text-[13px] font-medium text-stone-600 sm:mt-5 sm:flex sm:w-full sm:flex-nowrap sm:items-center sm:justify-between sm:gap-x-5 sm:text-[13.5px]">
+                  <span className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap sm:justify-start">
+                    <Check className="h-3.5 w-3.5 shrink-0 text-[#C94A1E]" />
+                    14-day free trial
+                  </span>
+                  <span className="inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap">
+                    <Check className="h-3.5 w-3.5 shrink-0 text-[#C94A1E]" />
+                    No credit card
+                  </span>
+                  <span className="col-span-2 inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap sm:col-span-1 sm:justify-end">
+                    <Check className="h-3.5 w-3.5 shrink-0 text-[#C94A1E]" />
+                    Live in 5 mins
+                  </span>
+                </div>
               </div>
             </HeroReveal>
           </div>
 
           <HeroReveal delay={0.1} className="relative min-w-0 lg:col-span-7">
-            <div className="relative aspect-[4/3.6] overflow-hidden rounded-[1.5rem] border border-stone-200/80 bg-[#18181B] shadow-[0_28px_70px_-42px_rgba(24,24,27,0.55)] sm:aspect-[16/11] sm:rounded-[1.75rem]">
+            <div className="relative aspect-[4/3.4] overflow-hidden rounded-2xl border border-[#E7E2DD] bg-[#18181B] shadow-[0_24px_60px_-36px_rgba(24,24,27,0.45)] sm:aspect-[16/11] sm:rounded-[1.5rem]">
               <Image
                 src="/assets/landing/hero-indian-table.jpg"
                 alt="Indian restaurant table with curries, breads, and a QR ordering card"
@@ -175,8 +199,8 @@ export function HomeHero({ qrDataUrl, demoUrl }: { qrDataUrl: string; demoUrl: s
                 Spice Garden · Table 04 Live
               </div>
 
-              <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-4 sm:bottom-4 sm:left-4 sm:right-4">
-                <div className="w-full max-w-[300px] rounded-2xl border border-white/20 bg-white/96 p-3 shadow-xl backdrop-blur-md sm:p-4">
+              <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between gap-3 sm:bottom-4 sm:left-4 sm:right-4 sm:gap-4">
+                <div className="w-full max-w-[290px] rounded-[var(--radius-card)] border border-white/25 bg-white/96 p-3 shadow-lg backdrop-blur-sm sm:max-w-[300px] sm:p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-stone-500">Live table bill</p>
@@ -206,13 +230,13 @@ export function HomeHero({ qrDataUrl, demoUrl }: { qrDataUrl: string; demoUrl: s
                   </div>
                 </div>
 
-                <div className="hidden shrink-0 flex-col items-center rounded-2xl border border-white/20 bg-white p-3 text-center shadow-xl sm:flex">
-                  <Image
+                <div className="hidden shrink-0 flex-col items-center rounded-[var(--radius-card)] border border-white/25 bg-white p-3 text-center shadow-lg sm:flex">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
                     src={qrDataUrl}
                     alt="QR code for the Spice Garden demo menu"
                     width={80}
                     height={80}
-                    unoptimized
                     className="h-20 w-20"
                   />
                   <p className="mt-1.5 text-[10px] font-bold uppercase tracking-[0.12em] text-stone-600">Scan Table 04</p>
@@ -223,17 +247,17 @@ export function HomeHero({ qrDataUrl, demoUrl }: { qrDataUrl: string; demoUrl: s
         </div>
       </div>
 
-      <div className="border-y border-stone-200 bg-white">
-        <div className={`${container} py-3.5 sm:py-4`}>
+      <div className="border-y border-[#E7E2DD] bg-white">
+        <div className={`${container} py-4 sm:py-4.5`}>
           <StaggerGroup
-            className="grid grid-cols-2 gap-x-4 gap-y-2.5 text-[13.5px] font-semibold text-[#18181B] sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:gap-x-8 sm:gap-y-3 sm:text-[15px]"
+            className="grid grid-cols-2 gap-x-4 gap-y-3 text-[13.5px] font-semibold text-[#18181B] sm:grid-cols-4 sm:gap-0 sm:divide-x sm:divide-[#E7E2DD] sm:text-[14.5px]"
             stagger={0.05}
           >
             {advantages.map((item) => (
-              <StaggerItem key={item}>
+              <StaggerItem key={item.label} className="sm:flex sm:justify-center sm:px-4 first:sm:justify-start first:sm:pl-0 last:sm:justify-end last:sm:pr-0">
                 <span className="inline-flex items-center gap-2">
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#E15A2B]" aria-hidden="true" />
-                  <span>{item}</span>
+                  <item.icon className="h-4 w-4 shrink-0 text-[#E15A2B]" aria-hidden="true" />
+                  <span>{item.label}</span>
                 </span>
               </StaggerItem>
             ))}
@@ -251,18 +275,18 @@ export function ProductStory() {
         <div className="grid gap-10 lg:grid-cols-[minmax(0,44fr)_minmax(0,56fr)] lg:items-center lg:gap-16">
           <div>
             <Reveal>
-              <h2 className="max-w-[560px] text-[2.25rem] font-semibold leading-[1.03] tracking-[-0.045em] text-[#18181B] sm:text-[3.5rem] lg:text-[3rem] xl:text-[3.5rem]">
+              <h2 className="max-w-[540px] text-balance text-[length:var(--text-marketing-h2)] font-semibold leading-[1.06] tracking-[-0.035em] text-[#18181B]">
                 Less paperwork.
                 <br />{" "}
                 <span className={`${serifAccent} text-[#C94A1E]`}>More hospitality.</span>
               </h2>
-              <p className="mt-5 max-w-[520px] text-[16px] leading-7 text-stone-600 sm:mt-6">
+              <p className="mt-4 max-w-[500px] text-[15.5px] leading-7 text-stone-600 sm:mt-5 sm:text-[16px]">
                 From the first starter to the last cup of chai, keep your restaurant service organized
                 without juggling paper slips and separate bills.
               </p>
             </Reveal>
 
-            <StaggerGroup className="mt-8 divide-y divide-stone-200 border-t border-stone-200 sm:mt-9" stagger={0.08}>
+            <StaggerGroup className="mt-7 divide-y divide-[#E7E2DD] border-t border-[#E7E2DD] sm:mt-8" stagger={0.08}>
               {[
                 {
                   icon: Receipt,
@@ -281,13 +305,13 @@ export function ProductStory() {
                 },
               ].map((item) => (
                 <StaggerItem key={item.title}>
-                  <div className="group flex gap-4 py-4.5 sm:py-5">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#FAF8F5] text-[#C94A1E] transition-transform duration-200 group-hover:scale-105">
+                  <div className="group flex gap-4 py-4 sm:py-4.5">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-[#E7E2DD] bg-[#FAF8F5] text-[#C94A1E] transition-colors duration-150 group-hover:border-[#E15A2B]/40">
                       <item.icon className="h-5 w-5" />
                     </span>
                     <div>
-                      <h3 className="text-[16px] font-bold text-[#18181B]">{item.title}</h3>
-                      <p className="mt-1 text-[15px] leading-6 text-stone-600">{item.body}</p>
+                      <h3 className="text-[15.5px] font-bold text-[#18181B]">{item.title}</h3>
+                      <p className="mt-0.5 text-[14.5px] leading-6 text-stone-600">{item.body}</p>
                     </div>
                   </div>
                 </StaggerItem>
@@ -296,7 +320,7 @@ export function ProductStory() {
           </div>
 
           <Reveal delay={0.1}>
-            <div className="group relative aspect-[4/3] overflow-hidden rounded-[1.5rem] bg-stone-100 sm:rounded-[1.75rem] lg:aspect-square xl:aspect-[5/4]">
+            <div className="group relative aspect-[4/3] overflow-hidden rounded-2xl border border-[#E7E2DD] bg-stone-100 sm:rounded-[1.5rem] lg:aspect-square xl:aspect-[5/4]">
               <Image
                 src="/assets/landing/service-indian-hospitality.jpg"
                 alt="Restaurant staff member taking an order from guests at a warm Bengaluru café"
@@ -319,10 +343,12 @@ export function WorkflowSection({ qrDataUrl, demoUrl }: { qrDataUrl: string; dem
         <Reveal>
           <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
-              <h2 className="text-[2rem] font-semibold leading-[1.06] tracking-[-0.04em] text-[#18181B] sm:text-[2.75rem] lg:text-[3rem]">
-                Follow one table through service.
+              <h2 className="text-balance text-[length:var(--text-marketing-h2)] font-semibold leading-[1.06] tracking-[-0.035em] text-[#18181B]">
+                Follow one table
+                <br />
+                <span className={`${serifAccent} text-[#C94A1E]`}>through service.</span>
               </h2>
-              <p className="mt-3.5 text-[16px] leading-7 text-stone-600 sm:mt-4">
+              <p className="mt-3.5 text-[15.5px] leading-7 text-stone-600 sm:mt-4 sm:text-[16px]">
                 From the first QR scan to a verified UPI payment, each step updates the same table
                 session. No duplicate entry. No lost round.
               </p>
@@ -522,11 +548,11 @@ function TemplatePhone({
 
 export function TemplateSection({ demoUrl }: { demoUrl: string }) {
   return (
-    <section id="templates" className="scroll-mt-20 border-y border-stone-200 bg-white py-14 sm:py-24 lg:py-28">
+    <section id="templates" className="scroll-mt-20 border-y border-[#E7E2DD] bg-white py-14 sm:py-20 lg:py-24">
       <div className={container}>
         <Reveal>
           <div className="grid gap-5 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,0.7fr)] lg:items-end lg:gap-8">
-            <h2 className="max-w-[700px] text-[2rem] font-semibold leading-[1.06] tracking-[-0.04em] text-[#18181B] sm:text-[2.75rem] lg:text-[3rem]">
+            <h2 className="max-w-[700px] text-balance text-[length:var(--text-marketing-h2)] font-semibold leading-[1.06] tracking-[-0.035em] text-[#18181B]">
               Three fronts.
               <br />
               <span className={`${serifAccent} text-[#C94A1E]`}>One menu.</span>
@@ -566,14 +592,15 @@ export function TemplateSection({ demoUrl }: { demoUrl: string }) {
 
 export function ImportSection() {
   return (
-    <section id="menu-import" className="scroll-mt-20 bg-[#FAF8F5] py-14 sm:py-24 lg:py-28">
+    <section id="menu-import" className="scroll-mt-20 bg-[#FAF8F5] py-14 sm:py-20 lg:py-24">
       <div className={container}>
         {/* 1. Heading and concise supporting description above the demonstration */}
         <Reveal>
           <div className="max-w-2xl">
-            <h2 className="text-[2rem] font-semibold leading-[1.06] tracking-[-0.04em] text-[#18181B] sm:text-[2.75rem] lg:text-[3rem]">
-              Your printed menu is already
-              <span className={`${serifAccent} text-[#C94A1E]`}> a good start.</span>
+            <h2 className="text-balance text-[length:var(--text-marketing-h2)] font-semibold leading-[1.06] tracking-[-0.035em] text-[#18181B]">
+              Your printed menu is
+              <br />
+              <span className={`${serifAccent} text-[#C94A1E]`}>already a good start.</span>
             </h2>
             <p className="mt-4 text-[16px] leading-7 text-stone-600">
               Upload a photo, scan, or PDF of your existing menu. Tablory’s AI-powered menu import
@@ -613,7 +640,7 @@ export function ImportSection() {
             <TrackedTrialLink
               href="/register"
               eventParams={{ placement: "menu_import" }}
-              className="group inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#18181B] px-6 text-[15px] font-bold text-white transition-all duration-200 hover:bg-[#2a2a2f] active:scale-[0.98]"
+              className="group inline-flex h-12 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[#18181B] px-6 text-[15px] font-bold text-white transition-all duration-200 hover:bg-[#2a2a2f] active:scale-[0.98]"
             >
               Import your menu
               <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -635,9 +662,10 @@ export function UseCaseSection() {
       <div className={container}>
         <Reveal>
           <div className="grid gap-3 sm:gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,0.5fr)] lg:items-end lg:gap-6">
-            <h2 className="max-w-[760px] text-[length:var(--text-marketing-h2)] font-semibold leading-[1.08] tracking-[-0.04em] text-[#18181B]">
-              For the way India{" "}
-              <span className={`${serifAccent} ml-0.5 text-[#C94A1E]`}>actually dines.</span>
+            <h2 className="max-w-[760px] text-balance text-[length:var(--text-marketing-h2)] font-semibold leading-[1.06] tracking-[-0.035em] text-[#18181B]">
+              For the way India
+              <br />
+              <span className={`${serifAccent} text-[#C94A1E]`}>actually dines.</span>
             </h2>
             <p className="max-w-[420px] text-[15px] leading-6 text-stone-600 sm:text-[16px] sm:leading-7 lg:justify-self-end">
               Street-side café, family thali house, or boutique stay: the same menu engine adapts to
@@ -646,29 +674,7 @@ export function UseCaseSection() {
           </div>
         </Reveal>
 
-        <StaggerGroup className="mt-6 grid grid-cols-1 gap-6 sm:mt-10 md:grid-cols-2 md:gap-8" stagger={0.08}>
-          {useCases.map((useCase) => (
-            <StaggerItem key={useCase.title}>
-              <article className="group">
-                <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-stone-100 sm:aspect-video">
-                  <Image
-                    src={useCase.image}
-                    alt={useCase.alt}
-                    fill
-                    sizes="(min-width: 1280px) 608px, (min-width: 768px) 50vw, 100vw"
-                    className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
-                  />
-                </div>
-                <h3 className="mt-3 text-[17px] font-bold leading-snug tracking-[-0.02em] text-[#18181B] sm:mt-4 sm:text-[19px]">
-                  {useCase.title}
-                </h3>
-                <p className="mt-1 max-w-[560px] text-[14.5px] leading-6 text-stone-600 sm:mt-1.5 sm:text-[15px]">
-                  {useCase.body}
-                </p>
-              </article>
-            </StaggerItem>
-          ))}
-        </StaggerGroup>
+        <UseCaseShowcase items={useCases} />
 
         <Reveal delay={0.08}>
           <div className="mt-10 flex flex-col gap-4 border-t border-stone-200 pt-5 text-[15px] text-stone-600 sm:flex-row sm:items-center sm:justify-between">

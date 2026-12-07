@@ -3,6 +3,7 @@ import Link from "next/link";
 import { TrackedTrialLink } from "@/components/analytics/tracked-trial-link";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { ContactForm } from "@/components/contact/contact-form";
 import {
   ArrowRight,
   Building2,
@@ -43,13 +44,6 @@ const SUPPORT_LANES = [
   },
 ] as const;
 
-const INCLUDE_ITEMS = [
-  "Restaurant name and public menu link, if available",
-  "The email address on your Tablory account",
-  "A screenshot, order number, or invoice/transaction ID",
-  "What you expected to happen and what happened instead",
-] as const;
-
 export default function ContactPage() {
   return (
     <div className="flex min-h-screen flex-col bg-[#FAF8F5] text-stone-900 antialiased">
@@ -73,7 +67,7 @@ export default function ContactPage() {
               <div className="mt-6 flex flex-col gap-2.5 sm:mt-8 sm:flex-row sm:gap-3">
                 <a
                   href="mailto:tanujp09@gmail.com?subject=Tablory%20support"
-                  className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#E15A2B] px-6 text-sm font-bold text-white transition-colors hover:bg-[#C94A1E]"
+                  className="inline-flex h-12 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[#E15A2B] px-6 text-sm font-bold text-white transition-colors hover:bg-[#C94A1E]"
                 >
                   Email support
                   <ArrowRight className="h-4 w-4" />
@@ -81,7 +75,7 @@ export default function ContactPage() {
                 <TrackedTrialLink
                   href="/register"
                   eventParams={{ placement: "contact_hero" }}
-                  className="inline-flex h-12 items-center justify-center rounded-full border border-stone-300 bg-white px-6 text-sm font-semibold text-[#18181B] transition-colors hover:bg-stone-50"
+                  className="inline-flex h-12 items-center justify-center rounded-[var(--radius-control)] border border-[var(--input-border)] bg-white px-6 text-sm font-semibold text-[#18181B] transition-colors hover:bg-stone-50"
                 >
                   Start 14-day trial
                 </TrackedTrialLink>
@@ -143,23 +137,10 @@ export default function ContactPage() {
               </dl>
             </div>
 
-            <aside className="rounded-2xl border border-stone-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(24,24,27,0.04)] sm:p-7">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-stone-400">
-                Before you write
-              </p>
-              <h2 className="mt-2 text-xl font-bold tracking-tight text-stone-950">
-                Include the details that help us fix it faster.
-              </h2>
-              <ul className="mt-5 divide-y divide-stone-100">
-                {INCLUDE_ITEMS.map((item) => (
-                  <li key={item} className="flex gap-3 py-3 text-sm leading-6 text-stone-600">
-                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
+            <aside className="min-w-0 space-y-5">
+              <ContactForm />
 
-              <div className="mt-6 rounded-xl bg-stone-950 p-5 text-white">
+              <div className="rounded-[var(--radius-card)] bg-stone-950 p-5 text-white">
                 <p className="text-sm font-bold">Billing or refund request?</p>
                 <p className="mt-1.5 text-xs leading-5 text-stone-300">
                   Email the registered restaurant address and the payment receipt or transaction
@@ -167,7 +148,7 @@ export default function ContactPage() {
                 </p>
                 <a
                   href="mailto:tanujp09@gmail.com?subject=Billing%20or%20refund%20request"
-                  className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-white px-3.5 text-xs font-bold text-stone-950 transition-colors hover:bg-stone-100"
+                  className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-[var(--radius-control)] bg-white px-3.5 text-xs font-bold text-stone-950 transition-colors hover:bg-stone-100"
                 >
                   Email billing
                   <ArrowRight className="h-3.5 w-3.5" />

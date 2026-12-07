@@ -9,6 +9,7 @@ import {
 } from "@/lib/billing";
 import { markPayPerUseInvoicePaid } from "@/lib/pay-per-use-billing";
 import { revalidateMenuCache } from "@/lib/menu-cache";
+import { sendTemplatedEmail } from "@/lib/email";
 
 export async function POST(request: Request) {
   const rawBody = await request.text();
@@ -26,7 +27,12 @@ export async function POST(request: Request) {
   }
 
   const event = String(payload.event || "");
-  if (event !== "payment.captured" && event !== "order.paid") {
+  if (
+    event !== "payment.captured" &&
+    event !== "order.paid" &&
+    event !== "refund.processed" &&
+    event !== "refund.failed"
+  ) {
     return NextResponse.json({ received: true, ignored: event });
   }
 
@@ -71,6 +77,81 @@ export async function POST(request: Request) {
   }
 
   const innerPayload = (payload.payload || {}) as Record<string, unknown>;
+  const refundEntity = ((innerPayload.refund as Record<string, unknown> | undefined)?.entity ||
+    {}) as Record<string, unknown>;
+
+  if (event === "refund.processed" || event === "refund.failed") {
+    const externalRefundId = typeof refundEntity.id === "string" ? refundEntity.id : "";
+    const externalPaymentId =
+      typeof refundEntity.payment_id === "string" ? refundEntity.payment_id : "";
+    const nextStatus = event === "refund.processed" ? "COMPLETED" : "FAILED";
+
+    try {
+      const existingRefund = externalRefundId
+        ? await prisma.paymentRefund.findUnique({ where: { externalRefundId } })
+        : externalPaymentId
+          ? await prisma.paymentRefund.findFirst({
+              where: { externalPaymentId },
+              orderBy: { createdAt: "desc" },
+            })
+          : null;
+
+      if (existingRefund) {
+        await prisma.paymentRefund.update({
+          where: { id: existingRefund.id },
+          data: {
+            status: nextStatus,
+            ...(nextStatus === "COMPLETED" ? { completedAt: new Date() } : {}),
+            ...(nextStatus === "FAILED"
+              ? { errorMessage: "Razorpay reported refund failure." }
+              : {}),
+          },
+        });
+
+        if (nextStatus === "COMPLETED") {
+          const ownerMembership = await prisma.restaurantMembership.findFirst({
+            where: { restaurantId: existingRefund.restaurantId, role: "OWNER" },
+            include: { user: { select: { name: true, email: true } } },
+          });
+          if (ownerMembership?.user?.email) {
+            const amt = Number(existingRefund.amount);
+            const formattedAmount = `₹${amt.toLocaleString("en-IN", {
+              minimumFractionDigits: amt % 1 === 0 ? 0 : 2,
+              maximumFractionDigits: 2,
+            })}`;
+            void sendTemplatedEmail({
+              templateKey: "REFUND_COMPLETED",
+              to: ownerMembership.user.email,
+              restaurantId: existingRefund.restaurantId,
+              allowRetry: true,
+              idempotencyKey: `refund-completed:${existingRefund.id}`,
+              variables: {
+                ownerName: ownerMembership.user.name || "Partner",
+                amountFormatted: formattedAmount,
+                paymentReference: externalRefundId || existingRefund.externalPaymentId,
+              },
+            }).catch(() => {});
+          }
+        }
+      }
+
+      await prisma.webhookEvent.update({
+        where: { id: webhookEvent.id },
+        data: { status: "PROCESSED", processedAt: new Date() },
+      });
+      return NextResponse.json({ received: true, event, status: nextStatus });
+    } catch (err) {
+      await prisma.webhookEvent.update({
+        where: { id: webhookEvent.id },
+        data: {
+          status: "FAILED",
+          error: err instanceof Error ? err.message : "Refund webhook error",
+        },
+      });
+      return NextResponse.json({ error: "Refund webhook processing failed" }, { status: 500 });
+    }
+  }
+
   const paymentEntity = ((innerPayload.payment as Record<string, unknown> | undefined)?.entity ||
     {}) as Record<string, unknown>;
   const orderEntity = ((innerPayload.order as Record<string, unknown> | undefined)?.entity ||

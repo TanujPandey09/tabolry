@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSuperAdmin, handleApiError } from "@/lib/tenant";
 import { adminPlanSchema } from "@/lib/validators";
+import { BILLING_CONFIG } from "@/lib/billing-config";
 import { revalidatePlansCache } from "@/lib/menu-cache";
 import { z } from "zod";
 
@@ -9,18 +10,44 @@ export async function GET() {
   try {
     await requireSuperAdmin();
 
-    const plans = await prisma.subscriptionPlan.findMany({
-      orderBy: { sortOrder: "asc" },
-      include: {
-        _count: { select: { subscriptions: true } },
-      },
-    });
+    const [plans, activeSubCounts, payPerUseCount] = await Promise.all([
+      prisma.subscriptionPlan.findMany({
+        orderBy: { sortOrder: "asc" },
+        include: {
+          _count: { select: { subscriptions: true } },
+        },
+      }),
+      prisma.subscription.groupBy({
+        by: ["planId"],
+        where: { status: "ACTIVE" },
+        _count: { _all: true },
+      }),
+      prisma.restaurant.count({
+        where: { billingModel: "PAY_PER_USE" },
+      }),
+    ]);
+
+    const activeMap = new Map(activeSubCounts.map((r) => [r.planId, r._count._all]));
 
     return NextResponse.json({
+      canonicalPricing: {
+        currency: BILLING_CONFIG.currency,
+        trialDays: BILLING_CONFIG.trialDays,
+        graceDays: BILLING_CONFIG.graceDays,
+        gstDeferred: BILLING_CONFIG.payPerUse.taxPercent === 0,
+        taxPercent: BILLING_CONFIG.payPerUse.taxPercent,
+        standard: BILLING_CONFIG.standard,
+        payPerUse: {
+          ...BILLING_CONFIG.payPerUse,
+          activeRestaurantsCount: payPerUseCount,
+        },
+      },
       plans: plans.map((p) => ({
         ...p,
         monthlyPrice: Number(p.monthlyPrice),
         yearlyPrice: Number(p.yearlyPrice),
+        isLegacy: p.code !== BILLING_CONFIG.standard.code,
+        activePayingCount: activeMap.get(p.id) ?? 0,
       })),
     });
   } catch (error) {

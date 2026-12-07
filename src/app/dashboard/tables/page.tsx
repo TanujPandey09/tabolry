@@ -16,6 +16,7 @@ import {
   Table2,
   Search,
   LayoutDashboard,
+  MoreVertical,
   SlidersHorizontal,
   Info,
 } from "@/components/ui/icons";
@@ -106,6 +107,26 @@ export default function TablesAndQrPage() {
   }, []);
   const [search, setSearch] = React.useState("");
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set());
+  const [openMenuTableId, setOpenMenuTableId] = React.useState<string | null>(null);
+
+  React.useEffect(() => {
+    if (!openMenuTableId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpenMenuTableId(null);
+    };
+    const onPointerDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest("[data-table-action-menu]")) {
+        setOpenMenuTableId(null);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("mousedown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("mousedown", onPointerDown);
+    };
+  }, [openMenuTableId]);
 
   // Create / Edit Single Table Dialog
   const [tableDialogOpen, setTableDialogOpen] = React.useState(false);
@@ -419,32 +440,47 @@ export default function TablesAndQrPage() {
       </details>
 
       {/* Compact General Online Ordering / Menu QR Strip */}
-      <section className="rounded-xl border border-[#E7E2DD] bg-white p-4 sm:p-5">
+      <section className="rounded-[var(--radius-card)] border border-[var(--border)] bg-white p-4 sm:p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <button
-            type="button"
-            onClick={() =>
-              setPreviewQr({
-                title: data.restaurant.name,
-                subtitle: generalPurposeTitle,
-                qr: data.generalQr,
-                isTable: false,
-              })
-            }
-            className="w-fit shrink-0 rounded-xl border border-[#E7E2DD] bg-white p-1.5 transition-transform active:scale-95 cursor-pointer"
-            title="Preview General QR"
-          >
-            <QrPreview
-              url={data.generalQr.url}
-              fallbackDataUrl={data.generalQr.qrDataUrl || undefined}
-              alt="General Menu QR"
-              size={240}
-              className="h-20 w-20 sm:h-24 sm:w-24 rounded-lg"
-            />
-          </button>
+          <div className="flex items-center gap-3 sm:contents">
+            <button
+              type="button"
+              onClick={() =>
+                setPreviewQr({
+                  title: data.restaurant.name,
+                  subtitle: generalPurposeTitle,
+                  qr: data.generalQr,
+                  isTable: false,
+                })
+              }
+              className="w-fit shrink-0 rounded-[var(--radius-control)] border border-[var(--border)] bg-white p-1.5 transition-transform active:scale-95 cursor-pointer"
+              title="Preview General QR"
+              aria-label="Preview General QR"
+            >
+              <QrPreview
+                url={data.generalQr.url}
+                fallbackDataUrl={data.generalQr.qrDataUrl || undefined}
+                alt="General Menu QR"
+                size={240}
+                className="h-16 w-16 sm:h-24 sm:w-24 rounded-[4px]"
+              />
+            </button>
 
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="flex flex-wrap items-start justify-between gap-2">
+            <div className="min-w-0 flex-1 sm:hidden">
+              <div className="flex items-start justify-between gap-2">
+                <p className="text-sm font-bold text-[#18181B]">{generalPurposeTitle}</p>
+                <Badge variant="secondary" className="shrink-0 tabular-nums text-[11px]">
+                  {data.generalQr.scanCount ?? 0} scans
+                </Badge>
+              </div>
+              <p className="mt-0.5 font-mono text-xs text-[#78716C] truncate">
+                /menu/{data.restaurant.slug}
+              </p>
+            </div>
+          </div>
+
+          <div className="min-w-0 flex-1 space-y-2.5">
+            <div className="hidden sm:flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="text-sm font-bold text-[#18181B]">{generalPurposeTitle}</p>
                 <p className="mt-0.5 text-xs text-[#57534E]">{generalPurposeDesc}</p>
@@ -457,29 +493,44 @@ export default function TablesAndQrPage() {
               </Badge>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              <Button size="sm" variant="outline" asChild className="h-8 px-2.5 text-xs">
-                <a href={`/api/qr-codes/${data.generalQr.id}/download?format=png`}>
-                  <Download className="h-3.5 w-3.5" />
-                  PNG
-                </a>
-              </Button>
-              <Button size="sm" variant="outline" asChild className="h-8 px-2.5 text-xs">
-                <a href={`/api/qr-codes/${data.generalQr.id}/download?format=pdf`}>
-                  <FileDown className="h-3.5 w-3.5" />
-                  PDF
-                </a>
+            <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-1.5">
+              <Button
+                size="sm"
+                variant="default"
+                className="sm:hidden"
+                onClick={() =>
+                  setPreviewQr({
+                    title: data.restaurant.name,
+                    subtitle: generalPurposeTitle,
+                    qr: data.generalQr,
+                    isTable: false,
+                  })
+                }
+              >
+                <QrCode className="h-3.5 w-3.5" />
+                View QR
               </Button>
               <Button
                 size="sm"
                 variant="outline"
-                className="h-8 px-2.5 text-xs"
                 onClick={() => copyLink(data.generalQr.url)}
               >
                 <Copy className="h-3.5 w-3.5" />
                 Copy Link
               </Button>
-              <Button size="sm" variant="outline" asChild className="h-8 px-2.5 text-xs">
+              <Button size="sm" variant="outline" asChild>
+                <a href={`/api/qr-codes/${data.generalQr.id}/download?format=png`}>
+                  <Download className="h-3.5 w-3.5" />
+                  PNG
+                </a>
+              </Button>
+              <Button size="sm" variant="outline" asChild>
+                <a href={`/api/qr-codes/${data.generalQr.id}/download?format=pdf`}>
+                  <FileDown className="h-3.5 w-3.5" />
+                  PDF
+                </a>
+              </Button>
+              <Button size="sm" variant="outline" asChild className="col-span-2 sm:col-span-1">
                 <a href={data.generalQr.url} target="_blank" rel="noopener noreferrer">
                   <ExternalLink className="h-3.5 w-3.5" />
                   Open Menu
@@ -513,7 +564,7 @@ export default function TablesAndQrPage() {
               />
             </div>
 
-            <div className="inline-flex rounded-lg border border-[#E7E2DD] bg-white p-0.5 text-xs font-semibold">
+            <div className="hidden md:inline-flex rounded-[var(--radius-control)] border border-[var(--border)] bg-white p-0.5 text-xs font-semibold">
               <button
                 type="button"
                 onClick={() => setViewMode("GRID")}
@@ -617,99 +668,161 @@ export default function TablesAndQrPage() {
                 )}
               </div>
 
-              {mobileTables.map((table) => (
-                <div
-                  key={table.id}
-                  className="min-w-0 rounded-[var(--radius-card)] border border-[#E7E2DD] bg-white p-3.5 shadow-2xs space-y-3"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.has(table.id)}
-                      onChange={() => toggleSelect(table.id)}
-                      aria-label={`Select Table ${table.tableNumber}`}
-                      className="h-4 w-4 shrink-0 rounded border-[#E7E2DD] accent-[#E15A2B]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setPreviewQr({
-                          title: data.restaurant.name,
-                          subtitle: `Table ${table.tableNumber}${table.label ? ` · ${table.label}` : ""}`,
-                          qr: table.qrCode,
-                          isTable: true,
-                        })
-                      }
-                      className="shrink-0 rounded-xl border border-[#E7E2DD] bg-white p-1 hover:border-[#E15A2B] active:scale-95 transition-transform cursor-pointer"
-                      title={`Preview QR for Table ${table.tableNumber}`}
-                      aria-label={`Preview QR for Table ${table.tableNumber}`}
-                    >
-                      <QrPreview
-                        url={table.qrCode.url}
-                        fallbackDataUrl={table.qrCode.qrDataUrl || undefined}
-                        alt={`Table ${table.tableNumber} QR`}
-                        size={96}
-                        className="h-11 w-11"
+              {mobileTables.map((table) => {
+                const menuOpen = openMenuTableId === table.id;
+                return (
+                  <div
+                    key={table.id}
+                    className="relative min-w-0 rounded-[var(--radius-card)] border border-[var(--border)] bg-white p-3.5 shadow-2xs"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(table.id)}
+                        onChange={() => toggleSelect(table.id)}
+                        aria-label={`Select Table ${table.tableNumber}`}
+                        className="h-4 w-4 shrink-0 rounded border-[var(--input-border)] accent-[#E15A2B]"
                       />
-                    </button>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="truncate text-sm font-semibold text-[#18181B]">
-                          Table {table.tableNumber}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewQr({
+                            title: data.restaurant.name,
+                            subtitle: `Table ${table.tableNumber}${table.label ? ` · ${table.label}` : ""}`,
+                            qr: table.qrCode,
+                            isTable: true,
+                          })
+                        }
+                        className="shrink-0 rounded-[var(--radius-control)] border border-[var(--border)] bg-white p-1 hover:border-[#E15A2B] active:scale-95 transition-transform cursor-pointer"
+                        title={`Preview QR for Table ${table.tableNumber}`}
+                        aria-label={`Preview QR for Table ${table.tableNumber}`}
+                      >
+                        <QrPreview
+                          url={table.qrCode.url}
+                          fallbackDataUrl={table.qrCode.qrDataUrl || undefined}
+                          alt={`Table ${table.tableNumber} QR`}
+                          size={96}
+                          className="h-11 w-11"
+                        />
+                      </button>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <p className="truncate text-sm font-semibold text-[#18181B]">
+                            Table {table.tableNumber}
+                          </p>
+                          <span className="shrink-0 rounded-full bg-[#FAF8F5] border border-[var(--border)] px-2 py-0.5 text-[10.5px] font-medium text-[#57534E] tabular-nums">
+                            {table.scanCount} {table.scanCount === 1 ? "scan" : "scans"}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 truncate text-xs text-[#78716C]">
+                          {[table.label, table.capacity ? `${table.capacity} seats` : null]
+                            .filter(Boolean)
+                            .join(" · ") || "Dining table"}
                         </p>
-                        <span className="shrink-0 rounded-full bg-[#FAF8F5] border border-[#E7E2DD] px-2 py-0.5 text-[11px] font-medium text-[#57534E] tabular-nums">
-                          {table.scanCount} {table.scanCount === 1 ? "scan" : "scans"}
-                        </span>
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-[#78716C]">
-                        {[table.label, table.capacity ? `${table.capacity} seats` : null]
-                          .filter(Boolean)
-                          .join(" · ") || "Dining table"}
-                      </p>
+                    </div>
+
+                    <div className="mt-3 flex items-center gap-2 border-t border-[#F2EFEA] pt-2.5">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="flex-1"
+                        onClick={() =>
+                          setPreviewQr({
+                            title: data.restaurant.name,
+                            subtitle: `Table ${table.tableNumber}${table.label ? ` · ${table.label}` : ""}`,
+                            qr: table.qrCode,
+                            isTable: true,
+                          })
+                        }
+                      >
+                        <QrCode className="h-4 w-4 text-[#E15A2B]" />
+                        View QR
+                      </Button>
+
+                      <div className="relative" data-table-action-menu>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="outline"
+                          aria-label={`More actions for Table ${table.tableNumber}`}
+                          aria-haspopup="menu"
+                          aria-expanded={menuOpen}
+                          onClick={() => setOpenMenuTableId(menuOpen ? null : table.id)}
+                        >
+                          <MoreVertical className="h-4 w-4" />
+                        </Button>
+
+                        {menuOpen && (
+                          <div
+                            role="menu"
+                            aria-label={`Table ${table.tableNumber} actions`}
+                            className="absolute right-0 bottom-12 z-[var(--z-sheet)] w-48 overflow-hidden rounded-[var(--radius-card)] border border-[var(--border)] bg-white py-1 shadow-xl"
+                          >
+                            <a
+                              role="menuitem"
+                              href={`/api/qr-codes/${table.qrCode.id}/download?format=png`}
+                              onClick={() => setOpenMenuTableId(null)}
+                              className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 text-sm font-medium text-[#18181B] hover:bg-[#FAF8F5] active:bg-[#FAF8F5]"
+                            >
+                              <Download className="h-4 w-4 text-[#57534E]" />
+                              Download PNG
+                            </a>
+                            <a
+                              role="menuitem"
+                              href={`/api/qr-codes/${table.qrCode.id}/download?format=pdf`}
+                              onClick={() => setOpenMenuTableId(null)}
+                              className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 text-sm font-medium text-[#18181B] hover:bg-[#FAF8F5] active:bg-[#FAF8F5]"
+                            >
+                              <FileDown className="h-4 w-4 text-[#57534E]" />
+                              Download PDF
+                            </a>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenMenuTableId(null);
+                                copyLink(table.qrCode.url);
+                              }}
+                              className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 text-left text-sm font-medium text-[#18181B] hover:bg-[#FAF8F5] active:bg-[#FAF8F5] cursor-pointer"
+                            >
+                              <Copy className="h-4 w-4 text-[#57534E]" />
+                              Copy Link
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenMenuTableId(null);
+                                openEditTable(table);
+                              }}
+                              className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 text-left text-sm font-medium text-[#18181B] hover:bg-[#FAF8F5] active:bg-[#FAF8F5] cursor-pointer"
+                            >
+                              <Pencil className="h-4 w-4 text-[#57534E]" />
+                              Edit Table
+                            </button>
+                            <div className="my-1 border-t border-[var(--border)]" />
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenMenuTableId(null);
+                                setDeleteTarget(table);
+                              }}
+                              className="flex min-h-[44px] w-full items-center gap-2.5 px-3.5 text-left text-sm font-medium text-[#DC2626] hover:bg-red-50 active:bg-red-50 cursor-pointer"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                              Delete Table
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5 border-t border-[#F2EFEA] pt-2.5">
-                    <Button size="sm" variant="outline" asChild className="flex-1 min-w-[68px] text-xs">
-                      <a href={`/api/qr-codes/${table.qrCode.id}/download?format=png`}>
-                        PNG
-                      </a>
-                    </Button>
-                    <Button size="sm" variant="outline" asChild className="flex-1 min-w-[68px] text-xs">
-                      <a href={`/api/qr-codes/${table.qrCode.id}/download?format=pdf`}>
-                        PDF
-                      </a>
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      onClick={() => copyLink(table.qrCode.url)}
-                      aria-label={`Copy Table ${table.tableNumber} link`}
-                      title="Copy table menu link"
-                    >
-                      <Copy className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      onClick={() => openEditTable(table)}
-                      aria-label={`Edit Table ${table.tableNumber}`}
-                      title="Edit table"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      size="icon"
-                      variant="outline"
-                      onClick={() => setDeleteTarget(table)}
-                      aria-label={`Remove Table ${table.tableNumber}`}
-                      title="Remove table"
-                    >
-                      <Trash2 className="h-4 w-4 text-[#DC2626]" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
               <InfiniteScrollSentinel
                 hasMore={mobileVisibleCount < filteredTables.length}
                 onLoadMore={() => setMobileVisibleCount((n) => n + 24)}
@@ -1112,9 +1225,9 @@ export default function TablesAndQrPage() {
         </DialogContent>
       </Dialog>
 
-      {/* QR Preview & Regenerate Dialog */}
+      {/* QR Preview & Regenerate Dialog (Full-Screen on Mobile) */}
       <Dialog open={Boolean(previewQr)} onOpenChange={(o) => !o && setPreviewQr(null)}>
-        <DialogContent className="sm:max-w-sm text-center">
+        <DialogContent className="max-sm:fixed max-sm:inset-0 max-sm:top-0 max-sm:left-0 max-sm:translate-x-0 max-sm:translate-y-0 max-sm:h-[100dvh] max-sm:max-h-[100dvh] max-sm:w-screen max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:flex max-sm:flex-col max-sm:justify-center max-sm:px-6 sm:max-w-sm text-center">
           {previewQr && (
             <>
               <DialogHeader>
@@ -1132,25 +1245,41 @@ export default function TablesAndQrPage() {
                   fallbackDataUrl={previewQr.qr.qrDataUrl || undefined}
                   alt={previewQr.subtitle}
                   size={320}
-                  className="h-56 w-56 rounded-xl border border-[#E7E2DD] bg-white p-2"
+                  className="h-64 w-64 sm:h-56 sm:w-56 rounded-[var(--radius-card)] border border-[var(--border)] bg-white p-2.5"
                 />
-                <p className="w-full truncate rounded-lg bg-[#FAF8F5] px-3 py-1.5 font-mono text-[11px] text-[#57534E]">
+                <p className="w-full truncate rounded-[var(--radius-control)] bg-[#FAF8F5] px-3 py-2 font-mono text-[11px] text-[#57534E]">
                   {previewQr.qr.url}
                 </p>
-                <div className="flex w-full gap-2">
-                  <Button variant="outline" size="sm" className="flex-1" asChild>
+                <div className="grid w-full grid-cols-3 gap-2">
+                  <Button variant="outline" size="sm" asChild>
                     <a href={`/api/qr-codes/${previewQr.qr.id}/download?format=png`}>
                       <Download className="h-3.5 w-3.5" />
                       PNG
                     </a>
                   </Button>
-                  <Button variant="outline" size="sm" className="flex-1" asChild>
+                  <Button variant="outline" size="sm" asChild>
+                    <a href={`/api/qr-codes/${previewQr.qr.id}/download?format=svg`}>
+                      <Download className="h-3.5 w-3.5" />
+                      SVG
+                    </a>
+                  </Button>
+                  <Button variant="outline" size="sm" asChild>
                     <a href={`/api/qr-codes/${previewQr.qr.id}/download?format=pdf`}>
                       <FileDown className="h-3.5 w-3.5" />
                       PDF
                     </a>
                   </Button>
                 </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => copyLink(previewQr.qr.url)}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copy Link
+                </Button>
                 {previewQr.isTable && (
                   <Button
                     type="button"

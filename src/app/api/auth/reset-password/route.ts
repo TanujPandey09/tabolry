@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
@@ -8,6 +8,7 @@ import {
   verifyPasswordResetTokenPayload,
   matchesPasswordFingerprint,
 } from "@/lib/password-reset";
+import { sendPasswordChangedEmail } from "@/lib/email";
 
 const resetSchema = z.object({
   token: z.string().min(10, "Invalid or missing reset token"),
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
 
     const user = await prisma.user.findUnique({
       where: { id: payload.uid },
-      select: { id: true, passwordHash: true, isActive: true },
+      select: { id: true, name: true, email: true, passwordHash: true, isActive: true },
     });
 
     if (!user || !user.isActive || !matchesPasswordFingerprint(user.passwordHash, payload.fp)) {
@@ -58,6 +59,13 @@ export async function POST(request: Request) {
     await prisma.user.update({
       where: { id: user.id },
       data: { passwordHash: newPasswordHash },
+    });
+
+    after(async () => {
+      await sendPasswordChangedEmail({
+        to: user.email,
+        ownerName: user.name || "Partner",
+      }).catch(() => {});
     });
 
     return NextResponse.json({

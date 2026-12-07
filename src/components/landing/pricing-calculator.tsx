@@ -42,7 +42,7 @@ export function PricingCalculator() {
               max={60}
               value={tables}
               onChange={(event) => setTables(clamp(Number(event.target.value), 1, 60))}
-              className="h-9 w-20 rounded-lg border border-stone-200 bg-white px-2.5 text-right text-sm font-bold tabular-nums text-[#18181B] focus:border-[#E15A2B] focus:outline-none"
+              className="h-9 w-20 rounded-[var(--radius-control)] border border-[var(--input-border)] bg-white px-2.5 text-right text-sm font-bold tabular-nums text-[#18181B] focus:border-[#E15A2B] focus:outline-none"
             />
           </div>
           <input
@@ -75,7 +75,7 @@ export function PricingCalculator() {
               step={50}
               value={orders}
               onChange={(event) => setOrders(clamp(Number(event.target.value), 0, 3000))}
-              className="h-9 w-24 rounded-lg border border-stone-200 bg-white px-2.5 text-right text-sm font-bold tabular-nums text-[#18181B] focus:border-[#E15A2B] focus:outline-none"
+              className="h-9 w-24 rounded-[var(--radius-control)] border border-[var(--input-border)] bg-white px-2.5 text-right text-sm font-bold tabular-nums text-[#18181B] focus:border-[#E15A2B] focus:outline-none"
             />
           </div>
           <input
@@ -98,10 +98,10 @@ export function PricingCalculator() {
       {/* Side-by-Side Both Plan Estimates & Cost Difference */}
       <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
         <div
-          className={`rounded-xl border p-4 ${
+          className={`rounded-[var(--radius-card)] border p-4 sm:p-5 ${
             standardCheaper && !exceedsStandardIncluded
-              ? "border-[#18181B]/30 bg-white"
-              : "border-stone-200 bg-white"
+              ? "border-[#18181B]/30 bg-white shadow-[0_1px_2px_rgba(24,24,27,0.04)]"
+              : "border-[#E7E2DD] bg-white"
           }`}
         >
           <div className="flex items-center justify-between gap-2">
@@ -116,11 +116,13 @@ export function PricingCalculator() {
             <span className="text-2xl font-extrabold text-[#18181B] tabular-nums">
               {formatCurrency(standardPreTax)}
             </span>
-            <span className="text-xs text-stone-500">/ mo + {estimate.taxPercent}% GST</span>
+            <span className="text-xs text-stone-500">
+              {estimate.taxPercent > 0 ? `/ mo + ${estimate.taxPercent}% GST` : "/ month"}
+            </span>
           </div>
           <p className="mt-1 text-xs text-stone-500 tabular-nums">
-            {formatCurrency(standardTotalWithTax)} incl. GST · includes{" "}
-            {BILLING_CONFIG.standard.includedTables} tables &amp;{" "}
+            {estimate.taxPercent > 0 ? `${formatCurrency(standardTotalWithTax)} incl. GST · ` : ""}
+            Includes {BILLING_CONFIG.standard.includedTables} tables &amp;{" "}
             {BILLING_CONFIG.standard.includedCompletedOrders} orders
           </p>
           {exceedsStandardIncluded && (
@@ -133,10 +135,10 @@ export function PricingCalculator() {
         </div>
 
         <div
-          className={`rounded-xl border p-4 ${
+          className={`rounded-[var(--radius-card)] border p-4 sm:p-5 ${
             !standardCheaper || exceedsStandardIncluded
-              ? "border-[#E15A2B]/40 bg-white"
-              : "border-stone-200 bg-white"
+              ? "border-[#E15A2B]/45 bg-white shadow-[0_1px_2px_rgba(225,90,43,0.06)]"
+              : "border-[#E7E2DD] bg-white"
           }`}
         >
           <div className="flex items-center justify-between gap-2">
@@ -156,11 +158,13 @@ export function PricingCalculator() {
             <span className="text-2xl font-extrabold text-[#18181B] tabular-nums">
               {formatCurrency(paygPreTax)}
             </span>
-            <span className="text-xs text-stone-500">/ mo + {estimate.taxPercent}% GST</span>
+            <span className="text-xs text-stone-500">
+              {estimate.taxPercent > 0 ? `/ mo + ${estimate.taxPercent}% GST` : "/ month"}
+            </span>
           </div>
           <p className="mt-1 text-xs text-stone-500 tabular-nums">
-            {formatCurrency(estimate.total)} incl. GST · {formatCurrency(estimate.tableCharge)} tables
-            + {formatCurrency(estimate.orderCharge)} orders
+            {estimate.taxPercent > 0 ? `${formatCurrency(estimate.total)} incl. GST · ` : ""}
+            {formatCurrency(estimate.tableCharge)} tables + {formatCurrency(estimate.orderCharge)} orders
             {estimate.minimumApplied ? ` (₹${BILLING_CONFIG.payPerUse.minimumMonthly} min)` : ""}
           </p>
         </div>

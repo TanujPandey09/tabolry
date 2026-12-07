@@ -603,8 +603,8 @@ export function TablesWorkspace({
               className={cn(
                 "grid gap-2.5",
                 selectedModel
-                  ? "grid-cols-2 sm:grid-cols-3 xl:grid-cols-4"
-                  : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
+                  ? "grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 xl:grid-cols-4"
+                  : "grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6"
               )}
             >
               {filteredTables.map((m) => {
@@ -616,7 +616,7 @@ export function TablesWorkspace({
                     type="button"
                     onClick={() => onSelectKey(m.key)}
                     className={cn(
-                      "flex min-h-[96px] flex-col justify-between rounded-xl border p-3 text-left transition-colors cursor-pointer",
+                      "flex min-h-[96px] flex-col justify-between rounded-[var(--radius-card)] border p-3 text-left transition-colors cursor-pointer",
                       meta.tileClass,
                       isSelected && "ring-2 ring-[#18181B] ring-offset-1"
                     )}

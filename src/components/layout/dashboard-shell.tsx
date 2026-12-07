@@ -19,10 +19,14 @@ import {
   Settings,
   ShieldCheck,
   Building2,
+  ChevronDown,
   ChevronRight,
   CreditCard,
   Info,
+  Mail,
+  Shield,
   ShoppingBag,
+  Users,
 } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -30,13 +34,18 @@ import {
   NotificationCenter,
   NotificationProvider,
 } from "@/components/notifications/notification-center";
+import { AdminNotificationBell } from "@/components/admin/admin-notification-bell";
 import {
   RestaurantProvider,
   type ActiveRestaurantMeta,
 } from "@/components/layout/restaurant-context";
 import { invalidateCache } from "@/lib/client-cache";
 import { AuthTransitionOverlay } from "@/components/ui/auth-loader";
-import { PwaInstallMenuRow, PwaRuntimeBridge } from "@/components/pwa/pwa-manager";
+import {
+  PwaInstallBanner,
+  PwaInstallButton,
+  PwaInstallMenuRow,
+} from "@/components/pwa/pwa-manager";
 
 const ICONS = {
   LayoutDashboard,
@@ -50,7 +59,11 @@ const ICONS = {
   ShieldCheck,
   Building2,
   CreditCard,
+  Info,
+  Mail,
+  Shield,
   ShoppingBag,
+  Users,
 } as const;
 
 export type NavIconName = keyof typeof ICONS;
@@ -94,6 +107,16 @@ export function DashboardShell({
   const pathname = usePathname();
   const [mobileSheetOpen, setMobileSheetOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
+  const [collapsedGroups, setCollapsedGroups] = React.useState<Set<string>>(new Set());
+
+  const toggleGroup = React.useCallback((groupName: string) => {
+    setCollapsedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(groupName)) next.delete(groupName);
+      else next.add(groupName);
+      return next;
+    });
+  }, []);
 
   // Close mobile sheet on Escape and lock background scroll while open
   React.useEffect(() => {
@@ -313,53 +336,68 @@ export function DashboardShell({
             acc.set(key, list);
             return acc;
           }, new Map<string, NavItem[]>())
-        ).map(([groupName, groupItems]) => (
-          <div key={groupName} className="space-y-1">
-            <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#78716C]">
-              {groupName}
-            </p>
-            {groupItems.map((item) => {
-              const Icon = ICONS[item.icon];
-              const isActive =
-                item.href === "/dashboard" || item.href === "/admin"
-                  ? pathname === item.href
-                  : pathname.startsWith(item.href);
-
-              const isOrders = item.href === "/dashboard/orders";
-
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
+        ).map(([groupName, groupItems]) => {
+          const isCollapsed = collapsedGroups.has(groupName);
+          return (
+            <div key={groupName} className="space-y-1">
+              <button
+                type="button"
+                onClick={() => toggleGroup(groupName)}
+                aria-expanded={!isCollapsed}
+                className="flex w-full items-center justify-between rounded-[var(--radius-control)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#78716C] hover:text-[#18181B] cursor-pointer"
+              >
+                <span>{groupName}</span>
+                <ChevronDown
                   className={cn(
-                    "group relative flex h-10 items-center justify-between rounded-lg px-3 text-sm font-medium transition-colors cursor-pointer",
-                    isActive
-                      ? "bg-[#FDF0E9] font-semibold text-[#C94A1E]"
-                      : "text-[#57534E] hover:bg-[#FAF8F5] hover:text-[#18181B]"
+                    "h-3.5 w-3.5 transition-transform duration-150",
+                    isCollapsed && "-rotate-90"
                   )}
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <Icon
-                      className={cn(
-                        "h-5 w-5 shrink-0 transition-colors",
-                        isActive
-                          ? "text-[#E15A2B]"
-                          : "text-[#78716C] group-hover:text-[#18181B]"
-                      )}
-                    />
-                    <span className="truncate">{item.label}</span>
-                  </div>
+                />
+              </button>
+              {!isCollapsed &&
+                groupItems.map((item) => {
+                  const Icon = ICONS[item.icon] ?? LayoutDashboard;
+                  const isActive =
+                    item.href === "/dashboard" || item.href === "/admin"
+                      ? pathname === item.href
+                      : pathname.startsWith(item.href);
 
-                  {isOrders && orderingEnabled && liveOrdersCount > 0 && (
-                    <span className="inline-flex items-center rounded-full bg-[#E15A2B] px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
-                      {liveOrdersCount}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </div>
-        ))}
+                  const isOrders = item.href === "/dashboard/orders";
+
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={cn(
+                        "group relative flex h-10 items-center justify-between rounded-[var(--radius-control)] px-3 text-sm font-medium transition-colors cursor-pointer",
+                        isActive
+                          ? "bg-[#FDF0E9] font-semibold text-[#C94A1E]"
+                          : "text-[#57534E] hover:bg-[#FAF8F5] hover:text-[#18181B]"
+                      )}
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <Icon
+                          className={cn(
+                            "h-5 w-5 shrink-0 transition-colors",
+                            isActive
+                              ? "text-[#E15A2B]"
+                              : "text-[#78716C] group-hover:text-[#18181B]"
+                          )}
+                        />
+                        <span className="truncate">{item.label}</span>
+                      </div>
+
+                      {isOrders && orderingEnabled && liveOrdersCount > 0 && (
+                        <span className="inline-flex items-center rounded-full bg-[#E15A2B] px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
+                          {liveOrdersCount}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+            </div>
+          );
+        })}
       </nav>
 
       {/* Bottom Footer Section */}
@@ -422,7 +460,7 @@ export function DashboardShell({
 
       <div className="min-h-[100dvh] bg-[#FAF8F5] lg:flex">
         {/* Desktop Sidebar */}
-        <aside className="hidden lg:fixed lg:inset-y-0 lg:flex lg:w-64 lg:flex-col border-r border-stone-200/90 bg-white">
+        <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-[var(--z-header)] lg:flex lg:w-64 lg:flex-col border-r border-stone-200/90 bg-white">
           {sidebarContent}
         </aside>
 
@@ -584,26 +622,41 @@ export function DashboardShell({
         <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
           {/* Desktop Top Header Bar */}
           <header className="sticky top-0 z-[var(--z-header)] hidden lg:flex h-16 items-center justify-between border-b border-stone-200/80 bg-white/85 backdrop-blur-md px-8">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-2 rounded-full border border-stone-200 bg-stone-50/80 px-3 py-1">
-                <span className="h-2 w-2 rounded-full bg-emerald-600" />
-                <span className="text-xs font-bold text-stone-700">
-                  {enableNotifications ? "Kitchen & QR Active" : "Platform Console"}
-                </span>
-              </div>
-              {enableNotifications && (
-                <span className="text-xs font-medium text-stone-400">
-                  • Real-Time Desk Bell Notifications
-                </span>
+            <div className="flex items-center gap-3 min-w-0">
+              {enableNotifications ? (
+                <>
+                  <div className="flex items-center gap-2 rounded-full border border-stone-200 bg-stone-50/80 px-3 py-1">
+                    <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                    <span className="text-xs font-bold text-stone-700">
+                      Kitchen &amp; QR Active
+                    </span>
+                  </div>
+                  <span className="text-xs font-medium text-stone-400">
+                    • Real-Time Desk Bell Notifications
+                  </span>
+                </>
+              ) : (
+                <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs font-medium text-[#78716C]">
+                  <Link href="/admin" className="hover:text-[#18181B]">
+                    {brandTitle}
+                  </Link>
+                  {activeNavItem && (
+                    <>
+                      <ChevronRight className="h-3.5 w-3.5 text-stone-400" />
+                      <span className="font-semibold text-[#18181B]">{activeNavItem.label}</span>
+                    </>
+                  )}
+                </nav>
               )}
             </div>
 
             <div className="flex items-center gap-3">
+              <PwaInstallButton />
               {publicMenuUrl && (
                 <Button
                   variant="outline"
                   size="sm"
-                  className="h-9 rounded-xl border-stone-200 bg-white text-xs font-bold text-stone-700 hover:bg-stone-50 hover:text-[#E15A2B] cursor-pointer"
+                  className="h-9 bg-white text-xs font-bold text-stone-700 hover:bg-stone-50 hover:text-[#E15A2B] cursor-pointer"
                   asChild
                 >
                   <Link href={publicMenuUrl} target="_blank">
@@ -615,7 +668,7 @@ export function DashboardShell({
                 </Button>
               )}
 
-              {enableNotifications && <NotificationCenter />}
+              {enableNotifications ? <NotificationCenter /> : <AdminNotificationBell />}
             </div>
           </header>
 
@@ -651,7 +704,7 @@ export function DashboardShell({
             </div>
 
             <div className="flex shrink-0 items-center gap-0.5 min-[360px]:gap-1">
-              {enableNotifications && <NotificationCenter />}
+              {enableNotifications ? <NotificationCenter /> : <AdminNotificationBell />}
               {publicMenuUrl && (
                 <Link
                   href={publicMenuUrl}
@@ -666,11 +719,9 @@ export function DashboardShell({
             </div>
           </header>
 
-          {/* Safe Offline / Reconnected Banner */}
-          <PwaRuntimeBridge />
-
           <main className="min-w-0 flex-1 px-3 pt-4 pb-[calc(var(--dashboard-mobile-nav-height)+1.25rem)] min-[360px]:px-4 sm:px-6 sm:py-6 sm:pb-[calc(var(--dashboard-mobile-nav-height)+2rem)] lg:p-8 lg:pb-8">
             <div className={cn("mx-auto min-w-0 w-full", contentMaxWidthClass)}>
+              <PwaInstallBanner />
               {children}
             </div>
           </main>
@@ -687,7 +738,7 @@ export function DashboardShell({
               )}
             >
               {primaryBottomItems.map((item) => {
-                const Icon = ICONS[item.icon];
+                const Icon = ICONS[item.icon] ?? LayoutDashboard;
                 const isActive =
                   item.href === "/dashboard" || item.href === "/admin"
                     ? pathname === item.href

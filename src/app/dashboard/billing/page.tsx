@@ -275,6 +275,7 @@ export default function BillingPage() {
         amount: order.amount,
         currency: order.currency,
         name: "Tablory",
+        image: "https://www.tablory.online/icons/icon-192.png",
         description: `Pay-per-use invoice ${invoice.invoiceNumber}`,
         order_id: order.orderId,
         prefill: {

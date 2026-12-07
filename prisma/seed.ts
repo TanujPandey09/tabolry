@@ -49,8 +49,9 @@ async function main() {
   const plans = [
     {
       code: "FREE_TRIAL",
-      name: "Free Trial",
-      description: "14-day full-featured free trial for pilot restaurants.",
+      name: "Free Trial (Legacy)",
+      description: "Legacy trial row preserved for historical records; trials are now a subscription lifecycle state.",
+      isActive: false,
       monthlyPrice: 0,
       yearlyPrice: 0,
       currency: "INR",
@@ -94,8 +95,9 @@ async function main() {
     },
     {
       code: "GROWTH",
-      name: "Growth",
-      description: "Complete branding, analytics, and multi-table QR suite for busy restaurants.",
+      name: "Growth (Legacy)",
+      description: "Archived legacy plan preserved for historical subscriptions only.",
+      isActive: false,
       monthlyPrice: 999,
       yearlyPrice: 9990,
       currency: "INR",
@@ -133,6 +135,7 @@ async function main() {
         includedCompletedOrders: plan.includedCompletedOrders,
         sortOrder: plan.sortOrder,
         features: plan.features,
+        isActive: "isActive" in plan ? plan.isActive : true,
       },
       create: plan,
     });

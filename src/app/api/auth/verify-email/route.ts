@@ -1,9 +1,10 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
   verifyEmailVerificationToken,
   createVerifiedStatusCookie,
 } from "@/lib/email-verification";
+import { sendWelcomeEmail } from "@/lib/email";
 import { handleApiError, ApiError } from "@/lib/tenant";
 
 export async function GET(request: Request) {
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
     // Verify user exists
     const user = await prisma.user.findUnique({
       where: { id: payload.uid },
-      select: { id: true, email: true, isActive: true },
+      select: { id: true, name: true, email: true, isActive: true },
     });
 
     if (!user || user.email.toLowerCase() !== payload.email.toLowerCase()) {
@@ -58,6 +59,16 @@ export async function GET(request: Request) {
       sameSite: "lax",
       path: "/",
       maxAge: 7 * 24 * 60 * 60, // 7 days
+    });
+
+    // Dispatch idempotent welcome email non-blockingly so email issues never fail verification
+    after(async () => {
+      await sendWelcomeEmail({
+        to: user.email,
+        ownerName: user.name || "Partner",
+        userId: user.id,
+        appUrl,
+      }).catch(() => {});
     });
 
     return response;

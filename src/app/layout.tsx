@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans, Playfair_Display } from "next/font/google";
+import { Plus_Jakarta_Sans, Lora } from "next/font/google";
 import { Toaster } from "sonner";
 import { MarketingAnalyticsProvider } from "@/components/analytics/marketing-analytics-provider";
+import { PwaRuntimeBridge } from "@/components/pwa/pwa-manager";
 import { SmoothScroll } from "@/components/ui/smooth-scroll";
 import "./globals.css";
 
@@ -12,10 +13,11 @@ const plusJakartaSans = Plus_Jakarta_Sans({
   display: "swap",
 });
 
-const playfairDisplay = Playfair_Display({
+const lora = Lora({
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-playfair",
+  weight: ["400", "500", "600", "700"],
+  style: ["normal", "italic"],
+  variable: "--font-lora",
   display: "swap",
 });
 
@@ -48,10 +50,16 @@ export const metadata: Metadata = {
   formatDetection: {
     telephone: false,
   },
+  manifest: "/manifest.webmanifest",
   icons: {
-    icon: "/assets/favicon.png?v=2",
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
     shortcut: "/assets/favicon.png?v=2",
-    apple: "/assets/favicon.png?v=2",
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
   },
   openGraph: {
     title: "QR Menu & Table Ordering Software for Restaurants | Tablory",
@@ -87,10 +95,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${plusJakartaSans.variable} ${playfairDisplay.variable}`}
+      className={`${plusJakartaSans.variable} ${lora.variable}`}
     >
       <body className="min-h-screen bg-[#FAF8F5] text-[#18181B] antialiased">
         <MarketingAnalyticsProvider>
+          <PwaRuntimeBridge />
           <SmoothScroll />
           {children}
           <Toaster position="top-right" richColors closeButton />

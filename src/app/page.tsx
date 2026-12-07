@@ -58,6 +58,10 @@ const FAQ_ITEMS = [
     a: "Changes go live immediately on your digital menu — your printed table QR codes keep working without reprinting.",
   },
   {
+    q: "Can we use our own custom domain and remove Tablory branding?",
+    a: "Yes. White-label guest menus, custom QR standee templates, and custom domains (such as menu.yourrestaurant.com) are available on request for hotels, fine-dining venues, and multi-outlet brands.",
+  },
+  {
     q: "Can I get help setting up my restaurant?",
     a: "Yes. Reach out on the contact page or email tanujp09@gmail.com for assisted menu setup, QR printing guidance, and onboarding.",
   },

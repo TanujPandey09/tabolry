@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import {
@@ -8,6 +8,7 @@ import {
   requireRestaurantRole,
 } from "@/lib/tenant";
 import { activateSubscriptionFromPayment, verifyHmacSha256 } from "@/lib/billing";
+import { sendPurchaseReceiptEmail } from "@/lib/email";
 import { revalidateMenuCache } from "@/lib/menu-cache";
 
 const verifySchema = z.object({
@@ -144,6 +145,21 @@ export async function POST(request: Request) {
     });
 
     revalidateMenuCache(ctx.restaurant.slug);
+
+    if (!result.alreadyProcessed && ctx.user.email) {
+      after(async () => {
+        await sendPurchaseReceiptEmail({
+          to: ctx.user.email,
+          ownerName: ctx.user.name || "Partner",
+          restaurantName: ctx.restaurant.name,
+          planLabel: `${plan.name} (${noteBillingCycle === "YEARLY" ? "Yearly" : "Monthly"})`,
+          amountInr: expectedInr,
+          paymentReference: body.razorpay_payment_id,
+          billingSummary:
+            noteBillingCycle === "YEARLY" ? "12 months subscription" : "1 month subscription",
+        }).catch(() => {});
+      });
+    }
 
     return NextResponse.json({
       success: true,

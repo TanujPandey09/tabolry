@@ -17,7 +17,8 @@ export const BILLING_CONFIG = {
     tableRate: readNumber(process.env.NEXT_PUBLIC_PAYG_TABLE_RATE, 29),
     orderRate: readNumber(process.env.NEXT_PUBLIC_PAYG_ORDER_RATE, 1),
     minimumMonthly: readNumber(process.env.NEXT_PUBLIC_PAYG_MINIMUM, 99),
-    taxPercent: readNumber(process.env.NEXT_PUBLIC_BILLING_TAX_PERCENT, 18),
+    // Deferred GST: default 0% while separate GST collection is disabled
+    taxPercent: readNumber(process.env.NEXT_PUBLIC_BILLING_TAX_PERCENT, 0),
   },
   standard: {
     code: "STARTER",
@@ -83,13 +84,13 @@ export const PUBLIC_PRICING = {
     name: "Pay Per Use",
     priceLabel: `\u20B9${BILLING_CONFIG.payPerUse.minimumMonthly}`,
     priceSuffix: "minimum / month",
-    description: "Pay for active tables and completed orders, with a monthly minimum before tax.",
+    description: "Pay for active tables and completed orders, with a ₹99 monthly minimum.",
     features: [
       `\u20B9${BILLING_CONFIG.payPerUse.tableRate} per active table per month`,
       `\u20B9${BILLING_CONFIG.payPerUse.orderRate} per completed digital order`,
-      `\u20B9${BILLING_CONFIG.payPerUse.minimumMonthly} monthly minimum before tax`,
+      `\u20B9${BILLING_CONFIG.payPerUse.minimumMonthly} monthly minimum`,
       "Free digital menus, QR codes, and menu items",
-      "Monthly transparent invoices",
+      "Monthly transparent billing statements",
       "No fixed subscription",
     ],
     cta: "Start Free",

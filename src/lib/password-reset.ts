@@ -1,6 +1,7 @@
 import crypto from "crypto";
 
-const RESET_TTL_MS = 15 * 60 * 1000; // 15 minutes
+export const PASSWORD_RESET_EXPIRY_MINUTES = 15;
+const RESET_TTL_MS = PASSWORD_RESET_EXPIRY_MINUTES * 60 * 1000; // 15 minutes
 
 function getSecret(): string {
   const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;

@@ -1,6 +1,7 @@
 import crypto from "crypto";
 
-const VERIFY_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+export const EMAIL_VERIFICATION_EXPIRY_HOURS = 24;
+const VERIFY_TTL_MS = EMAIL_VERIFICATION_EXPIRY_HOURS * 60 * 60 * 1000; // 24 hours
 
 function getSecret(): string {
   const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;

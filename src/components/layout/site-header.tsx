@@ -64,13 +64,13 @@ export function SiteHeader() {
   return (
     <header
       className={[
-        "sticky top-0 z-50 border-b pt-[env(safe-area-inset-top)] transition-[background-color,border-color,box-shadow] duration-300",
+        "sticky top-0 z-50 border-b pt-[env(safe-area-inset-top)] transition-[background-color,border-color,box-shadow] duration-200",
         scrolled
-          ? "border-stone-200/90 bg-[#FAF8F5]/96 shadow-[0_1px_0_rgba(24,24,27,0.04)] backdrop-blur-md"
-          : "border-transparent bg-[#FAF8F5]/92 backdrop-blur-md",
+          ? "border-[#E7E2DD] bg-[#FAF8F5]/95 shadow-[0_1px_2px_rgba(24,24,27,0.04)] backdrop-blur-sm"
+          : "border-transparent bg-[#FAF8F5]/95 backdrop-blur-sm",
       ].join(" ")}
     >
-      <div className="mx-auto flex h-[64px] max-w-[1280px] items-center gap-2 px-3 sm:h-[72px] sm:gap-6 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-[62px] max-w-[1280px] items-center gap-3 px-4 sm:h-[68px] sm:gap-6 sm:px-6 lg:px-8">
         <Link href="/" aria-label="Tablory home" className="flex shrink-0 items-center">
           <TabloryLogo size="sm" className="sm:hidden" />
           <TabloryLogo className="hidden sm:inline-flex" />
@@ -85,28 +85,28 @@ export function SiteHeader() {
               key={link.hash}
               href={sectionHref(link.hash)}
               onClick={() => trackDemoNavigation(link.hash)}
-              className="whitespace-nowrap text-[16px] font-medium tracking-[-0.01em] text-stone-600 transition-colors duration-200 hover:text-stone-950"
+              className="whitespace-nowrap text-[14.5px] font-medium tracking-[-0.01em] text-[#57534E] transition-colors duration-150 hover:text-[#18181B]"
             >
               {link.label}
             </Link>
           ))}
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-5">
+        <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-4">
           <Link
             href="/login"
-            className="hidden text-[16px] font-medium text-stone-700 transition-colors duration-200 hover:text-stone-950 sm:inline-flex"
+            className="hidden text-[14.5px] font-medium text-[#44403C] transition-colors duration-150 hover:text-[#18181B] sm:inline-flex"
           >
             Sign in
           </Link>
           <Link
             href="/register"
             onClick={() => trackTrialNavigation("header_desktop")}
-            className="group inline-flex h-10 items-center gap-1.5 rounded-full bg-[#18181B] px-3.5 text-[13.5px] font-semibold text-white transition-colors duration-200 hover:bg-[#2a2a2f] sm:h-11 sm:gap-2 sm:px-5 sm:text-[15px]"
+            className="group inline-flex h-10 items-center gap-1.5 rounded-[var(--radius-control)] bg-[#18181B] px-3.5 text-[13.5px] font-semibold text-white transition-colors duration-150 hover:bg-[#2a2a2f] sm:h-10 sm:gap-2 sm:px-4.5 sm:text-[14px]"
           >
             <span className="sm:hidden">Start trial</span>
             <span className="hidden sm:inline">Start free trial</span>
-            <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5 sm:h-4 sm:w-4" />
+            <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 sm:h-4 sm:w-4" />
           </Link>
           <button
             type="button"
@@ -114,7 +114,7 @@ export function SiteHeader() {
             aria-expanded={mobileMenuOpen}
             aria-controls={navId}
             aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-stone-200 bg-white text-stone-700 transition-colors hover:bg-stone-50 sm:h-11 sm:w-11 lg:hidden"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-control)] border border-[var(--input-border)] bg-white text-stone-700 transition-colors hover:bg-stone-50 lg:hidden"
           >
             {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
@@ -145,7 +145,7 @@ export function SiteHeader() {
             <Link
               href="/login"
               onClick={() => setMobileMenuOpen(false)}
-              className="inline-flex h-12 items-center justify-center rounded-full border border-stone-300 bg-white text-sm font-semibold text-stone-900"
+              className="inline-flex h-12 items-center justify-center rounded-[var(--radius-control)] border border-[var(--input-border)] bg-white text-sm font-semibold text-stone-900"
             >
               Sign in
             </Link>
@@ -155,7 +155,7 @@ export function SiteHeader() {
                 trackTrialNavigation("header_mobile");
                 setMobileMenuOpen(false);
               }}
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#18181B] text-sm font-semibold text-white"
+              className="inline-flex h-12 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-[#18181B] text-sm font-semibold text-white"
             >
               Start 14-day free trial
               <ArrowRight className="h-4 w-4" />

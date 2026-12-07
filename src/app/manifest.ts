@@ -16,22 +16,45 @@ export default function manifest(): MetadataRoute.Manifest {
     categories: ["business", "food", "productivity"],
     icons: [
       {
-        src: "/assets/favicon.png",
+        src: "/icons/icon-192.png",
         sizes: "192x192",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/assets/favicon.png",
+        src: "/icons/icon-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/assets/favicon.png",
+        src: "/icons/icon-maskable-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",
+      },
+    ],
+    shortcuts: [
+      {
+        name: "Live Orders",
+        short_name: "Orders",
+        description: "Open live table orders and kitchen display",
+        url: "/dashboard/orders",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
+      },
+      {
+        name: "Menu Management",
+        short_name: "Menu",
+        description: "Edit dishes, prices, and availability",
+        url: "/dashboard/menu",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
+      },
+      {
+        name: "Tables & QR Codes",
+        short_name: "Tables",
+        description: "Manage dining tables and printable QR codes",
+        url: "/dashboard/tables",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
       },
     ],
   };

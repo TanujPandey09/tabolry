@@ -1,9 +1,10 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { requireAuth, handleApiError, ApiError } from "@/lib/tenant";
 import { changePasswordSchema } from "@/lib/validators";
 import { checkRateLimitDistributed } from "@/lib/rate-limit";
+import { sendPasswordChangedEmail } from "@/lib/email";
 
 export async function POST(request: Request) {
   try {
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
 
     const dbUser = await prisma.user.findUniqueOrThrow({
       where: { id: user.id },
-      select: { id: true, passwordHash: true },
+      select: { id: true, name: true, email: true, passwordHash: true },
     });
 
     const matches = await bcrypt.compare(data.currentPassword, dbUser.passwordHash);
@@ -31,6 +32,13 @@ export async function POST(request: Request) {
     await prisma.user.update({
       where: { id: user.id },
       data: { passwordHash: newHash },
+    });
+
+    after(async () => {
+      await sendPasswordChangedEmail({
+        to: dbUser.email,
+        ownerName: dbUser.name || "Partner",
+      }).catch(() => {});
     });
 
     return NextResponse.json({ success: true, message: "Password updated successfully." });

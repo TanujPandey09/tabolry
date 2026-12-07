@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import {
@@ -9,6 +9,7 @@ import {
 } from "@/lib/tenant";
 import { verifyHmacSha256 } from "@/lib/billing";
 import { markPayPerUseInvoicePaid } from "@/lib/pay-per-use-billing";
+import { sendPurchaseReceiptEmail } from "@/lib/email";
 import { revalidateMenuCache } from "@/lib/menu-cache";
 
 const verifySchema = z.object({
@@ -140,6 +141,20 @@ export async function POST(request: Request) {
     });
 
     revalidateMenuCache(ctx.restaurant.slug);
+
+    if (ctx.user.email) {
+      after(async () => {
+        await sendPurchaseReceiptEmail({
+          to: ctx.user.email,
+          ownerName: ctx.user.name || "Partner",
+          restaurantName: ctx.restaurant.name,
+          planLabel: `Pay Per Use Invoice #${updated.invoiceNumber}`,
+          amountInr: Number(updated.totalAmount),
+          paymentReference: body.razorpay_payment_id,
+          billingSummary: `Invoice ${updated.invoiceNumber}`,
+        }).catch(() => {});
+      });
+    }
 
     return NextResponse.json({
       success: true,

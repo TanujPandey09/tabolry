@@ -1,11 +1,10 @@
 "use client";
 
 import * as React from "react";
-import { Pencil, Loader2 } from "@/components/ui/icons";
+import { AlertTriangle, CheckCircle2, Loader2, Pencil } from "@/components/ui/icons";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -18,9 +17,39 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { PlansGridSkeleton, ErrorState } from "@/components/ui/states";
 import { formatCurrency } from "@/lib/utils";
-import { fetchCachedJson, getCachedData } from "@/lib/client-cache";
+
+interface CanonicalPricing {
+  currency: string;
+  trialDays: number;
+  graceDays: number;
+  gstDeferred: boolean;
+  taxPercent: number;
+  standard: {
+    code: string;
+    name: string;
+    monthlyPrice: number;
+    yearlyPrice: number;
+    includedTables: number;
+    includedCompletedOrders: number;
+  };
+  payPerUse: {
+    tableRate: number;
+    orderRate: number;
+    minimumMonthly: number;
+    taxPercent: number;
+    activeRestaurantsCount: number;
+  };
+}
 
 interface PlanItem {
   id: string;
@@ -33,47 +62,44 @@ interface PlanItem {
   trialDays: number;
   maxRestaurants: number;
   maxTables: number;
+  includedCompletedOrders: number;
   maxMenuItems: number;
   features: string[];
   isActive: boolean;
+  isLegacy: boolean;
+  activePayingCount: number;
   _count: { subscriptions: number };
 }
 
 export default function AdminPlansPage() {
-  const initialPlans = getCachedData<{ plans: PlanItem[] }>("/api/admin/plans")?.plans;
-  const [plans, setPlans] = React.useState<PlanItem[]>(
-    initialPlans
-      ? initialPlans.map((p) => ({
-          ...p,
-          features: Array.isArray(p.features) ? p.features : [],
-        }))
-      : []
-  );
-  const [loading, setLoading] = React.useState(!initialPlans);
+  const [canonical, setCanonical] = React.useState<CanonicalPricing | null>(null);
+  const [plans, setPlans] = React.useState<PlanItem[]>([]);
+  const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
   const [editing, setEditing] = React.useState<PlanItem | null>(null);
   const [saving, setSaving] = React.useState(false);
+  const [archivingId, setArchivingId] = React.useState<string | null>(null);
   const [form, setForm] = React.useState({
     name: "",
     description: "",
-    monthlyPrice: "0",
-    yearlyPrice: "0",
+    monthlyPrice: "499",
+    yearlyPrice: "4990",
     trialDays: "14",
-    maxTables: "15",
-    maxMenuItems: "150",
+    maxTables: "10",
     featuresText: "",
     isActive: true,
+    reason: "",
   });
 
   const load = React.useCallback(async () => {
-    const cached = getCachedData<{ plans: PlanItem[] }>("/api/admin/plans");
-    if (!cached) setLoading(true);
+    setLoading(true);
     setError(null);
     try {
-      const json = await fetchCachedJson<{ plans: PlanItem[] }>("/api/admin/plans", {
-        force: true,
-      });
+      const res = await fetch("/api/admin/plans", { cache: "no-store" });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to load pricing configuration");
+      setCanonical(json.canonicalPricing || null);
       setPlans(
         (json.plans || []).map((p: PlanItem) => ({
           ...p,
@@ -81,16 +107,14 @@ export default function AdminPlansPage() {
         }))
       );
     } catch (err) {
-      if (!cached) {
-        setError(err instanceof Error ? err.message : "Failed to load plans");
-      }
+      setError(err instanceof Error ? err.message : "Failed to load plans");
     } finally {
       setLoading(false);
     }
   }, []);
 
   React.useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   function openEdit(p: PlanItem) {
@@ -102,9 +126,9 @@ export default function AdminPlansPage() {
       yearlyPrice: String(p.yearlyPrice),
       trialDays: String(p.trialDays),
       maxTables: String(p.maxTables),
-      maxMenuItems: String(p.maxMenuItems),
       featuresText: p.features.join("\n"),
       isActive: p.isActive,
+      reason: "",
     });
   }
 
@@ -128,14 +152,14 @@ export default function AdminPlansPage() {
           yearlyPrice: Number(form.yearlyPrice),
           trialDays: Number(form.trialDays),
           maxTables: Number(form.maxTables),
-          maxMenuItems: Number(form.maxMenuItems),
           features,
           isActive: form.isActive,
+          reason: form.reason.trim() || undefined,
         }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Failed to update plan");
-      toast.success("Subscription plan updated");
+      toast.success("Plan configuration updated");
       setEditing(null);
       await load();
     } catch (err) {
@@ -145,86 +169,296 @@ export default function AdminPlansPage() {
     }
   }
 
+  async function handleArchiveLegacy(plan: PlanItem) {
+    setArchivingId(plan.id);
+    try {
+      const res = await fetch(`/api/admin/plans/${plan.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          isActive: false,
+          reason: `Archived legacy plan ${plan.code} from new subscription selection`,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Failed to archive legacy plan");
+      toast.success(`${plan.name} archived from new signups (historical records preserved)`);
+      await load();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to archive");
+    } finally {
+      setArchivingId(null);
+    }
+  }
+
   if (loading) return <PlansGridSkeleton />;
   if (error) return <ErrorState message={error} onRetry={load} />;
 
+  const activeCanonicalPlan = plans.find((p) => !p.isLegacy) ?? null;
+  const legacyPlans = plans.filter((p) => p.isLegacy);
+  const activeLegacyCount = legacyPlans.filter((p) => p.isActive).length;
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Subscription Plans
-        </h1>
-        <p className="text-sm text-slate-500">
-          Configure experimental INR launch pricing, trial duration, and table limits.
-        </p>
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-[#18181B]">
+            Plans &amp; Pricing
+          </h1>
+          <p className="mt-0.5 text-sm text-[#57534E]">
+            Single authoritative commercial pricing source (`BILLING_CONFIG`). Free trial is a
+            14-day subscription lifecycle state, not a separate plan.
+          </p>
+        </div>
+        {canonical && (
+          <Badge variant="outline" className="w-fit gap-1.5">
+            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+            {canonical.gstDeferred ? "GST Deferred (0%)" : `GST ${canonical.taxPercent}%`}
+          </Badge>
+        )}
       </div>
 
-      <div className="grid gap-5 md:grid-cols-3">
-        {plans.map((plan) => (
-          <Card key={plan.id} className="flex flex-col justify-between">
+      {/* Warning banner if any legacy plan is still marked active in DB */}
+      {activeLegacyCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-card)] border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+          <div className="flex items-center gap-2.5">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
+            <span>
+              <strong>{activeLegacyCount} legacy plan(s)</strong> (e.g. Free Trial / Growth) are
+              still marked active in PostgreSQL. Archive them below to remove them from new
+              subscription selection without affecting historical records.
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Canonical Commercial Models (Side-by-Side) */}
+      {canonical && (
+        <div className="grid gap-5 lg:grid-cols-2">
+          {/* 1. Standard Subscription */}
+          <Card className="flex flex-col justify-between">
             <CardHeader>
               <div className="flex items-center justify-between gap-2">
-                <CardTitle>{plan.name}</CardTitle>
-                <Badge variant={plan.isActive ? "success" : "secondary"}>
-                  {plan.isActive ? "Active" : "Hidden"}
-                </Badge>
+                <CardTitle>{canonical.standard.name} Subscription</CardTitle>
+                <Badge variant="success">Canonical Active</Badge>
               </div>
-              <CardDescription className="font-mono text-xs">{plan.code}</CardDescription>
-              <div className="pt-2 space-y-0.5">
-                <p className="text-2xl font-bold text-slate-900">
-                  {formatCurrency(plan.monthlyPrice, plan.currency)}
-                  <span className="text-xs font-normal text-slate-500"> /month</span>
+              <CardDescription>
+                Predictable subscription synced across landing page, checkout, and Razorpay verify.
+              </CardDescription>
+              <div className="pt-2 flex flex-wrap items-baseline gap-4">
+                <p className="text-2xl font-bold text-[#18181B] tabular-nums">
+                  {formatCurrency(canonical.standard.monthlyPrice, canonical.currency)}
+                  <span className="text-xs font-medium text-[#78716C]"> /month</span>
                 </p>
-                <p className="text-xs text-slate-500">
-                  Yearly: {formatCurrency(plan.yearlyPrice, plan.currency)} /year
+                <p className="text-sm font-semibold text-[#57534E] tabular-nums">
+                  {formatCurrency(canonical.standard.yearlyPrice, canonical.currency)} /year
                 </p>
               </div>
             </CardHeader>
-
             <CardContent className="space-y-4">
-              <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 text-xs text-slate-600 space-y-1">
-                <div>Trial Days: {plan.trialDays}</div>
-                <div>Max Tables: {plan.maxTables}</div>
-                <div>Max Menu Items: {plan.maxMenuItems}</div>
-                <div>Subscribed Restaurants: {plan._count.subscriptions}</div>
+              <div className="grid grid-cols-2 gap-2.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[#FAF8F5] p-3 text-xs">
+                <div>
+                  <span className="text-[#78716C]">Included Active Tables</span>
+                  <p className="mt-0.5 font-semibold text-[#18181B] tabular-nums">
+                    {canonical.standard.includedTables} tables
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[#78716C]">Included Completed Orders</span>
+                  <p className="mt-0.5 font-semibold text-[#18181B] tabular-nums">
+                    {canonical.standard.includedCompletedOrders} / month
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[#78716C]">Trial Lifecycle</span>
+                  <p className="mt-0.5 font-semibold text-[#18181B] tabular-nums">
+                    {canonical.trialDays} days (+{canonical.graceDays}d grace)
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[#78716C]">Paying Subscriptions</span>
+                  <p className="mt-0.5 font-semibold text-[#18181B] tabular-nums">
+                    {activeCanonicalPlan?.activePayingCount ?? 0} active ({activeCanonicalPlan?._count.subscriptions ?? 0} total)
+                  </p>
+                </div>
               </div>
 
-              <Button variant="outline" size="sm" className="w-full" onClick={() => openEdit(plan)}>
-                <Pencil className="h-3.5 w-3.5" />
-                Configure Plan
-              </Button>
+              {activeCanonicalPlan && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="w-full"
+                  onClick={() => openEdit(activeCanonicalPlan)}
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Edit Standard Plan Record
+                </Button>
+              )}
             </CardContent>
           </Card>
-        ))}
-      </div>
 
-      <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
+          {/* 2. Pay Per Use Model */}
+          <Card className="flex flex-col justify-between">
+            <CardHeader>
+              <div className="flex items-center justify-between gap-2">
+                <CardTitle>Pay Per Use</CardTitle>
+                <Badge variant="success">Canonical Active</Badge>
+              </div>
+              <CardDescription>
+                Metered monthly usage billing with server-side idempotent usage events.
+              </CardDescription>
+              <div className="pt-2 flex flex-wrap items-baseline gap-3">
+                <p className="text-2xl font-bold text-[#18181B] tabular-nums">
+                  {formatCurrency(canonical.payPerUse.tableRate, canonical.currency)}
+                  <span className="text-xs font-medium text-[#78716C]"> /active table/mo</span>
+                </p>
+                <p className="text-sm font-semibold text-[#57534E] tabular-nums">
+                  + {formatCurrency(canonical.payPerUse.orderRate, canonical.currency)} /completed order
+                </p>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-2.5 rounded-[var(--radius-control)] border border-[var(--border)] bg-[#FAF8F5] p-3 text-xs">
+                <div>
+                  <span className="text-[#78716C]">Monthly Minimum</span>
+                  <p className="mt-0.5 font-semibold text-[#18181B] tabular-nums">
+                    {formatCurrency(canonical.payPerUse.minimumMonthly, canonical.currency)}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[#78716C]">Menus, Items &amp; QRs</span>
+                  <p className="mt-0.5 font-semibold text-[#18181B]">Unlimited &amp; Free</p>
+                </div>
+                <div>
+                  <span className="text-[#78716C]">Tax / GST</span>
+                  <p className="mt-0.5 font-semibold text-[#18181B]">
+                    {canonical.gstDeferred ? "Deferred (0%)" : `${canonical.taxPercent}%`}
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[#78716C]">Restaurants on Pay Per Use</span>
+                  <p className="mt-0.5 font-semibold text-[#18181B] tabular-nums">
+                    {canonical.payPerUse.activeRestaurantsCount}
+                  </p>
+                </div>
+              </div>
+              <p className="text-xs text-[#78716C]">
+                Configured via environment-backed `BILLING_CONFIG` constants to prevent accidental
+                mid-cycle pricing drift.
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
+      {/* Legacy / Historical Plans Table */}
+      {legacyPlans.length > 0 && (
+        <Card className="overflow-hidden">
+          <CardHeader>
+            <CardTitle>Legacy &amp; Historical Plans</CardTitle>
+            <CardDescription>
+              Obsolete plans retained strictly so historical subscriptions and payment records remain
+              intact. Archive them to exclude from new signups.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-0 overflow-x-auto">
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-[#FAF8F5]">
+                  <TableHead>Legacy Plan</TableHead>
+                  <TableHead>Code</TableHead>
+                  <TableHead className="text-right">Historical Price</TableHead>
+                  <TableHead className="text-right">Linked Subscriptions</TableHead>
+                  <TableHead>Selection Status</TableHead>
+                  <TableHead className="text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {legacyPlans.map((p) => (
+                  <TableRow key={p.id}>
+                    <TableCell className="font-semibold text-[#18181B]">{p.name}</TableCell>
+                    <TableCell className="font-mono text-xs text-[#78716C]">{p.code}</TableCell>
+                    <TableCell className="text-right text-xs tabular-nums">
+                      {formatCurrency(p.monthlyPrice, p.currency)}/mo ·{" "}
+                      {formatCurrency(p.yearlyPrice, p.currency)}/yr
+                    </TableCell>
+                    <TableCell className="text-right text-xs font-semibold tabular-nums">
+                      {p._count.subscriptions} ({p.activePayingCount} paying)
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={p.isActive ? "warning" : "secondary"}>
+                        {p.isActive ? "Visible (Archive Recommended)" : "Archived (Historical Only)"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {p.isActive ? (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={archivingId === p.id}
+                          onClick={() => handleArchiveLegacy(p)}
+                        >
+                          {archivingId === p.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                          Archive Legacy Plan
+                        </Button>
+                      ) : (
+                        <span className="text-xs text-[#78716C]">Preserved</span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Configure Plan Modal with Impact Preview */}
+      <Dialog open={Boolean(editing)} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="max-w-lg">
           {editing && (
             <>
               <DialogHeader>
                 <DialogTitle>Configure {editing.name}</DialogTitle>
-                <DialogDescription>Code: {editing.code}</DialogDescription>
+                <DialogDescription>
+                  Code: {editing.code} · Historical invoices are never retroactively modified.
+                </DialogDescription>
               </DialogHeader>
               <form onSubmit={handleSave} className="space-y-4">
-                <div className="space-y-1.5">
-                  <Label>Plan Name</Label>
-                  <Input
-                    required
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  />
+                {/* Impact Preview */}
+                <div className="rounded-[var(--radius-control)] border border-[var(--border)] bg-[#FAF8F5] p-3 text-xs text-[#57534E]">
+                  <p className="font-semibold text-[#18181B]">Impact Preview</p>
+                  <p className="mt-1">
+                    Linked subscriptions: <strong>{editing._count.subscriptions}</strong> (
+                    <strong>{editing.activePayingCount}</strong> active paying). Changes apply to
+                    new checkouts and future renewals only; past receipts and invoices remain
+                    immutable.
+                  </p>
                 </div>
-                <div className="space-y-1.5">
-                  <Label>Description</Label>
-                  <Input
-                    value={form.description}
-                    onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  />
-                </div>
+
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label>Monthly Price (INR)</Label>
+                    <Label>Plan Name</Label>
+                    <Input
+                      required
+                      value={form.name}
+                      onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>Included Active Tables</Label>
+                    <Input
+                      type="number"
+                      min="1"
+                      value={form.maxTables}
+                      onChange={(e) => setForm({ ...form, maxTables: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <div className="space-y-1.5">
+                    <Label>Monthly (INR)</Label>
                     <Input
                       type="number"
                       min="0"
@@ -234,7 +468,7 @@ export default function AdminPlansPage() {
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label>Yearly Price (INR)</Label>
+                    <Label>Yearly (INR)</Label>
                     <Input
                       type="number"
                       min="0"
@@ -243,8 +477,6 @@ export default function AdminPlansPage() {
                       onChange={(e) => setForm({ ...form, yearlyPrice: e.target.value })}
                     />
                   </div>
-                </div>
-                <div className="grid gap-3 sm:grid-cols-3">
                   <div className="space-y-1.5">
                     <Label>Trial Days</Label>
                     <Input
@@ -254,45 +486,32 @@ export default function AdminPlansPage() {
                       onChange={(e) => setForm({ ...form, trialDays: e.target.value })}
                     />
                   </div>
-                  <div className="space-y-1.5">
-                    <Label>Max Tables</Label>
-                    <Input
-                      type="number"
-                      min="1"
-                      value={form.maxTables}
-                      onChange={(e) => setForm({ ...form, maxTables: e.target.value })}
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>Max Items</Label>
-                    <Input
-                      type="number"
-                      min="1"
-                      value={form.maxMenuItems}
-                      onChange={(e) => setForm({ ...form, maxMenuItems: e.target.value })}
-                    />
-                  </div>
                 </div>
+
                 <div className="space-y-1.5">
-                  <Label>Features (one per line)</Label>
-                  <Textarea
-                    rows={4}
-                    value={form.featuresText}
-                    onChange={(e) => setForm({ ...form, featuresText: e.target.value })}
+                  <Label>Change Reason (logged to server audit)</Label>
+                  <Input
+                    placeholder="e.g. Synced database row with approved ₹499/₹4,990 pricing"
+                    value={form.reason}
+                    onChange={(e) => setForm({ ...form, reason: e.target.value })}
                   />
                 </div>
-                <div className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2">
-                  <span className="text-sm font-medium text-slate-800">Plan visible to users</span>
+
+                <div className="flex items-center justify-between rounded-[var(--radius-control)] border border-[var(--border)] px-3 py-2">
+                  <span className="text-xs font-medium text-[#18181B]">
+                    Available for new subscriptions
+                  </span>
                   <Switch
                     checked={form.isActive}
-                    onCheckedChange={(checked) => setForm({ ...form, isActive: checked })}
+                    onCheckedChange={(v) => setForm({ ...form, isActive: v })}
                   />
                 </div>
+
                 <DialogFooter>
                   <Button type="button" variant="outline" onClick={() => setEditing(null)}>
                     Cancel
                   </Button>
-                  <Button type="submit" disabled={saving}>
+                  <Button type="submit" variant="brand" disabled={saving}>
                     {saving && <Loader2 className="h-4 w-4 animate-spin" />}
                     Save Plan
                   </Button>

@@ -31,7 +31,14 @@ Desktop.ini
 /test-results/
 /.visual-qa/
 
-# local audit scratch
+# internal architecture/phase/audit docs & local scratch (kept locally in docs/)
+/docs/
+/tmp/
+/scratch/
+/*.png
+/*.jpg
+/*.jpeg
+/*.webp
 TABLORY_PRODUCT_AUDIT.md
 
 # debug

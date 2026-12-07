@@ -11,12 +11,12 @@ interface AuthBrandLoaderProps {
 }
 
 /**
- * Modern branded authentication & session transition loader (non-skeleton).
+ * Calm hospitality concierge transition loader (no spinning wheel or neon glow).
  * Used on /login, /register, /forgot-password, /reset-password, /onboarding, and sign-out.
  */
 export function AuthBrandLoader({
-  title = "Preparing your workspace",
-  description = "Securing your Tablory session...",
+  title = "Opening your dining floor",
+  description = "Syncing tables, menu, and live service...",
   compact = false,
   className,
 }: AuthBrandLoaderProps) {
@@ -26,57 +26,39 @@ export function AuthBrandLoader({
       aria-live="polite"
       className={cn(
         "relative flex flex-col items-center justify-center px-4",
-        compact ? "py-14" : "min-h-[100dvh] bg-[#FAF8F5]",
+        compact ? "py-10" : "min-h-[100dvh] bg-[#FAF8F5]",
         className
       )}
     >
-      {/* Soft brand radial ambient glow */}
-      {!compact && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-80 w-80 rounded-full bg-gradient-to-tr from-[#E15A2B]/14 via-amber-400/10 to-transparent blur-3xl"
-        />
-      )}
-
-      <div className="relative z-10 flex w-full max-w-[330px] flex-col items-center rounded-3xl border border-stone-200/85 bg-white/95 px-8 py-9 text-center shadow-xl shadow-stone-900/[0.04] backdrop-blur-xl">
-        {/* Precision Dual-Ring Orbital Emblem */}
-        <div className="relative flex h-18 w-18 items-center justify-center">
-          {/* Outer subtle track */}
-          <div className="absolute inset-0 rounded-full border-2 border-stone-100" />
-          {/* Smooth brand sweeping arc */}
-          <div
-            className="absolute inset-0 rounded-full border-2 border-transparent border-t-[#E15A2B] border-r-amber-500/70 animate-spin"
-            style={{ animationDuration: "1.05s" }}
+      <div className="relative z-10 flex w-full max-w-[360px] flex-col items-center overflow-hidden rounded-[var(--radius-card)] border border-[#E7E2DD] bg-white px-8 py-9 text-center shadow-[0_12px_36px_-16px_rgba(24,24,27,0.14)]">
+        {/* Clean Framed Tablory Emblem */}
+        <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-[8px] border border-[#E7E2DD] bg-[#FAF8F5] shadow-[0_1px_2px_rgba(24,24,27,0.04)]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/assets/favicon.png"
+            alt="Tablory"
+            className="h-full w-full object-cover scale-105"
           />
-          {/* Inner breathing halo */}
-          <div className="absolute inset-2 rounded-full bg-gradient-to-tr from-[#E15A2B]/10 to-amber-500/10 animate-pulse" />
-          {/* Tablory app mark */}
-          <div className="relative flex h-11 w-11 items-center justify-center overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-stone-200/80">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/assets/favicon.png"
-              alt="Tablory"
-              className="h-full w-full object-cover scale-110"
-            />
-          </div>
         </div>
 
-        {/* Brand Wordmark */}
-        <p className="mt-4 text-sm font-extrabold tracking-tight text-stone-950">
-          Tabl<span className="text-[#E15A2B]">ory</span>
+        {/* Subtle Brand Eyebrow */}
+        <p className="mt-4 text-[10.5px] font-bold uppercase tracking-[0.2em] text-[#78716C]">
+          Tablory Hospitality
         </p>
 
-        {/* Live Action Copy */}
-        <h2 className="mt-2 text-base font-bold tracking-tight text-stone-900">
+        {/* Refined Lora Serif Hospitality Headline */}
+        <h2 className="mt-2 font-serif text-[21px] font-medium leading-snug tracking-[-0.01em] text-[#18181B]">
           {title}
         </h2>
-        <p className="mt-1 text-xs leading-relaxed text-stone-500">
+
+        {/* Calm Supporting Micro-Copy */}
+        <p className="mt-1.5 max-w-[260px] text-[13px] leading-relaxed text-[#57534E]">
           {description}
         </p>
 
-        {/* Precision Indeterminate Progress Rail */}
-        <div className="mt-6 h-1 w-full overflow-hidden rounded-full bg-stone-100">
-          <div className="auth-progress-bar h-full w-1/2 rounded-full bg-gradient-to-r from-[#E15A2B] via-[#F59E0B] to-[#E15A2B]" />
+        {/* Single Weighted Hairline Progress Rail */}
+        <div className="mt-7 h-[2px] w-full overflow-hidden rounded-full bg-[#EFEAE4]">
+          <div className="auth-progress-bar h-full w-2/5 rounded-full bg-[#E15A2B]" />
         </div>
       </div>
     </div>
@@ -90,8 +72,8 @@ interface AuthTransitionOverlayProps {
 }
 
 /**
- * Full-screen frosted glass overlay shown during active Sign-In, Sign-Up,
- * Password Reset, and Sign-Out transitions.
+ * Full-screen warm alabaster foyer overlay shown only during real
+ * Sign-In, Sign-Up, Password Reset, and Sign-Out transitions.
  */
 export function AuthTransitionOverlay({
   open,
@@ -101,7 +83,7 @@ export function AuthTransitionOverlay({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#FAF8F5]/85 backdrop-blur-md animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-[#FAF8F5]/92 backdrop-blur-sm animate-in fade-in duration-150">
       <AuthBrandLoader
         title={title}
         description={description}

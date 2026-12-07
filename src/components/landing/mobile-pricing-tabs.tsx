@@ -91,7 +91,7 @@ export function MobileFaqAccordion({
 
   return (
     <div>
-      <div className="divide-y divide-stone-200 border-y border-stone-200">
+      <div className="divide-y divide-[#E7E2DD] border-y border-[#E7E2DD]">
         {items.map((item, idx) => (
           <details
             key={item.q}
@@ -116,7 +116,7 @@ export function MobileFaqAccordion({
           <button
             type="button"
             onClick={() => setShowAllMobile((v) => !v)}
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-stone-300 bg-white px-5 text-sm font-semibold text-[#18181B] active:bg-stone-50 cursor-pointer"
+            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-[var(--radius-control)] border border-[var(--input-border)] bg-white px-5 text-sm font-semibold text-[#18181B] transition-colors hover:bg-stone-50 cursor-pointer"
           >
             <span>
               {showAllMobile
