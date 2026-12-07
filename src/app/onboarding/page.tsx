@@ -546,7 +546,16 @@ export default function OnboardingPage() {
 
         {/* STEP 1 — RESTAURANT ESSENTIALS */}
         {step === 1 && (
-          <Card className="mx-auto max-w-2xl">
+          <div className="mx-auto max-w-2xl space-y-4">
+            <div className="rounded-[var(--radius-card)] border border-[#E7E2DD] bg-white px-4 py-3.5 text-xs leading-5 text-[#57534E]">
+              <p className="font-semibold text-[#18181B]">
+                Welcome to Tablory — go live in 5 quick steps (~3 minutes)
+              </p>
+              <p className="mt-1">
+                1. Add restaurant details → 2. Upload your menu photo/PDF or add dishes → 3. Pick a template → 4. Generate table QR codes → 5. Publish! You can save &amp; resume anytime.
+              </p>
+            </div>
+            <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-xl">
                 <Store className="h-5 w-5 text-[#E15A2B]" />
@@ -647,6 +656,7 @@ export default function OnboardingPage() {
               </form>
             </CardContent>
           </Card>
+          </div>
         )}
 
         {/* STEP 2 — BUILD YOUR MENU (Import Existing Menu OR Add Manually with Inline Categories) */}

@@ -17,6 +17,7 @@ import {
   Palette,
   PanelLeft,
   BarChart3,
+  BookOpen,
   Settings,
   ShieldCheck,
   Building2,
@@ -43,6 +44,7 @@ import {
 import { invalidateCache } from "@/lib/client-cache";
 import { AuthTransitionOverlay } from "@/components/ui/auth-loader";
 import { SidebarTooltip } from "@/components/ui/sidebar-tooltip";
+import { DashboardTour, triggerDashboardTour } from "@/components/onboarding/dashboard-tour";
 import {
   PwaInstallBanner,
   PwaInstallButton,
@@ -58,6 +60,7 @@ const ICONS = {
   Palette,
   PanelLeft,
   BarChart3,
+  BookOpen,
   Settings,
   ShieldCheck,
   Building2,
@@ -459,6 +462,7 @@ export function DashboardShell({
                     >
                       <Link
                         href={item.href}
+                        data-tour-href={item.href}
                         aria-label={sidebarCollapsed ? item.label : undefined}
                         className={cn(
                           "group relative flex items-center rounded-[var(--radius-control)] text-sm font-medium transition-colors cursor-pointer",
@@ -540,6 +544,29 @@ export function DashboardShell({
             </Button>
           ))}
 
+        {enableNotifications &&
+          (sidebarCollapsed ? (
+            <SidebarTooltip enabled label="Quick Product Tour">
+              <button
+                type="button"
+                aria-label="Quick Product Tour"
+                onClick={triggerDashboardTour}
+                className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] text-[#57534E] transition-colors hover:bg-white hover:text-[#C94A1E] cursor-pointer"
+              >
+                <BookOpen className="h-4 w-4" />
+              </button>
+            </SidebarTooltip>
+          ) : (
+            <button
+              type="button"
+              onClick={triggerDashboardTour}
+              className="flex h-8 w-full items-center justify-between rounded-lg px-2 text-xs font-medium text-[#57534E] transition-colors hover:bg-white hover:text-[#C94A1E] cursor-pointer"
+            >
+              <span>Quick Product Tour</span>
+              <span className="text-[10px] font-semibold text-[#C94A1E]">5 steps</span>
+            </button>
+          ))}
+
         {sidebarCollapsed ? (
           <SidebarTooltip enabled label="Help & Support">
             <Link
@@ -614,6 +641,8 @@ export function DashboardShell({
         title="Signing you out"
         description="Securing and clearing your session..."
       />
+
+      <DashboardTour enabled={enableNotifications} />
 
       <div className="min-h-[100dvh] bg-[#FAF8F5] lg:flex">
         {/* Desktop Sidebar */}
