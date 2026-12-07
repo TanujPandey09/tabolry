@@ -63,6 +63,7 @@ import {
   Shield as PhShield,
   ShieldCheck as PhShieldCheck,
   ShoppingBag as PhShoppingBag,
+  SidebarSimple as PhSidebarSimple,
   SignOut as PhSignOut,
   SlidersHorizontal as PhSlidersHorizontal,
   Sparkle as PhSparkle,
@@ -171,6 +172,7 @@ export const Menu = withWeight(PhList, "regular");
 export const Minus = withWeight(PhMinus, "regular");
 export const MoreVertical = withWeight(PhDotsThreeVertical, "regular");
 export const Navigation = withWeight(PhNavigationArrow, "regular");
+export const PanelLeft = withWeight(PhSidebarSimple, "regular");
 export const Pencil = withWeight(PhPencilSimple, "regular");
 export const Plus = withWeight(PhPlus, "regular");
 export const RefreshCw = withWeight(PhArrowsClockwise, "regular");

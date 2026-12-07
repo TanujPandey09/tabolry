@@ -15,6 +15,7 @@ import {
   UtensilsCrossed,
   Table2,
   Palette,
+  PanelLeft,
   BarChart3,
   Settings,
   ShieldCheck,
@@ -41,6 +42,7 @@ import {
 } from "@/components/layout/restaurant-context";
 import { invalidateCache } from "@/lib/client-cache";
 import { AuthTransitionOverlay } from "@/components/ui/auth-loader";
+import { SidebarTooltip } from "@/components/ui/sidebar-tooltip";
 import {
   PwaInstallBanner,
   PwaInstallButton,
@@ -54,6 +56,7 @@ const ICONS = {
   UtensilsCrossed,
   Table2,
   Palette,
+  PanelLeft,
   BarChart3,
   Settings,
   ShieldCheck,
@@ -108,6 +111,43 @@ export function DashboardShell({
   const [mobileSheetOpen, setMobileSheetOpen] = React.useState(false);
   const [signingOut, setSigningOut] = React.useState(false);
   const [collapsedGroups, setCollapsedGroups] = React.useState<Set<string>>(new Set());
+  const [sidebarCollapsed, setSidebarCollapsed] = React.useState(false);
+
+  React.useEffect(() => {
+    try {
+      if (localStorage.getItem("tablory_sidebar_collapsed") === "1") {
+        setSidebarCollapsed(true);
+      }
+    } catch {
+      // ignore storage access errors
+    }
+  }, []);
+
+  const toggleSidebarCollapsed = React.useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("tablory_sidebar_collapsed", next ? "1" : "0");
+      } catch {
+        // ignore storage access errors
+      }
+      return next;
+    });
+  }, []);
+
+  React.useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "b") {
+        const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
+        if (tag === "input" || tag === "textarea" || tag === "select") return;
+        if ((e.target as HTMLElement | null)?.isContentEditable) return;
+        e.preventDefault();
+        toggleSidebarCollapsed();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [toggleSidebarCollapsed]);
 
   const toggleGroup = React.useCallback((groupName: string) => {
     setCollapsedGroups((prev) => {
@@ -296,38 +336,72 @@ export function DashboardShell({
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-white">
-      {/* Top Brand Header */}
-      <div className="flex h-[64px] items-center justify-between border-b border-[#E7E2DD] px-4">
-        <Link
-          href={navItems[0]?.href || "/"}
-          title={brandTitle}
-          className="flex min-w-0 items-center gap-3"
+      {/* Top Brand Header — Adaptive Full Logo vs Centered Icon Mark */}
+      <div
+        className={cn(
+          "flex h-[64px] shrink-0 items-center border-b border-[#E7E2DD]",
+          sidebarCollapsed ? "justify-center px-2" : "justify-between gap-2 px-4"
+        )}
+      >
+        <SidebarTooltip
+          enabled={sidebarCollapsed}
+          label={brandTitle}
+          secondary={brandBadge}
         >
-          {brandLogoUrl ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src={brandLogoUrl}
-              alt={brandTitle}
-              className="h-9 w-9 shrink-0 rounded-lg border border-[#E7E2DD] object-cover"
-            />
-          ) : (
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E15A2B] text-sm font-bold text-white">
-              {initialChar}
-            </div>
-          )}
-          <div className="min-w-0">
-            <p className="truncate text-sm font-semibold leading-tight text-[#18181B]">
-              {brandTitle}
-            </p>
-            <p className="mt-0.5 truncate text-xs text-[#78716C]">
-              {brandBadge || "Restaurant"}
-            </p>
-          </div>
-        </Link>
+          <Link
+            href={navItems[0]?.href || "/"}
+            title={brandTitle}
+            className={cn(
+              "flex min-w-0 items-center",
+              sidebarCollapsed ? "justify-center" : "gap-3"
+            )}
+          >
+            {brandLogoUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={brandLogoUrl}
+                alt={brandTitle}
+                className="h-9 w-9 shrink-0 rounded-lg border border-[#E7E2DD] object-cover"
+              />
+            ) : (
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E15A2B] text-sm font-bold text-white shadow-[0_1px_2px_rgba(225,90,43,0.3)]">
+                {initialChar}
+              </div>
+            )}
+            {!sidebarCollapsed && (
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold leading-tight text-[#18181B]">
+                  {brandTitle}
+                </p>
+                <p className="mt-0.5 truncate text-xs text-[#78716C]">
+                  {brandBadge || "Restaurant"}
+                </p>
+              </div>
+            )}
+          </Link>
+        </SidebarTooltip>
+
+        {!sidebarCollapsed && (
+          <button
+            type="button"
+            onClick={toggleSidebarCollapsed}
+            title="Collapse sidebar (Ctrl+B)"
+            aria-label="Collapse sidebar"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] text-[#78716C] transition-colors hover:bg-[#FAF8F5] hover:text-[#18181B] cursor-pointer"
+          >
+            <PanelLeft className="h-[18px] w-[18px]" />
+          </button>
+        )}
       </div>
 
       {/* Grouped Navigation Links */}
-      <nav aria-label="Workspace navigation" className="flex-1 space-y-5 overflow-y-auto px-3 py-4">
+      <nav
+        aria-label="Workspace navigation"
+        className={cn(
+          "flex-1 overflow-y-auto py-4",
+          sidebarCollapsed ? "space-y-2 px-2" : "space-y-5 px-3"
+        )}
+      >
         {Array.from(
           navItems.reduce((acc, item) => {
             const key = item.group || "Workspace";
@@ -336,24 +410,35 @@ export function DashboardShell({
             acc.set(key, list);
             return acc;
           }, new Map<string, NavItem[]>())
-        ).map(([groupName, groupItems]) => {
-          const isCollapsed = collapsedGroups.has(groupName);
+        ).map(([groupName, groupItems], groupIdx) => {
+          const isCollapsed = !sidebarCollapsed && collapsedGroups.has(groupName);
           return (
             <div key={groupName} className="space-y-1">
-              <button
-                type="button"
-                onClick={() => toggleGroup(groupName)}
-                aria-expanded={!isCollapsed}
-                className="flex w-full items-center justify-between rounded-[var(--radius-control)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#78716C] hover:text-[#18181B] cursor-pointer"
-              >
-                <span>{groupName}</span>
-                <ChevronDown
-                  className={cn(
-                    "h-3.5 w-3.5 transition-transform duration-150",
-                    isCollapsed && "-rotate-90"
-                  )}
-                />
-              </button>
+              {sidebarCollapsed ? (
+                groupIdx > 0 ? (
+                  <div
+                    role="separator"
+                    aria-hidden="true"
+                    className="mx-2 my-2 h-px bg-[#E7E2DD]"
+                  />
+                ) : null
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => toggleGroup(groupName)}
+                  aria-expanded={!isCollapsed}
+                  className="flex w-full items-center justify-between rounded-[var(--radius-control)] px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#78716C] hover:text-[#18181B] cursor-pointer"
+                >
+                  <span>{groupName}</span>
+                  <ChevronDown
+                    className={cn(
+                      "h-3.5 w-3.5 transition-transform duration-150",
+                      isCollapsed && "-rotate-90"
+                    )}
+                  />
+                </button>
+              )}
+
               {!isCollapsed &&
                 groupItems.map((item) => {
                   const Icon = ICONS[item.icon] ?? LayoutDashboard;
@@ -363,36 +448,58 @@ export function DashboardShell({
                       : pathname.startsWith(item.href);
 
                   const isOrders = item.href === "/dashboard/orders";
+                  const showOrdersBadge = isOrders && orderingEnabled && liveOrdersCount > 0;
 
                   return (
-                    <Link
+                    <SidebarTooltip
                       key={item.href}
-                      href={item.href}
-                      className={cn(
-                        "group relative flex h-10 items-center justify-between rounded-[var(--radius-control)] px-3 text-sm font-medium transition-colors cursor-pointer",
-                        isActive
-                          ? "bg-[#FDF0E9] font-semibold text-[#C94A1E]"
-                          : "text-[#57534E] hover:bg-[#FAF8F5] hover:text-[#18181B]"
-                      )}
+                      enabled={sidebarCollapsed}
+                      label={item.label}
+                      secondary={showOrdersBadge ? String(liveOrdersCount) : undefined}
                     >
-                      <div className="flex min-w-0 items-center gap-3">
-                        <Icon
+                      <Link
+                        href={item.href}
+                        aria-label={sidebarCollapsed ? item.label : undefined}
+                        className={cn(
+                          "group relative flex items-center rounded-[var(--radius-control)] text-sm font-medium transition-colors cursor-pointer",
+                          sidebarCollapsed
+                            ? "h-10 w-10 justify-center"
+                            : "h-10 w-full justify-between px-3",
+                          isActive
+                            ? "bg-[#FDF0E9] font-semibold text-[#C94A1E]"
+                            : "text-[#57534E] hover:bg-[#FAF8F5] hover:text-[#18181B]"
+                        )}
+                      >
+                        <div
                           className={cn(
-                            "h-5 w-5 shrink-0 transition-colors",
-                            isActive
-                              ? "text-[#E15A2B]"
-                              : "text-[#78716C] group-hover:text-[#18181B]"
+                            "flex min-w-0 items-center",
+                            sidebarCollapsed ? "justify-center" : "gap-3"
                           )}
-                        />
-                        <span className="truncate">{item.label}</span>
-                      </div>
+                        >
+                          <Icon
+                            className={cn(
+                              "h-5 w-5 shrink-0 transition-colors",
+                              isActive
+                                ? "text-[#E15A2B]"
+                                : "text-[#78716C] group-hover:text-[#18181B]"
+                            )}
+                          />
+                          {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                        </div>
 
-                      {isOrders && orderingEnabled && liveOrdersCount > 0 && (
-                        <span className="inline-flex items-center rounded-full bg-[#E15A2B] px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
-                          {liveOrdersCount}
-                        </span>
-                      )}
-                    </Link>
+                        {showOrdersBadge &&
+                          (sidebarCollapsed ? (
+                            <span
+                              aria-hidden="true"
+                              className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-[#E15A2B] ring-2 ring-white"
+                            />
+                          ) : (
+                            <span className="inline-flex items-center rounded-full bg-[#E15A2B] px-2 py-0.5 text-[11px] font-bold text-white tabular-nums">
+                              {liveOrdersCount}
+                            </span>
+                          ))}
+                      </Link>
+                    </SidebarTooltip>
                   );
                 })}
             </div>
@@ -401,51 +508,101 @@ export function DashboardShell({
       </nav>
 
       {/* Bottom Footer Section */}
-      <div className="space-y-2.5 border-t border-[#E7E2DD] bg-[#FAF8F5]/70 p-3.5">
-        {publicMenuUrl && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-9 w-full justify-between border-[#E7E2DD] bg-white text-xs font-semibold text-[#18181B] hover:border-stone-300 hover:bg-[#FAF8F5] hover:text-[#C94A1E]"
-            asChild
-          >
-            <Link href={publicMenuUrl} target="_blank">
-              <span>Open Guest Menu</span>
-              <ExternalLink className="h-3.5 w-3.5 text-[#78716C]" />
+      <div
+        className={cn(
+          "border-t border-[#E7E2DD] bg-[#FAF8F5]/70",
+          sidebarCollapsed ? "flex flex-col items-center gap-2 px-2 py-3" : "space-y-2.5 p-3.5"
+        )}
+      >
+        {publicMenuUrl &&
+          (sidebarCollapsed ? (
+            <SidebarTooltip enabled label="Open Guest Menu">
+              <Link
+                href={publicMenuUrl}
+                target="_blank"
+                aria-label="Open Guest Menu"
+                className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] border border-[#E7E2DD] bg-white text-[#57534E] transition-colors hover:border-stone-300 hover:text-[#C94A1E]"
+              >
+                <ExternalLink className="h-4 w-4" />
+              </Link>
+            </SidebarTooltip>
+          ) : (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 w-full justify-between border-[#E7E2DD] bg-white text-xs font-semibold text-[#18181B] hover:border-stone-300 hover:bg-[#FAF8F5] hover:text-[#C94A1E]"
+              asChild
+            >
+              <Link href={publicMenuUrl} target="_blank">
+                <span>Open Guest Menu</span>
+                <ExternalLink className="h-3.5 w-3.5 text-[#78716C]" />
+              </Link>
+            </Button>
+          ))}
+
+        {sidebarCollapsed ? (
+          <SidebarTooltip enabled label="Help & Support">
+            <Link
+              href="/contact"
+              aria-label="Help & Support"
+              className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] text-[#57534E] transition-colors hover:bg-white hover:text-[#18181B]"
+            >
+              <Info className="h-4 w-4" />
             </Link>
-          </Button>
+          </SidebarTooltip>
+        ) : (
+          <Link
+            href="/contact"
+            className="flex h-8 items-center justify-between rounded-lg px-2 text-xs font-medium text-[#57534E] transition-colors hover:bg-white hover:text-[#18181B]"
+          >
+            <span>Help &amp; Support</span>
+            <ExternalLink className="h-3.5 w-3.5 text-[#78716C]" />
+          </Link>
         )}
 
-        <Link
-          href="/contact"
-          className="flex h-8 items-center justify-between rounded-lg px-2 text-xs font-medium text-[#57534E] transition-colors hover:bg-white hover:text-[#18181B]"
-        >
-          <span>Help &amp; Support</span>
-          <ExternalLink className="h-3.5 w-3.5 text-[#78716C]" />
-        </Link>
-
-        <div className="flex items-center justify-between gap-2 border-t border-[#E7E2DD] pt-2.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E7E2DD] text-xs font-bold text-[#18181B]">
-              {userName.charAt(0).toUpperCase()}
-            </div>
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-[#18181B]">{userName}</p>
-              <p className="truncate text-[11px] text-[#78716C]">{userEmail}</p>
-            </div>
+        {sidebarCollapsed ? (
+          <div className="flex w-full flex-col items-center gap-2 border-t border-[#E7E2DD] pt-2.5">
+            <SidebarTooltip enabled label={`${userName} · ${userEmail}`}>
+              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#E7E2DD] text-xs font-bold text-[#18181B] select-none">
+                {userName.charAt(0).toUpperCase()}
+              </div>
+            </SidebarTooltip>
+            <SidebarTooltip enabled label="Sign out">
+              <button
+                type="button"
+                aria-label="Sign out"
+                disabled={signingOut}
+                onClick={handleSignOut}
+                className="flex h-9 w-9 items-center justify-center rounded-[var(--radius-control)] text-[#57534E] transition-colors hover:bg-red-50 hover:text-[#DC2626] cursor-pointer"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </SidebarTooltip>
           </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-8 shrink-0 gap-1.5 px-2 text-xs font-medium text-[#57534E] hover:bg-red-50 hover:text-[#DC2626] cursor-pointer"
-            aria-label="Sign out"
-            disabled={signingOut}
-            onClick={handleSignOut}
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            <span>Sign out</span>
-          </Button>
-        </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2 border-t border-[#E7E2DD] pt-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#E7E2DD] text-xs font-bold text-[#18181B]">
+                {userName.charAt(0).toUpperCase()}
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-[#18181B]">{userName}</p>
+                <p className="truncate text-[11px] text-[#78716C]">{userEmail}</p>
+              </div>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 shrink-0 gap-1.5 px-2 text-xs font-medium text-[#57534E] hover:bg-red-50 hover:text-[#DC2626] cursor-pointer"
+              aria-label="Sign out"
+              disabled={signingOut}
+              onClick={handleSignOut}
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              <span>Sign out</span>
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -460,7 +617,12 @@ export function DashboardShell({
 
       <div className="min-h-[100dvh] bg-[#FAF8F5] lg:flex">
         {/* Desktop Sidebar */}
-        <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-[var(--z-header)] lg:flex lg:w-64 lg:flex-col border-r border-stone-200/90 bg-white">
+        <aside
+          className={cn(
+            "hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-[var(--z-header)] lg:flex lg:flex-col border-r border-stone-200/90 bg-white transition-[width] duration-200 ease-out",
+            sidebarCollapsed ? "lg:w-[68px]" : "lg:w-64"
+          )}
+        >
           {sidebarContent}
         </aside>
 
@@ -619,10 +781,26 @@ export function DashboardShell({
         )}
 
         {/* Main Content Area */}
-        <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 flex-col transition-[padding] duration-200 ease-out",
+            sidebarCollapsed ? "lg:pl-[68px]" : "lg:pl-64"
+          )}
+        >
           {/* Desktop Top Header Bar */}
           <header className="sticky top-0 z-[var(--z-header)] hidden lg:flex h-16 items-center justify-between border-b border-stone-200/80 bg-white/85 backdrop-blur-md px-8">
             <div className="flex items-center gap-3 min-w-0">
+              {sidebarCollapsed && (
+                <button
+                  type="button"
+                  onClick={toggleSidebarCollapsed}
+                  title="Expand sidebar (Ctrl+B)"
+                  aria-label="Expand sidebar"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-[var(--border)] bg-white text-[#57534E] transition-colors hover:bg-[#FAF8F5] hover:text-[#18181B] cursor-pointer"
+                >
+                  <PanelLeft className="h-[18px] w-[18px]" />
+                </button>
+              )}
               {enableNotifications ? (
                 <>
                   <div className="flex items-center gap-2 rounded-full border border-stone-200 bg-stone-50/80 px-3 py-1">
