@@ -19,7 +19,7 @@ import {
   Store,
   UtensilsCrossed,
 } from "@/components/ui/icons";
-import { AuthBrandLoader } from "@/components/ui/auth-loader";
+import { AuthBrandLoader, AuthTransitionOverlay } from "@/components/ui/auth-loader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -71,6 +71,8 @@ export default function OnboardingPage() {
   const [step, setStep] = React.useState(1);
   const [loading, setLoading] = React.useState(true);
   const [saving, setSaving] = React.useState(false);
+  const [publishing, setPublishing] = React.useState(false);
+  const [stepError, setStepError] = React.useState<string | null>(null);
   const [restaurantId, setRestaurantId] = React.useState<string | null>(null);
   const [slug, setSlug] = React.useState("");
 
@@ -325,6 +327,7 @@ export default function OnboardingPage() {
 
   async function saveOrderingAndContinue() {
     setSaving(true);
+    setStepError(null);
     try {
       const res = await fetch("/api/restaurants/current", {
         method: "PATCH",
@@ -335,18 +338,39 @@ export default function OnboardingPage() {
           onboardingStep: 5,
         }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Failed to save ordering settings");
+      toast.success("Ordering & QR settings saved");
       setStep(5);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not save settings");
+      const msg = err instanceof Error ? err.message : "Could not save settings";
+      setStepError(msg);
+      toast.error(msg);
     } finally {
       setSaving(false);
     }
   }
 
   async function handlePublish() {
+    setStepError(null);
+
+    if (!name.trim() || !restaurantId) {
+      const msg = "Please complete Step 1 (Restaurant Name) before publishing.";
+      setStepError(msg);
+      toast.error("Restaurant details required", { description: msg });
+      setStep(1);
+      return;
+    }
+
+    if (items.length === 0) {
+      const msg = "Add at least one menu dish in Step 2 before publishing your digital menu.";
+      setStepError(msg);
+      toast.error("At least 1 dish required", { description: msg });
+      return;
+    }
+
     setSaving(true);
+    setPublishing(true);
     try {
       const res = await fetch("/api/restaurants/current", {
         method: "PATCH",
@@ -357,14 +381,30 @@ export default function OnboardingPage() {
           onboardingStep: 5,
         }),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Could not publish menu");
-      toast.success("Your digital menu is now live!");
-      router.push("/dashboard");
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json.error || `Could not publish menu (HTTP ${res.status})`);
+      }
+
+      toast.success("Your digital menu is now live!", {
+        description: "Opening your restaurant dashboard...",
+      });
+
+      router.refresh();
+      router.replace("/dashboard");
+
+      // Guarantee redirect completes even if Next.js client router stalls on cold transition
+      setTimeout(() => {
+        if (typeof window !== "undefined" && window.location.pathname.startsWith("/onboarding")) {
+          window.location.assign("/dashboard");
+        }
+      }, 1500);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not publish menu");
-    } finally {
+      const msg = err instanceof Error ? err.message : "Could not publish menu. Please try again.";
+      setStepError(msg);
+      setPublishing(false);
       setSaving(false);
+      toast.error("Publish failed", { description: msg });
     }
   }
 
@@ -384,6 +424,11 @@ export default function OnboardingPage() {
 
   return (
     <div className="min-h-screen bg-[#FAF8F5] text-[#18181B]">
+      <AuthTransitionOverlay
+        open={publishing}
+        title="Publishing your digital menu"
+        description="Making your QR menu live and opening your restaurant dashboard..."
+      />
       {/* Clean Top Bar */}
       <header className="sticky top-0 z-30 border-b border-[#E7E2DD] bg-[#FAF8F5]/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between px-4 sm:px-6">
@@ -1077,6 +1122,24 @@ export default function OnboardingPage() {
                 </p>
               </div>
 
+              {stepError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                >
+                  {stepError}
+                </div>
+              )}
+
+              {!canPublish && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs leading-5 text-amber-900">
+                  <strong>Action needed before publishing:</strong>{" "}
+                  {!hasProfile
+                    ? "Enter your restaurant name in Step 1."
+                    : "Add at least one menu dish in Step 2 (import a menu photo/PDF or add a dish manually)."}
+                </div>
+              )}
+
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                 <Button variant="outline" onClick={() => setStep(4)} className="h-11 bg-white">
                   <ArrowLeft className="h-4 w-4" />
@@ -1092,7 +1155,7 @@ export default function OnboardingPage() {
                   <Button
                     type="button"
                     onClick={handlePublish}
-                    disabled={saving || !canPublish}
+                    disabled={saving}
                     className="h-11 bg-[#E15A2B] px-6 font-bold text-white hover:bg-[#C94A1E]"
                   >
                     {saving && <Loader2 className="h-4 w-4 animate-spin" />}

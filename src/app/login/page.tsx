@@ -25,6 +25,8 @@ function LoginFormInner() {
     description: "Verifying your credentials securely...",
   });
   const [error, setError] = React.useState<string | null>(null);
+  const [needsVerification, setNeedsVerification] = React.useState(false);
+  const [resendingVerification, setResendingVerification] = React.useState(false);
 
   React.useEffect(() => {
     if (isVerified) {
@@ -42,13 +44,27 @@ function LoginFormInner() {
       description: "Verifying your credentials securely...",
     });
     setError(null);
+    setNeedsVerification(false);
 
     try {
+      const normalizedEmail = email.trim().toLowerCase();
       const result = await signIn("credentials", {
-        email: email.trim().toLowerCase(),
+        email: normalizedEmail,
         password,
         redirect: false,
       });
+
+      if (result?.code === "EMAIL_NOT_VERIFIED") {
+        const msg =
+          "Please verify your email address before signing in. Check your inbox (or Spam folder) for the verification link.";
+        setNeedsVerification(true);
+        setError(msg);
+        toast.warning("Email verification required", {
+          description: "Open the verification link sent to your email, or click Resend below.",
+        });
+        setLoading(false);
+        return;
+      }
 
       if (result?.error) {
         setError("Invalid email or password. Please verify your credentials.");
@@ -82,6 +98,31 @@ function LoginFormInner() {
         description: "Unable to reach the server. Please check your network.",
       });
       setLoading(false);
+    }
+  }
+
+  async function handleResendVerification() {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail) return;
+    setResendingVerification(true);
+    try {
+      const res = await fetch("/api/auth/resend-verification", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: normalizedEmail }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(json.error || "Could not resend verification email.");
+      } else {
+        toast.success("Verification email resent!", {
+          description: `Check ${normalizedEmail} (and your Spam folder) for the new link.`,
+        });
+      }
+    } catch {
+      toast.error("Unable to resend verification email. Check your connection.");
+    } finally {
+      setResendingVerification(false);
     }
   }
 
@@ -124,9 +165,26 @@ function LoginFormInner() {
           {error && (
             <div
               role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700"
+              className={
+                needsVerification
+                  ? "space-y-2.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-3 text-sm text-amber-950"
+                  : "rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700"
+              }
             >
-              {error}
+              <p>{error}</p>
+              {needsVerification && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={resendingVerification}
+                  onClick={() => void handleResendVerification()}
+                  className="h-9 border-amber-300 bg-white text-xs font-semibold text-amber-950 hover:bg-amber-100"
+                >
+                  {resendingVerification && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                  Resend verification email
+                </Button>
+              )}
             </div>
           )}
 

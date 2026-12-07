@@ -1,4 +1,4 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
@@ -7,6 +7,10 @@ import { authConfig } from "@/lib/auth.config";
 import { checkRateLimitDistributed } from "@/lib/rate-limit";
 import { validateProductionEnv } from "@/lib/env";
 import type { UserRole } from "@prisma/client";
+
+class EmailNotVerifiedError extends CredentialsSignin {
+  code = "EMAIL_NOT_VERIFIED";
+}
 
 validateProductionEnv();
 
@@ -63,6 +67,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         const isValid = await bcrypt.compare(password, user.passwordHash);
         if (!isValid) {
           return null;
+        }
+
+        // Enforce email verification for newly registered restaurant owners before onboarding/dashboard access
+        if (user.role !== "SUPER_ADMIN" && !user.emailVerifiedAt) {
+          throw new EmailNotVerifiedError();
         }
 
         return {

@@ -53,8 +53,11 @@ function VerifyEmailPromptInner() {
       description={`We sent a verification link to ${email || "your registered email"}.`}
       footer={
         <p className="text-center text-sm text-stone-600">
-          Already verified?{" "}
-          <Link href="/login" className="font-semibold text-[#C94A1E] hover:underline">
+          Already verified your inbox?{" "}
+          <Link
+            href={email ? `/login?email=${encodeURIComponent(email)}` : "/login"}
+            className="font-semibold text-[#C94A1E] hover:underline"
+          >
             Sign in
           </Link>
         </p>
@@ -88,8 +91,8 @@ function VerifyEmailPromptInner() {
           </Button>
 
           <Button variant="brand" className="h-11 w-full rounded-xl font-bold" asChild>
-            <Link href="/login">
-              Continue to Sign In
+            <Link href={email ? `/login?email=${encodeURIComponent(email)}` : "/login"}>
+              I&apos;ve Verified — Continue to Sign In
               <ArrowRight className="h-4 w-4" />
             </Link>
           </Button>

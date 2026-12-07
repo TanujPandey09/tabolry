@@ -39,6 +39,12 @@ export async function GET(request: Request) {
       );
     }
 
+    // Persist email verification in PostgreSQL so login & onboarding are unlocked
+    await prisma.user.update({
+      where: { id: user.id },
+      data: { emailVerifiedAt: new Date() },
+    });
+
     // Set secure verified status cookie
     const verifiedCookie = createVerifiedStatusCookie(user.id, user.email);
     const appUrl = (
