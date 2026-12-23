@@ -208,7 +208,7 @@ export async function POST(request: Request) {
       });
 
       return created;
-    });
+    }, { timeout: 15000, maxWait: 10000 });
 
     const cookieStore = await cookies();
     cookieStore.set(ACTIVE_RESTAURANT_COOKIE, restaurant.id, {

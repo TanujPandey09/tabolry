@@ -479,7 +479,7 @@ export async function POST(req: Request) {
       }
 
       return order;
-    });
+    }, { timeout: 15000, maxWait: 10000 });
 
     const trackingToken = createOrderTrackingToken(result.id);
 

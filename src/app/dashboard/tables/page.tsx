@@ -537,6 +537,31 @@ export default function TablesAndQrPage() {
                 </a>
               </Button>
             </div>
+            {!isViewOnly && (data.restaurant.isDeliveryEnabled || data.restaurant.isTakeawayEnabled !== false) && (
+              <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+                <span className="font-medium text-[#78716C]">Direct channel links:</span>
+                {data.restaurant.isDeliveryEnabled && (
+                  <button
+                    type="button"
+                    onClick={() => copyLink(`${data.generalQr.url}?mode=delivery`)}
+                    className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-[#E7E2DD] bg-[#FAF8F5] px-2 py-1 font-medium text-[#18181B] hover:border-[#E15A2B] hover:text-[#C94A1E] cursor-pointer"
+                  >
+                    <Copy className="h-3 w-3" />
+                    Copy Delivery Link
+                  </button>
+                )}
+                {data.restaurant.isTakeawayEnabled !== false && (
+                  <button
+                    type="button"
+                    onClick={() => copyLink(`${data.generalQr.url}?mode=takeaway`)}
+                    className="inline-flex items-center gap-1 rounded-[var(--radius-control)] border border-[#E7E2DD] bg-[#FAF8F5] px-2 py-1 font-medium text-[#18181B] hover:border-[#E15A2B] hover:text-[#C94A1E] cursor-pointer"
+                  >
+                    <Copy className="h-3 w-3" />
+                    Copy Takeaway Link
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </section>

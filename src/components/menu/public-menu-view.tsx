@@ -135,6 +135,7 @@ export interface PublicMenuViewProps {
     label?: string | null;
     token?: string;
   } | null;
+  initialMode?: "TAKEAWAY" | "ROOM_DELIVERY";
   isPreview?: boolean;
 }
 
@@ -185,6 +186,7 @@ export function PublicMenuView({
   restaurant,
   categories,
   table,
+  initialMode,
   isPreview = false,
 }: PublicMenuViewProps) {
   const [search, setSearch] = React.useState("");
@@ -242,7 +244,12 @@ export function PublicMenuView({
   const [orderModalOpen, setOrderModalOpen] = React.useState(false);
   const [submittingOrder, setSubmittingOrder] = React.useState(false);
   const [orderType, setOrderType] = React.useState<"DINE_IN" | "TAKEAWAY" | "ROOM_DELIVERY">(
-    () => enabledOrderTypes[0] ?? "DINE_IN"
+    () => {
+      if (!table && initialMode && enabledOrderTypes.includes(initialMode)) {
+        return initialMode;
+      }
+      return enabledOrderTypes[0] ?? "DINE_IN";
+    }
   );
   const [deliveryAddress, setDeliveryAddress] = React.useState("");
   const [deliveryNotes, setDeliveryNotes] = React.useState("");
@@ -250,7 +257,25 @@ export function PublicMenuView({
   const [customerPhone, setCustomerPhone] = React.useState("");
   const [editingGuestContact, setEditingGuestContact] = React.useState(false);
   const [orderNotes, setOrderNotes] = React.useState("");
-  const [paymentMethod, setPaymentMethod] = React.useState<"CASH_AT_COUNTER" | "UPI_ONLINE">("CASH_AT_COUNTER");
+  const [paymentMethod, setPaymentMethod] = React.useState<"CASH_AT_COUNTER" | "UPI_ONLINE">(
+    () => {
+      const startType =
+        !table && initialMode && enabledOrderTypes.includes(initialMode)
+          ? initialMode
+          : enabledOrderTypes[0] ?? "DINE_IN";
+      if (startType === "ROOM_DELIVERY" && restaurant.upiId?.trim()) {
+        return "UPI_ONLINE";
+      }
+      return "CASH_AT_COUNTER";
+    }
+  );
+
+  // Automatically default to Pay Online (UPI) when switching to Delivery if merchant UPI is configured
+  React.useEffect(() => {
+    if (orderType === "ROOM_DELIVERY" && restaurant.upiId?.trim()) {
+      setPaymentMethod("UPI_ONLINE");
+    }
+  }, [orderType, restaurant.upiId]);
 
   // Active Placed Orders Tracking (server-hydrated for active table sessions + sessionStorage fallback)
   const [placedOrders, setPlacedOrders] = React.useState<ActiveOrder[]>([]);
@@ -937,9 +962,16 @@ export function PublicMenuView({
       }
 
       chimeEngine.playOrderBell();
-      const tableInfo = table ? `Table ${table.tableNumber}` : "Dine-in";
+      const channelInfo =
+        orderType === "ROOM_DELIVERY"
+          ? "Delivery"
+          : orderType === "TAKEAWAY"
+            ? "Takeaway"
+            : table
+              ? `Table ${table.tableNumber}`
+              : "Dine-in";
       toast.success(`Order #${data.order.orderNumber} Placed!`, {
-        description: `Sent to the kitchen for ${tableInfo} (${cartEntries.length} dishes · ${formatCurrency(Number(data.order.totalAmount), restaurant.currency)})`,
+        description: `Sent to the kitchen for ${channelInfo} (${cartEntries.length} dishes · ${formatCurrency(Number(data.order.totalAmount), restaurant.currency)})`,
         duration: 7000,
       });
 
@@ -1277,10 +1309,10 @@ export function PublicMenuView({
               </p>
             )}
 
-            {/* Single Contextual Meta Strip (Table shown ONCE + Pure Veg only when authoritative) */}
-            {(table || isPureVeg) && (
+            {/* Single Contextual Meta Strip (Table / Online Channel + Pure Veg) */}
+            {(table || (!table && orderingEnabled) || isPureVeg) && (
               <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                {table && (
+                {table ? (
                   <span
                     className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold"
                     style={{
@@ -1295,7 +1327,33 @@ export function PublicMenuView({
                       <span className="opacity-80 font-medium">· {table.label}</span>
                     )}
                   </span>
-                )}
+                ) : orderingEnabled ? (
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold"
+                    style={{
+                      backgroundColor: `${accent}12`,
+                      borderColor: `${accent}30`,
+                      color: accent,
+                    }}
+                  >
+                    {orderType === "ROOM_DELIVERY" ? (
+                      <MapPin className="h-3.5 w-3.5" />
+                    ) : (
+                      <ShoppingBag className="h-3.5 w-3.5" />
+                    )}
+                    <span>
+                      {initialMode === "ROOM_DELIVERY" && enabledOrderTypes.includes("ROOM_DELIVERY")
+                        ? "Delivery Menu"
+                        : initialMode === "TAKEAWAY" && enabledOrderTypes.includes("TAKEAWAY")
+                          ? "Takeaway Menu"
+                          : enabledOrderTypes.includes("ROOM_DELIVERY") && enabledOrderTypes.includes("TAKEAWAY")
+                            ? "Delivery & Takeaway"
+                            : enabledOrderTypes.includes("ROOM_DELIVERY")
+                              ? "Delivery Menu"
+                              : "Takeaway Menu"}
+                    </span>
+                  </span>
+                ) : null}
                 {isPureVeg && (
                   <span className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
                     <span className="h-2 w-2 rounded-full bg-emerald-600" />
@@ -2444,47 +2502,12 @@ export function PublicMenuView({
                   ))}
                 </div>
 
-                {/* Payment Method Selector (Full-width responsive cards) */}
+                {/* Mode-Aware Payment Method Selector (Single Authoritative Picker) */}
                 <div className="space-y-2">
                   <label className="text-xs font-bold uppercase tracking-wider text-stone-500 block">
                     Payment Method
                   </label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod("CASH_AT_COUNTER")}
-                      className={cn(
-                        "text-left rounded-2xl border p-3.5 cursor-pointer transition flex items-start gap-3",
-                        paymentMethod === "CASH_AT_COUNTER"
-                          ? "border-[#E15A2B] bg-white ring-2 ring-[#E15A2B]/20"
-                          : "border-stone-200 bg-white hover:border-stone-300"
-                      )}
-                    >
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-700">
-                        <Receipt className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-bold text-stone-900">Pay at Counter</span>
-                          <span
-                            className={cn(
-                              "h-4 w-4 rounded-full border-2 flex items-center justify-center shrink-0",
-                              paymentMethod === "CASH_AT_COUNTER"
-                                ? "border-[#E15A2B]"
-                                : "border-stone-300"
-                            )}
-                          >
-                            {paymentMethod === "CASH_AT_COUNTER" && (
-                              <span className="h-2 w-2 rounded-full bg-[#E15A2B]" />
-                            )}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 text-xs text-stone-500 leading-snug">
-                          Cash, card, or UPI at the counter after dining.
-                        </p>
-                      </div>
-                    </button>
-
                     {restaurant.upiId?.trim() && (
                       <button
                         type="button"
@@ -2493,7 +2516,8 @@ export function PublicMenuView({
                           "text-left rounded-2xl border p-3.5 cursor-pointer transition flex items-start gap-3",
                           paymentMethod === "UPI_ONLINE"
                             ? "border-[#E15A2B] bg-white ring-2 ring-[#E15A2B]/20"
-                            : "border-stone-200 bg-white hover:border-stone-300"
+                            : "border-stone-200 bg-white hover:border-stone-300",
+                          orderType === "ROOM_DELIVERY" && "sm:order-first"
                         )}
                       >
                         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
@@ -2501,7 +2525,9 @@ export function PublicMenuView({
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-sm font-bold text-stone-900">UPI Direct</span>
+                            <span className="text-sm font-bold text-stone-900">
+                              {orderType === "ROOM_DELIVERY" ? "Pay Online (UPI)" : "UPI Direct"}
+                            </span>
                             <span
                               className={cn(
                                 "h-4 w-4 rounded-full border-2 flex items-center justify-center shrink-0",
@@ -2521,6 +2547,51 @@ export function PublicMenuView({
                         </div>
                       </button>
                     )}
+
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod("CASH_AT_COUNTER")}
+                      className={cn(
+                        "text-left rounded-2xl border p-3.5 cursor-pointer transition flex items-start gap-3",
+                        paymentMethod === "CASH_AT_COUNTER"
+                          ? "border-[#E15A2B] bg-white ring-2 ring-[#E15A2B]/20"
+                          : "border-stone-200 bg-white hover:border-stone-300"
+                      )}
+                    >
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-700">
+                        <Receipt className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-stone-900">
+                            {orderType === "ROOM_DELIVERY"
+                              ? "Cash on Delivery"
+                              : orderType === "TAKEAWAY"
+                                ? "Pay at Pickup"
+                                : "Pay at Counter"}
+                          </span>
+                          <span
+                            className={cn(
+                              "h-4 w-4 rounded-full border-2 flex items-center justify-center shrink-0",
+                              paymentMethod === "CASH_AT_COUNTER"
+                                ? "border-[#E15A2B]"
+                                : "border-stone-300"
+                            )}
+                          >
+                            {paymentMethod === "CASH_AT_COUNTER" && (
+                              <span className="h-2 w-2 rounded-full bg-[#E15A2B]" />
+                            )}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-xs text-stone-500 leading-snug">
+                          {orderType === "ROOM_DELIVERY"
+                            ? "Pay cash or UPI to the rider upon delivery."
+                            : orderType === "TAKEAWAY"
+                              ? "Cash, card, or UPI when collecting your order."
+                              : "Cash, card, or UPI at the counter after dining."}
+                        </p>
+                      </div>
+                    </button>
                   </div>
                 </div>
 
@@ -2731,50 +2802,6 @@ export function PublicMenuView({
                     </div>
                   )}
                 </div>
-
-                {/* Payment Method Picker (Direct Merchant UPI + Counter/Cash) */}
-                {restaurant.upiId && (
-                  <div className="rounded-2xl border border-stone-200/80 bg-white p-3.5 space-y-2">
-                    <p className="text-xs font-semibold text-stone-700">Payment Method</p>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setPaymentMethod("UPI_ONLINE")}
-                        className={cn(
-                          "rounded-xl border px-3 py-2.5 text-left transition cursor-pointer",
-                          paymentMethod === "UPI_ONLINE"
-                            ? "border-[#E15A2B] bg-[#E15A2B]/8 text-stone-950"
-                            : "border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100"
-                        )}
-                      >
-                        <p className="text-xs font-bold">Pay via UPI</p>
-                        <p className="text-[10px] text-stone-500">GPay, PhonePe, Paytm</p>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPaymentMethod("CASH_AT_COUNTER")}
-                        className={cn(
-                          "rounded-xl border px-3 py-2.5 text-left transition cursor-pointer",
-                          paymentMethod === "CASH_AT_COUNTER"
-                            ? "border-stone-900 bg-stone-900 text-white"
-                            : "border-stone-200 bg-stone-50 text-stone-600 hover:bg-stone-100"
-                        )}
-                      >
-                        <p className="text-xs font-bold">Cash / Counter</p>
-                        <p
-                          className={cn(
-                            "text-[10px]",
-                            paymentMethod === "CASH_AT_COUNTER"
-                              ? "text-stone-300"
-                              : "text-stone-500"
-                          )}
-                        >
-                          Pay staff directly
-                        </p>
-                      </button>
-                    </div>
-                  </div>
-                )}
 
                 {/* Clean Bill Summary (Includes Delivery Fee when Room Delivery is active) */}
                 {(() => {

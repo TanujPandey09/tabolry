@@ -65,10 +65,19 @@ export async function generateMetadata({
 
 export default async function PublicRestaurantMenuPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ mode?: string }>;
 }) {
-  const { slug } = await params;
+  const [{ slug }, resolvedSearch] = await Promise.all([params, searchParams]);
+  const rawMode = resolvedSearch?.mode?.toLowerCase();
+  const initialMode =
+    rawMode === "delivery"
+      ? "ROOM_DELIVERY"
+      : rawMode === "takeaway"
+        ? "TAKEAWAY"
+        : undefined;
 
   const [menuData, reqHeaders] = await Promise.all([
     getCachedPublicMenu(slug),
@@ -160,6 +169,7 @@ export default async function PublicRestaurantMenuPage({
         restaurant={menuData.restaurant}
         categories={menuData.categories}
         table={null}
+        initialMode={initialMode}
       />
     </>
   );

@@ -39,6 +39,8 @@ Desktop.ini
 /*.jpg
 /*.jpeg
 /*.webp
+*.zip
+scripts/_*.tmp.*
 TABLORY_PRODUCT_AUDIT.md
 
 # debug
