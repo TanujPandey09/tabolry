@@ -160,6 +160,6 @@ export function canUseFeature(
 
   if (feature === "digitalMenu") return plan.enableDigitalMenu !== false;
   if (feature === "tableOrdering") return plan.enableTableOrdering !== false;
-  if (feature === "delivery") return plan.enableDelivery === true;
+  if (feature === "delivery") return true;
   return plan.enableManualOrders === true;
 }

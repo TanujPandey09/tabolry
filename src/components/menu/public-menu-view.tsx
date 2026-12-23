@@ -2370,7 +2370,15 @@ export function PublicMenuView({
               <div className="flex items-center gap-2.5 flex-wrap">
                 <DialogTitle className="flex items-center gap-2 text-lg sm:text-xl font-extrabold tracking-tight text-stone-900">
                   <ShoppingBag className="h-5 w-5 shrink-0" style={{ color: accent }} />
-                  <span>{placedOrders.length > 0 ? "Add More Dishes" : "Your Table Order"}</span>
+                  <span>
+                    {placedOrders.length > 0
+                      ? "Add More Dishes"
+                      : orderType === "ROOM_DELIVERY"
+                      ? "Your Delivery Order"
+                      : orderType === "TAKEAWAY"
+                      ? "Your Takeaway Order"
+                      : "Your Table Order"}
+                  </span>
                 </DialogTitle>
                 {table && (
                   <span

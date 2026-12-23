@@ -61,6 +61,7 @@ async function main() {
       maxMenuItems: 100,
       maxQrCodes: 15,
       includedCompletedOrders: 0,
+      enableDelivery: true,
       sortOrder: 1,
       features: [
         "14 days free trial",
@@ -83,6 +84,7 @@ async function main() {
       maxMenuItems: 100000,
       maxQrCodes: 100000,
       includedCompletedOrders: 500,
+      enableDelivery: true,
       sortOrder: 2,
       features: [
         "10 active tables included",
@@ -133,6 +135,7 @@ async function main() {
         maxMenuItems: plan.maxMenuItems,
         maxQrCodes: plan.maxQrCodes,
         includedCompletedOrders: plan.includedCompletedOrders,
+        enableDelivery: "enableDelivery" in plan ? plan.enableDelivery : true,
         sortOrder: plan.sortOrder,
         features: plan.features,
         isActive: "isActive" in plan ? plan.isActive : true,
